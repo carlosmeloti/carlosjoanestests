@@ -9,6 +9,9 @@ public class InscricaoTerminal : Entity
     public Guid TerminalId { get; private set; }
     public string SegredoProtegido { get; private set; } = string.Empty;
     public DateTime? CatalogoLidoEm { get; private set; }
+    public DateTime? ClientesLidoEm { get; private set; }
+    public DateTime? VendedoresLidoEm { get; private set; }
+    public DateTime? UsuariosLidoEm { get; private set; }
 
     private InscricaoTerminal()
     {
@@ -53,4 +56,7 @@ public class InscricaoTerminal : Entity
     }
 
     public void MarcarCatalogoLido(DateTime instante) => CatalogoLidoEm = instante;
+    public void MarcarClientesLido(DateTime instante) => ClientesLidoEm = instante;
+    public void MarcarVendedoresLido(DateTime instante) => VendedoresLidoEm = instante;
+    public void MarcarUsuariosLido(DateTime instante) => UsuariosLidoEm = instante;
 }

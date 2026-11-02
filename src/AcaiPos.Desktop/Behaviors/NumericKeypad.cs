@@ -75,11 +75,20 @@ public static class NumericKeypad
                 Popup().CommitAndClose();
                 return;
             case "back":
-                KeypadPopup.Backspace(box);
+                if (EntradaMonetaria.GetIsEnabled(box))
+                    EntradaMonetaria.Apagar(box);
+                else
+                    KeypadPopup.Backspace(box);
                 break;
             case ",":
-                if (!GetAllowDecimal(box))
+                if (!GetAllowDecimal(box) || EntradaMonetaria.GetIsEnabled(box))
                     break;
+
+                if (EntradaDecimal.GetIsEnabled(box))
+                {
+                    EntradaDecimal.Inserir(box, ",");
+                    break;
+                }
 
                 var current = box.Text ?? string.Empty;
                 if (current.Contains(',') || current.Contains('.'))
@@ -88,6 +97,19 @@ public static class NumericKeypad
                 KeypadPopup.Insert(box, ",");
                 break;
             case string digit:
+                if (EntradaMonetaria.GetIsEnabled(box))
+                {
+                    if (digit.Length == 1)
+                        EntradaMonetaria.InserirDigito(box, digit[0]);
+                    break;
+                }
+
+                if (EntradaDecimal.GetIsEnabled(box))
+                {
+                    EntradaDecimal.Inserir(box, digit);
+                    break;
+                }
+
                 KeypadPopup.Insert(box, digit);
                 break;
         }

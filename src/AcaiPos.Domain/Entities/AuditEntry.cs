@@ -38,4 +38,10 @@ public class AuditEntry : Entity
             OccurredAt = DateTime.UtcNow
         };
     }
+
+    public void ReapontarOperador(Guid de, Guid para)
+    {
+        if (de != Guid.Empty && para != Guid.Empty && de != para && OperatorId == de)
+            OperatorId = para;
+    }
 }

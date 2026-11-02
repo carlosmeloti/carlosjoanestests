@@ -10,6 +10,7 @@ public class Configuracao : AuditableEntity
     public bool ExibirBlocosProdutos { get; private set; } = true;
 
     public bool ExibirCategorias { get; private set; } = true;
+    public bool ExibirPessoasEmLinhas { get; private set; }
 
     private Configuracao()
     {
@@ -30,6 +31,12 @@ public class Configuracao : AuditableEntity
     {
         ExibirBlocosProdutos = blocosProdutos;
         ExibirCategorias = categorias;
+        MarkUpdated();
+    }
+
+    public void DefinirPessoasEmLinhas(bool linhas)
+    {
+        ExibirPessoasEmLinhas = linhas;
         MarkUpdated();
     }
 }

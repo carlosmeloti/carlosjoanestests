@@ -28,11 +28,14 @@ public interface IPosDbContext
     IQueryable<SyncOperation> SyncOperations { get; }
     IQueryable<SyncError> SyncErrors { get; }
     IQueryable<InscricaoTerminal> InscricoesTerminais { get; }
+    IQueryable<Cliente> Clientes { get; }
+    IQueryable<Vendedor> Vendedores { get; }
 
     void Add<T>(T entity) where T : class;
     void Remove<T>(T entity) where T : class;
     void DescartarInclusoesPendentes();
     void RecarregarCatalogoLocal();
+    void RecarregarUsuarios();
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 

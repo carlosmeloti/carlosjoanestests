@@ -56,6 +56,7 @@ public sealed class PageNumber
 public sealed class MenuEntry
 {
     public required string Title { get; init; }
+    public string? Acao { get; init; }
 }
 
 public sealed class TopMenu

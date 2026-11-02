@@ -15,6 +15,7 @@ public sealed class ConfiguracoesViewModel : ObservableObject
     private ModoInterface _modo = ModoInterface.Touchscreen;
     private bool _exibirBlocosProdutos = true;
     private bool _exibirCategorias = true;
+    private bool _exibirPessoasEmLinhas;
     private bool _carregando;
     private bool _aplicando;
     private string _enderecoApi = string.Empty;
@@ -120,6 +121,18 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         }
     }
 
+    public bool ExibirPessoasEmLinhas
+    {
+        get => _exibirPessoasEmLinhas;
+        set
+        {
+            if (_carregando || value == _exibirPessoasEmLinhas)
+                return;
+
+            _ = DefinirPessoasEmLinhasAsync(value);
+        }
+    }
+
     public async Task LoadAsync()
     {
         _carregando = true;
@@ -129,11 +142,13 @@ public sealed class ConfiguracoesViewModel : ObservableObject
             var exibicao = await _service.ObterExibicaoVendaAsync();
             _exibirBlocosProdutos = exibicao.BlocosProdutos;
             _exibirCategorias = exibicao.Categorias;
+            _exibirPessoasEmLinhas = await _service.ObterPessoasEmLinhasAsync();
             FloatingKeyboards.SetEnabled(_modo == ModoInterface.Touchscreen);
             RaisePropertyChanged(nameof(Touchscreen));
             RaisePropertyChanged(nameof(DispositivosPadrao));
             RaisePropertyChanged(nameof(ExibirBlocosProdutos));
             RaisePropertyChanged(nameof(ExibirCategorias));
+            RaisePropertyChanged(nameof(ExibirPessoasEmLinhas));
             await CarregarInscricaoAsync();
         }
         catch (Exception ex)
@@ -204,6 +219,28 @@ public sealed class ConfiguracoesViewModel : ObservableObject
             _exibirCategorias = anteriorCategorias;
             RaisePropertyChanged(nameof(ExibirBlocosProdutos));
             RaisePropertyChanged(nameof(ExibirCategorias));
+            _notify?.Invoke(ex is DomainException ? ex.Message : $"Configuração não salva: {ex.Message}");
+        }
+        finally
+        {
+            _aplicando = false;
+        }
+    }
+
+    private async Task DefinirPessoasEmLinhasAsync(bool linhas)
+    {
+        var anterior = _exibirPessoasEmLinhas;
+        _aplicando = true;
+        _exibirPessoasEmLinhas = linhas;
+        RaisePropertyChanged(nameof(ExibirPessoasEmLinhas));
+        try
+        {
+            await _service.DefinirPessoasEmLinhasAsync(linhas);
+        }
+        catch (Exception ex)
+        {
+            _exibirPessoasEmLinhas = anterior;
+            RaisePropertyChanged(nameof(ExibirPessoasEmLinhas));
             _notify?.Invoke(ex is DomainException ? ex.Message : $"Configuração não salva: {ex.Message}");
         }
         finally

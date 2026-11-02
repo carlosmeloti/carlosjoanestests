@@ -9,10 +9,16 @@ public sealed class AvisoCatalogo : IAvisoCatalogo
     public int Geracao => Volatile.Read(ref _geracao);
 
     public event Action? Aplicado;
+    public event Action? PessoasAplicadas;
+    public event Action? UsuariosAplicados;
 
     public void CatalogoAplicado()
     {
         Interlocked.Increment(ref _geracao);
         Aplicado?.Invoke();
     }
+
+    public void AvisarPessoas() => PessoasAplicadas?.Invoke();
+
+    public void AvisarUsuarios() => UsuariosAplicados?.Invoke();
 }

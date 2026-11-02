@@ -69,4 +69,32 @@ public class SaleTests
 
         Assert.Throws<AcaiPos.Domain.Common.DomainException>(() => sale.AddItem(product, 1));
     }
+
+    [Fact]
+    public void Atendente_Nao_Preenche_O_Comprador()
+    {
+        var sale = Sale.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "T20260101-0004");
+        var vendedorId = Guid.NewGuid();
+        sale.DefinirAtendente(vendedorId, "João");
+
+        Assert.Null(sale.ClienteId);
+        Assert.Null(sale.ClienteNome);
+        Assert.Equal(vendedorId, sale.VendedorId);
+        Assert.Equal("João", sale.VendedorNome);
+
+        var clienteId = Guid.NewGuid();
+        sale.DefinirComprador(clienteId, "Maria");
+        Assert.Equal(clienteId, sale.ClienteId);
+        Assert.Equal("Maria", sale.ClienteNome);
+        Assert.Equal(vendedorId, sale.VendedorId);
+
+        sale.LimparComprador();
+        Assert.Null(sale.ClienteId);
+        Assert.Equal(vendedorId, sale.VendedorId);
+
+        sale.LimparAtendente();
+        Assert.Null(sale.VendedorId);
+        Assert.Null(sale.VendedorNome);
+        Assert.Null(sale.ClienteId);
+    }
 }

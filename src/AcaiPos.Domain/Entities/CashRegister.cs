@@ -205,6 +205,17 @@ public class CashRegister : AuditableEntity
         MarkUpdated();
     }
 
+    public void ReapontarOperador(Guid de, Guid para)
+    {
+        if (de == Guid.Empty || para == Guid.Empty || de == para)
+            return;
+
+        if (OperatorId == de)
+            OperatorId = para;
+        if (ClosedByOperatorId == de)
+            ClosedByOperatorId = para;
+    }
+
     public bool IsOpen => Status == CashRegisterStatus.Open;
 
     private void EnsureOpen()

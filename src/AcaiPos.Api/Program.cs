@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using AcaiPos.Api.Persistence;
 using AcaiPos.Api.Repositories;
+using AcaiPos.Api.Seguranca;
 using AcaiPos.Api.Services;
 using AcaiPos.Api.Swagger;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -49,16 +50,24 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = "acaipos-api",
+            ValidIssuer = Politicas.Emissor,
             ValidateAudience = true,
-            ValidAudience = "acaipos-terminal",
+            ValidAudiences = [Politicas.AudienciaTerminal, Politicas.AudienciaPessoa],
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1)
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(Politicas.Terminal, policy => policy.RequireClaim(Politicas.ClaimUso, Politicas.UsoTerminal));
+    options.AddPolicy(Politicas.Pessoa, policy => policy.RequireClaim(Politicas.ClaimUso, Politicas.UsoPessoa));
+    options.AddPolicy(
+        Politicas.TerminalOuPessoa,
+        policy => policy.RequireClaim(Politicas.ClaimUso, Politicas.UsoTerminal, Politicas.UsoPessoa));
+});
+var limiteCredencial = builder.Environment.IsEnvironment("Testing") ? 10_000 : 10;
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -67,7 +76,7 @@ builder.Services.AddRateLimiter(options =>
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "local",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
+                PermitLimit = limiteCredencial,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
@@ -79,8 +88,11 @@ builder.Services.AddScoped<ILoteRepository, LoteRepository>();
 builder.Services.AddScoped<IUnitOfWork, CentralUnitOfWork>();
 builder.Services.AddScoped<IInscricaoService, InscricaoService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<SessaoService>();
+builder.Services.AddScoped<UsuariosService>();
 builder.Services.AddScoped<ILoteService, LoteService>();
 builder.Services.AddScoped<ICatalogoService, CatalogoService>();
+builder.Services.AddScoped<PessoasService>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using AcaiPos.Management.Models;
+using AcaiPos.Management.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -12,8 +13,9 @@ public partial class MainViewModel : ObservableObject
     private int _currentPage = 1;
     private bool _suspendQuery;
 
-    public MainViewModel(string userName)
+    public MainViewModel(SessaoAtual sessao)
     {
+        var userName = string.IsNullOrWhiteSpace(sessao.Nome) ? sessao.Username : sessao.Nome;
         UserName = userName;
         UserInitial = string.IsNullOrWhiteSpace(userName)
             ? "?"
@@ -22,7 +24,7 @@ public partial class MainViewModel : ObservableObject
         Schemas = SampleCatalog.Schemas;
         _selectedSchema = Schemas[0];
         ApplyHeaders(_selectedSchema);
-        Menus = CreateMenus();
+        Menus = CreateMenus(sessao.PodeGerirUsuarios);
         Shortcuts = CreateShortcuts();
         ApplyQuery(resetPage: true);
     }
@@ -218,8 +220,20 @@ public partial class MainViewModel : ObservableObject
         return Enumerable.Range(start, end - start + 1);
     }
 
-    private static IReadOnlyList<TopMenu> CreateMenus() =>
-    [
+    private static IReadOnlyList<TopMenu> CreateMenus(bool gerirUsuarios)
+    {
+        var cadastros = new List<MenuEntry>
+        {
+            new() { Title = "Clientes" },
+            new() { Title = "Produtos" },
+            new() { Title = "Fornecedores" },
+            new() { Title = "Notas fiscais" }
+        };
+        if (gerirUsuarios)
+            cadastros.Insert(0, new MenuEntry { Title = "Usuários", Acao = "usuarios" });
+
+        return
+        [
         new TopMenu
         {
             Title = "Arquivo",
@@ -228,13 +242,7 @@ public partial class MainViewModel : ObservableObject
         new TopMenu
         {
             Title = "Cadastros",
-            Items =
-            [
-                new MenuEntry { Title = "Clientes" },
-                new MenuEntry { Title = "Produtos" },
-                new MenuEntry { Title = "Fornecedores" },
-                new MenuEntry { Title = "Notas fiscais" }
-            ]
+            Items = cadastros
         },
         new TopMenu
         {
@@ -260,11 +268,11 @@ public partial class MainViewModel : ObservableObject
             Title = "Configurações",
             Items =
             [
-                new MenuEntry { Title = "Parâmetros" },
-                new MenuEntry { Title = "Usuários" }
+                new MenuEntry { Title = "Parâmetros" }
             ]
         }
     ];
+    }
 
     private static IReadOnlyList<ShortcutItem> CreateShortcuts() =>
     [

@@ -397,7 +397,11 @@ public sealed class NfceService
         decimal surchargeAmount,
         string? cpfConsumidor,
         IProgress<string>? progresso = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? clienteId = null,
+        string? clienteNome = null,
+        Guid? vendedorId = null,
+        string? vendedorNome = null)
     {
         if (discountAmount > 0)
             _sales.ValidateDiscountAuthorization(discountAuthorizerUsername, discountAuthorizerPin);
@@ -409,7 +413,16 @@ public sealed class NfceService
         ValidarItens(cartItems);
         ValidarPagamentos(payments);
 
-        var sale = await _sales.PrepararVendaAsync(cartItems, payments, discountAmount, surchargeAmount, cancellationToken);
+        var sale = await _sales.PrepararVendaAsync(
+            cartItems,
+            payments,
+            discountAmount,
+            surchargeAmount,
+            cancellationToken,
+            clienteId,
+            clienteNome,
+            vendedorId,
+            vendedorNome);
         if (cpf is not null)
             sale.DefinirCpfConsumidor(cpf);
         _sales.GarantirEstoque(sale);

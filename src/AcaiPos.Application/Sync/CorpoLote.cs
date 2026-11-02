@@ -39,6 +39,10 @@ public sealed class VendaLote
     public DateTime? CancelledAt { get; set; }
     public string TicketNumber { get; set; } = string.Empty;
     public string? CpfConsumidor { get; set; }
+    public Guid? ClienteId { get; set; }
+    public string? ClienteNome { get; set; }
+    public Guid? VendedorId { get; set; }
+    public string? VendedorNome { get; set; }
     public DateTime? CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public List<ItemLote> Itens { get; set; } = [];
@@ -166,4 +170,62 @@ public interface ISyncTransporte
         string segredo,
         PrecoRemoto preco,
         CancellationToken cancellationToken = default);
+
+    Task<PessoaRemota?> EnviarPessoaAsync(
+        string enderecoApi,
+        Guid terminalId,
+        string segredo,
+        string caminho,
+        PessoaRemota pessoa,
+        CancellationToken cancellationToken = default);
+
+    Task<PessoasRecebidas?> ObterPessoasAsync(
+        string enderecoApi,
+        Guid terminalId,
+        string segredo,
+        string caminho,
+        DateTime? desde,
+        CancellationToken cancellationToken = default);
+
+    Task<UsuariosRecebidos?> ObterUsuariosAsync(
+        string enderecoApi,
+        Guid terminalId,
+        string segredo,
+        DateTime? desde,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class PessoaRemota
+{
+    public Guid Id { get; set; }
+    public string Nome { get; set; } = string.Empty;
+    public string? Documento { get; set; }
+    public string? Telefone { get; set; }
+    public string? TelefoneSecundario { get; set; }
+    public byte[]? Foto { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public DateTime? DeletedAt { get; set; }
+}
+
+public sealed class PessoasRecebidas
+{
+    public List<PessoaRemota> Pessoas { get; set; } = [];
+}
+
+public sealed class UsuarioRecebido
+{
+    public Guid Id { get; set; }
+    public string Nome { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string PinHash { get; set; } = string.Empty;
+    public UserRole Papel { get; set; }
+    public List<string> Permissoes { get; set; } = [];
+    public bool IsActive { get; set; }
+    public DateTime? UpdatedAt { get; set; }
+    public DateTime? DeletedAt { get; set; }
+}
+
+public sealed class UsuariosRecebidos
+{
+    public List<UsuarioRecebido> Usuarios { get; set; } = [];
 }

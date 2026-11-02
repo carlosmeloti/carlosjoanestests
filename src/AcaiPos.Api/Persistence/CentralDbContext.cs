@@ -21,6 +21,10 @@ public sealed class CentralDbContext : DbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
     public DbSet<FormaPagamento> FormasPagamento => Set<FormaPagamento>();
+    public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<Vendedor> Vendedores => Set<Vendedor>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<VinculoLoja> VinculosLoja => Set<VinculoLoja>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -190,6 +194,51 @@ public sealed class CentralDbContext : DbContext
             builder.Property(x => x.CorRgbBotao).HasMaxLength(7).IsRequired();
             builder.Property(x => x.CodigoTpag).HasMaxLength(2).IsRequired();
             builder.HasIndex("LojaId", nameof(FormaPagamento.Descricao)).IsUnique();
+        });
+
+        modelBuilder.Entity<Cliente>(builder =>
+        {
+            builder.ToTable("Clientes");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property<Guid>("LojaId").IsRequired();
+            builder.Property(x => x.Nome).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.Documento).HasMaxLength(14);
+            builder.Property(x => x.Telefone).HasMaxLength(15);
+            builder.Property(x => x.TelefoneSecundario).HasMaxLength(15);
+        });
+
+        modelBuilder.Entity<Vendedor>(builder =>
+        {
+            builder.ToTable("Vendedores");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property<Guid>("LojaId").IsRequired();
+            builder.Property(x => x.Nome).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.Documento).HasMaxLength(14);
+            builder.Property(x => x.Telefone).HasMaxLength(15);
+            builder.Property(x => x.TelefoneSecundario).HasMaxLength(15);
+        });
+
+        modelBuilder.Entity<User>(builder =>
+        {
+            builder.ToTable("Users");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.Username).HasMaxLength(60).IsRequired();
+            builder.Property(x => x.PinHash).HasMaxLength(500).IsRequired();
+            builder.Property(x => x.Role).HasConversion<int>();
+            builder.Property<string?>("SenhaHash").HasMaxLength(500);
+            builder.Property<int>("FalhasAcesso");
+            builder.Property<DateTime?>("BloqueadoAte");
+            builder.Ignore(x => x.Permissoes);
+            builder.HasIndex(x => x.Username).IsUnique();
+        });
+
+        modelBuilder.Entity<VinculoLoja>(builder =>
+        {
+            builder.ToTable("VinculosLoja");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Papel).HasConversion<int>();
+            builder.HasIndex(x => new { x.UsuarioId, x.LojaId }).IsUnique();
         });
     }
 }

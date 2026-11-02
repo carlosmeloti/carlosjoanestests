@@ -121,4 +121,10 @@ public class CashMovement : AuditableEntity
         OccurredAt = occurredAt;
         RestaurarTrilha(createdAt, updatedAt, deletedAt, SyncStatus.Synced);
     }
+
+    public void ReapontarOperador(Guid de, Guid para)
+    {
+        if (de != Guid.Empty && para != Guid.Empty && de != para && OperatorId == de)
+            OperatorId = para;
+    }
 }

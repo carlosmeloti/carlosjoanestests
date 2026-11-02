@@ -45,7 +45,7 @@ public sealed class CatalogoController : ControllerBase
         CancellationToken cancellationToken)
         => AdminAsync(chaveAdmin, () => _service.UpsertFormaAsync(pedido, cancellationToken));
 
-    [Authorize]
+    [Authorize(Policy = Politicas.Terminal)]
     [HttpPost("semeadura")]
     [EndpointSummary("Sobe o cadastro local uma vez, se a loja ainda não tiver cadastro central.")]
     public async Task<IActionResult> Semear(SemeaduraCatalogo pedido, CancellationToken cancellationToken)
@@ -62,7 +62,7 @@ public sealed class CatalogoController : ControllerBase
         }
     }
 
-    [Authorize]
+    [Authorize(Policy = Politicas.Terminal)]
     [HttpGet]
     [EndpointSummary("Devolve o cadastro da loja alterado desde o instante informado.")]
     public async Task<IActionResult> Obter([FromQuery] DateTime? desde, CancellationToken cancellationToken)
@@ -71,7 +71,7 @@ public sealed class CatalogoController : ControllerBase
         return Ok(catalogo);
     }
 
-    [Authorize]
+    [Authorize(Policy = Politicas.Terminal)]
     [HttpPost("precos")]
     [EndpointSummary("Grava só o preço de venda quando ele é mais recente que o da central.")]
     public async Task<IActionResult> Preco(PrecoCatalogo pedido, CancellationToken cancellationToken)

@@ -21,6 +21,10 @@ public class Sale : AuditableEntity
     public DateTime? CancelledAt { get; private set; }
     public string TicketNumber { get; private set; } = string.Empty;
     public string? CpfConsumidor { get; private set; }
+    public Guid? ClienteId { get; private set; }
+    public string? ClienteNome { get; private set; }
+    public Guid? VendedorId { get; private set; }
+    public string? VendedorNome { get; private set; }
 
     public CashRegister? CashRegister { get; private set; }
     public User? Operator { get; private set; }
@@ -92,7 +96,11 @@ public class Sale : AuditableEntity
         DateTime createdAt,
         DateTime updatedAt,
         IReadOnlyList<SaleItem> items,
-        IReadOnlyList<Payment> payments)
+        IReadOnlyList<Payment> payments,
+        Guid? clienteId = null,
+        string? clienteNome = null,
+        Guid? vendedorId = null,
+        string? vendedorNome = null)
     {
         var sale = new Sale();
         sale.DefinirId(id);
@@ -114,7 +122,11 @@ public class Sale : AuditableEntity
             ticketNumber,
             cpfConsumidor,
             createdAt,
-            updatedAt);
+            updatedAt,
+            clienteId,
+            clienteNome,
+            vendedorId,
+            vendedorNome);
         sale.SubstituirConteudo(items, payments);
         return sale;
     }
@@ -139,7 +151,11 @@ public class Sale : AuditableEntity
         DateTime createdAt,
         DateTime updatedAt,
         IReadOnlyList<SaleItem> items,
-        IReadOnlyList<Payment> payments)
+        IReadOnlyList<Payment> payments,
+        Guid? clienteId = null,
+        string? clienteNome = null,
+        Guid? vendedorId = null,
+        string? vendedorNome = null)
     {
         AtribuirEspelho(
             cashRegisterId,
@@ -159,7 +175,11 @@ public class Sale : AuditableEntity
             ticketNumber,
             cpfConsumidor,
             createdAt,
-            updatedAt);
+            updatedAt,
+            clienteId,
+            clienteNome,
+            vendedorId,
+            vendedorNome);
         SubstituirConteudo(items, payments);
     }
 
@@ -181,7 +201,11 @@ public class Sale : AuditableEntity
         string ticketNumber,
         string? cpfConsumidor,
         DateTime createdAt,
-        DateTime updatedAt)
+        DateTime updatedAt,
+        Guid? clienteId = null,
+        string? clienteNome = null,
+        Guid? vendedorId = null,
+        string? vendedorNome = null)
     {
         if (cashRegisterId == Guid.Empty)
             throw new DomainException("Caixa é obrigatório.");
@@ -214,7 +238,51 @@ public class Sale : AuditableEntity
         CancelledAt = cancelledAt;
         TicketNumber = ticketNumber.Trim();
         CpfConsumidor = string.IsNullOrWhiteSpace(cpfConsumidor) ? null : cpfConsumidor.Trim();
+        ClienteId = clienteId is Guid comprador && comprador != Guid.Empty ? comprador : null;
+        ClienteNome = ClienteId is null || string.IsNullOrWhiteSpace(clienteNome) ? null : clienteNome.Trim();
+        VendedorId = vendedorId is Guid atendente && atendente != Guid.Empty ? atendente : null;
+        VendedorNome = VendedorId is null || string.IsNullOrWhiteSpace(vendedorNome) ? null : vendedorNome.Trim();
         RestaurarTrilha(createdAt, updatedAt, null, SyncStatus.Synced);
+    }
+
+    public void DefinirComprador(Guid clienteId, string nome)
+    {
+        if (Status != SaleStatus.Open)
+            throw new DomainException("Só uma venda aberta recebe comprador.");
+        if (clienteId == Guid.Empty || string.IsNullOrWhiteSpace(nome))
+            throw new DomainException("Comprador inválido.");
+
+        ClienteId = clienteId;
+        ClienteNome = nome.Trim();
+    }
+
+    public void LimparComprador()
+    {
+        if (Status != SaleStatus.Open)
+            throw new DomainException("Só uma venda aberta recebe comprador.");
+
+        ClienteId = null;
+        ClienteNome = null;
+    }
+
+    public void DefinirAtendente(Guid vendedorId, string nome)
+    {
+        if (Status != SaleStatus.Open)
+            throw new DomainException("Só uma venda aberta recebe atendente.");
+        if (vendedorId == Guid.Empty || string.IsNullOrWhiteSpace(nome))
+            throw new DomainException("Atendente inválido.");
+
+        VendedorId = vendedorId;
+        VendedorNome = nome.Trim();
+    }
+
+    public void LimparAtendente()
+    {
+        if (Status != SaleStatus.Open)
+            throw new DomainException("Só uma venda aberta recebe atendente.");
+
+        VendedorId = null;
+        VendedorNome = null;
     }
 
     private void SubstituirConteudo(IReadOnlyList<SaleItem> items, IReadOnlyList<Payment> payments)
@@ -396,6 +464,17 @@ public class Sale : AuditableEntity
             payment.Cancel();
 
         MarkUpdated();
+    }
+
+    public void ReapontarOperador(Guid de, Guid para)
+    {
+        if (de == Guid.Empty || para == Guid.Empty || de == para)
+            return;
+
+        if (OperatorId == de)
+            OperatorId = para;
+        if (CancelledByOperatorId == de)
+            CancelledByOperatorId = para;
     }
 
     public void CancelPayments(IEnumerable<Payment> payments)

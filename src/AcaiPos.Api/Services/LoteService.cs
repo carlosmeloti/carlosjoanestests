@@ -1,8 +1,10 @@
 using AcaiPos.Api.Dtos;
+using AcaiPos.Api.Persistence;
 using AcaiPos.Api.Repositories;
 using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace AcaiPos.Api.Services;
 
@@ -10,12 +12,18 @@ public sealed class LoteService : ILoteService
 {
     private readonly ILoteRepository _lotes;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly CentralDbContext _db;
     private readonly ILogger<LoteService> _logger;
 
-    public LoteService(ILoteRepository lotes, IUnitOfWork unitOfWork, ILogger<LoteService> logger)
+    public LoteService(
+        ILoteRepository lotes,
+        IUnitOfWork unitOfWork,
+        CentralDbContext db,
+        ILogger<LoteService> logger)
     {
         _lotes = lotes;
         _unitOfWork = unitOfWork;
+        _db = db;
         _logger = logger;
     }
 
@@ -25,7 +33,8 @@ public sealed class LoteService : ILoteService
         LoteRequest lote,
         CancellationToken cancellationToken)
     {
-        var recusa = Validar(lote, terminalId, storeId);
+        var recusa = Validar(lote, terminalId, storeId)
+            ?? await RecusarOperadorDeOutraLojaAsync(lote, storeId, cancellationToken);
         if (recusa is not null)
         {
             _logger.LogWarning("Lote recusado do terminal {TerminalId}: {Mensagem}", terminalId, recusa);
@@ -127,7 +136,11 @@ public sealed class LoteService : ILoteService
                 venda.CreatedAt ?? agora,
                 venda.UpdatedAt ?? agora,
                 itens,
-                pagamentos));
+                pagamentos,
+                venda.ClienteId,
+                venda.ClienteNome,
+                venda.VendedorId,
+                venda.VendedorNome));
             return;
         }
 
@@ -151,7 +164,11 @@ public sealed class LoteService : ILoteService
             venda.CreatedAt ?? existente.CreatedAt,
             venda.UpdatedAt ?? agora,
             itens,
-            pagamentos);
+            pagamentos,
+            venda.ClienteId,
+            venda.ClienteNome,
+            venda.VendedorId,
+            venda.VendedorNome);
     }
 
     private async Task UpsertCaixaAsync(CaixaLote caixa, CancellationToken cancellationToken)
@@ -299,6 +316,54 @@ public sealed class LoteService : ILoteService
         {
             if (movimento.TerminalId != terminalId)
                 return "Lote de outra loja.";
+        }
+
+        return null;
+    }
+
+    private async Task<string?> RecusarOperadorDeOutraLojaAsync(LoteRequest lote, Guid storeId, CancellationToken cancellationToken)
+    {
+        var ids = new HashSet<Guid>();
+        foreach (var venda in lote.Vendas)
+        {
+            if (venda.OperatorId != Guid.Empty)
+                ids.Add(venda.OperatorId);
+            if (venda.CancelledByOperatorId is Guid cancelou && cancelou != Guid.Empty)
+                ids.Add(cancelou);
+        }
+
+        foreach (var caixa in lote.Caixas)
+        {
+            if (caixa.OperatorId != Guid.Empty)
+                ids.Add(caixa.OperatorId);
+            if (caixa.ClosedByOperatorId is Guid fechou && fechou != Guid.Empty)
+                ids.Add(fechou);
+        }
+
+        foreach (var movimento in lote.MovimentacoesCaixa)
+        {
+            if (movimento.OperatorId != Guid.Empty)
+                ids.Add(movimento.OperatorId);
+        }
+
+        foreach (var movimento in lote.MovimentacoesEstoque)
+        {
+            if (movimento.OperatorId is Guid operador && operador != Guid.Empty)
+                ids.Add(operador);
+        }
+
+        if (ids.Count == 0)
+            return null;
+
+        var vinculos = await _db.VinculosLoja
+            .Where(item => ids.Contains(item.UsuarioId))
+            .Select(item => new { item.UsuarioId, item.LojaId })
+            .ToListAsync(cancellationToken);
+
+        foreach (var grupo in vinculos.GroupBy(item => item.UsuarioId))
+        {
+            if (grupo.All(item => item.LojaId != storeId))
+                return "Operador de outra loja.";
         }
 
         return null;

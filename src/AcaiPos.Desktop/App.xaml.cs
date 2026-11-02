@@ -1,5 +1,7 @@
-﻿using System.IO;
+﻿using System.Globalization;
+using System.IO;
 using System.Windows;
+using System.Windows.Markup;
 using AcaiPos.Application.Abstractions;
 using AcaiPos.Application.Services;
 using AcaiPos.Application.Sync;
@@ -20,6 +22,19 @@ public partial class App : System.Windows.Application
 {
     private IHost? _host;
     private bool _showingUnhandledError;
+
+    static App()
+    {
+        var ptBr = CultureInfo.GetCultureInfo("pt-BR");
+        CultureInfo.DefaultThreadCurrentCulture = ptBr;
+        CultureInfo.DefaultThreadCurrentUICulture = ptBr;
+        CultureInfo.CurrentCulture = ptBr;
+        CultureInfo.CurrentUICulture = ptBr;
+
+        FrameworkElement.LanguageProperty.OverrideMetadata(
+            typeof(FrameworkElement),
+            new FrameworkPropertyMetadata(XmlLanguage.GetLanguage("pt-BR")));
+    }
 
     protected override async void OnStartup(StartupEventArgs e)
     {

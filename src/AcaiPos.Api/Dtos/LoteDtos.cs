@@ -29,6 +29,10 @@ public sealed class VendaLote
     public DateTime? CancelledAt { get; set; }
     public string TicketNumber { get; set; } = string.Empty;
     public string? CpfConsumidor { get; set; }
+    public Guid? ClienteId { get; set; }
+    public string? ClienteNome { get; set; }
+    public Guid? VendedorId { get; set; }
+    public string? VendedorNome { get; set; }
     public DateTime? CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public List<ItemLote> Itens { get; set; } = [];

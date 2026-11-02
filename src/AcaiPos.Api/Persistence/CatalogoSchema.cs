@@ -38,6 +38,8 @@ public static class CatalogoSchema
             }
 
             await ConverterFormaPagamentoAsync(connection, sqlite, cancellationToken);
+            await GarantirPessoasAsync(connection, sqlite, cancellationToken);
+            await GarantirIdentidadeAsync(connection, sqlite, cancellationToken);
             await GarantirGatilhosUpdatedAtAsync(connection, sqlite, cancellationToken);
         }
         finally
@@ -146,7 +148,7 @@ public static class CatalogoSchema
         bool sqlite,
         CancellationToken cancellationToken)
     {
-        foreach (var tabela in new[] { "Products", "Categories", "FormasPagamento" })
+        foreach (var tabela in new[] { "Products", "Categories", "FormasPagamento", "Clientes", "Vendedores" })
         {
             var gatilho = "trg_" + tabela + "_UpdatedAt";
             if (sqlite)
@@ -174,6 +176,108 @@ public static class CatalogoSchema
                 SET NEW.UpdatedAt = IF(NEW.UpdatedAt = OLD.UpdatedAt, UTC_TIMESTAMP(6), NEW.UpdatedAt);
                 """, cancellationToken);
         }
+    }
+
+    private static async Task GarantirPessoasAsync(
+        System.Data.Common.DbConnection connection,
+        bool sqlite,
+        CancellationToken cancellationToken)
+    {
+        if (!await ExisteAsync(connection, sqlite, "Clientes", cancellationToken))
+            await ExecutarAsync(connection, sqlite ? PessoasSqlite("Clientes") : PessoasMysql("Clientes"), cancellationToken);
+        if (!await ExisteAsync(connection, sqlite, "Vendedores", cancellationToken))
+            await ExecutarAsync(connection, sqlite ? PessoasSqlite("Vendedores") : PessoasMysql("Vendedores"), cancellationToken);
+
+        await ColunaAsync(connection, sqlite, "Sales", "ClienteId", sqlite ? "TEXT NULL" : "char(36) NULL", cancellationToken);
+        await ColunaAsync(connection, sqlite, "Sales", "ClienteNome", sqlite ? "TEXT NULL" : "varchar(120) NULL", cancellationToken);
+        await ColunaAsync(connection, sqlite, "Sales", "VendedorId", sqlite ? "TEXT NULL" : "char(36) NULL", cancellationToken);
+        await ColunaAsync(connection, sqlite, "Sales", "VendedorNome", sqlite ? "TEXT NULL" : "varchar(120) NULL", cancellationToken);
+    }
+
+    private static string PessoasSqlite(string tabela) => $"""
+        CREATE TABLE "{tabela}" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_{tabela}" PRIMARY KEY,
+            "LojaId" TEXT NOT NULL,
+            "Nome" TEXT NOT NULL,
+            "Documento" TEXT NULL,
+            "Telefone" TEXT NULL,
+            "TelefoneSecundario" TEXT NULL,
+            "Foto" BLOB NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            "DeletedAt" TEXT NULL,
+            "SyncStatus" INTEGER NOT NULL
+        );
+        """;
+
+    private static string PessoasMysql(string tabela) => $"""
+        CREATE TABLE IF NOT EXISTS {tabela} (
+            Id char(36) NOT NULL,
+            LojaId char(36) NOT NULL,
+            Nome varchar(120) NOT NULL,
+            Documento varchar(14) NULL,
+            Telefone varchar(15) NULL,
+            TelefoneSecundario varchar(15) NULL,
+            Foto longblob NULL,
+            CreatedAt datetime(6) NOT NULL,
+            UpdatedAt datetime(6) NOT NULL,
+            DeletedAt datetime(6) NULL,
+            SyncStatus int NOT NULL,
+            PRIMARY KEY (Id)
+        ) CHARACTER SET utf8mb4;
+        """;
+
+    private static async Task ColunaAsync(
+        System.Data.Common.DbConnection connection,
+        bool sqlite,
+        string tabela,
+        string coluna,
+        string tipo,
+        CancellationToken cancellationToken)
+    {
+        if (await TemColunaAsync(connection, sqlite, tabela, coluna, cancellationToken))
+            return;
+
+        var sql = sqlite
+            ? $"""ALTER TABLE "{tabela}" ADD COLUMN "{coluna}" {tipo};"""
+            : $"ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo};";
+        await ExecutarAsync(connection, sql, cancellationToken);
+    }
+
+    private static async Task<bool> TemColunaAsync(
+        System.Data.Common.DbConnection connection,
+        bool sqlite,
+        string tabela,
+        string coluna,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        if (sqlite)
+        {
+            command.CommandText = $"""SELECT COUNT(*) FROM pragma_table_info('{tabela}') WHERE name = $nome;""";
+            var parametro = command.CreateParameter();
+            parametro.ParameterName = "$nome";
+            parametro.Value = coluna;
+            command.Parameters.Add(parametro);
+        }
+        else
+        {
+            command.CommandText = """
+                SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tabela AND COLUMN_NAME = @coluna;
+                """;
+            var tabelaParam = command.CreateParameter();
+            tabelaParam.ParameterName = "@tabela";
+            tabelaParam.Value = tabela;
+            command.Parameters.Add(tabelaParam);
+            var colunaParam = command.CreateParameter();
+            colunaParam.ParameterName = "@coluna";
+            colunaParam.Value = coluna;
+            command.Parameters.Add(colunaParam);
+        }
+
+        var resultado = await command.ExecuteScalarAsync(cancellationToken);
+        return Convert.ToInt32(resultado) > 0;
     }
 
     private const string CategoriasSqlite = """
@@ -315,6 +419,81 @@ public static class CatalogoSchema
             DeletedAt datetime(6) NULL,
             PRIMARY KEY (Id),
             UNIQUE KEY IX_FormasPagamento_LojaId_Descricao (LojaId, Descricao)
+        );
+        """;
+
+    private static async Task GarantirIdentidadeAsync(System.Data.Common.DbConnection connection, bool sqlite, CancellationToken cancellationToken)
+    {
+        if (!await ExisteAsync(connection, sqlite, "Users", cancellationToken))
+        {
+            await ExecutarAsync(connection, sqlite ? UsuariosSqlite : UsuariosMysql, cancellationToken);
+            if (sqlite)
+                await ExecutarAsync(connection, """CREATE UNIQUE INDEX "IX_Users_Username" ON "Users" ("Username");""", cancellationToken);
+        }
+
+        if (!await ExisteAsync(connection, sqlite, "VinculosLoja", cancellationToken))
+        {
+            await ExecutarAsync(connection, sqlite ? VinculosLojaSqlite : VinculosLojaMysql, cancellationToken);
+            if (sqlite)
+                await ExecutarAsync(connection, """CREATE UNIQUE INDEX "IX_VinculosLoja_UsuarioId_LojaId" ON "VinculosLoja" ("UsuarioId", "LojaId");""", cancellationToken);
+        }
+    }
+
+    private const string UsuariosSqlite = """
+        CREATE TABLE "Users" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_Users" PRIMARY KEY,
+            "Name" TEXT NOT NULL,
+            "Username" TEXT NOT NULL,
+            "PinHash" TEXT NOT NULL,
+            "Role" INTEGER NOT NULL,
+            "IsActive" INTEGER NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            "DeletedAt" TEXT NULL,
+            "SyncStatus" INTEGER NOT NULL,
+            "SenhaHash" TEXT NULL,
+            "FalhasAcesso" INTEGER NOT NULL DEFAULT 0,
+            "BloqueadoAte" TEXT NULL
+        );
+        """;
+
+    private const string VinculosLojaSqlite = """
+        CREATE TABLE "VinculosLoja" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_VinculosLoja" PRIMARY KEY,
+            "UsuarioId" TEXT NOT NULL,
+            "LojaId" TEXT NOT NULL,
+            "Papel" INTEGER NOT NULL
+        );
+        """;
+
+    private const string UsuariosMysql = """
+        CREATE TABLE Users (
+            Id char(36) NOT NULL,
+            Name varchar(120) NOT NULL,
+            Username varchar(60) NOT NULL,
+            PinHash varchar(500) NOT NULL,
+            Role int NOT NULL,
+            IsActive tinyint(1) NOT NULL,
+            CreatedAt datetime(6) NOT NULL,
+            UpdatedAt datetime(6) NOT NULL,
+            DeletedAt datetime(6) NULL,
+            SyncStatus int NOT NULL,
+            SenhaHash varchar(500) NULL,
+            FalhasAcesso int NOT NULL DEFAULT 0,
+            BloqueadoAte datetime(6) NULL,
+            PRIMARY KEY (Id),
+            UNIQUE KEY IX_Users_Username (Username)
+        );
+        """;
+
+    private const string VinculosLojaMysql = """
+        CREATE TABLE VinculosLoja (
+            Id char(36) NOT NULL,
+            UsuarioId char(36) NOT NULL,
+            LojaId char(36) NOT NULL,
+            Papel int NOT NULL,
+            PRIMARY KEY (Id),
+            UNIQUE KEY IX_VinculosLoja_UsuarioId_LojaId (UsuarioId, LojaId)
         );
         """;
 }

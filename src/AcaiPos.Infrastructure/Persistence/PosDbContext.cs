@@ -30,6 +30,8 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     public DbSet<SyncOperation> SyncOperations => Set<SyncOperation>();
     public DbSet<SyncError> SyncErrors => Set<SyncError>();
     public DbSet<InscricaoTerminal> InscricoesTerminais => Set<InscricaoTerminal>();
+    public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<Vendedor> Vendedores => Set<Vendedor>();
 
     IQueryable<User> IPosDbContext.Users => Users;
     IQueryable<Store> IPosDbContext.Stores => Stores;
@@ -51,6 +53,8 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     IQueryable<SyncOperation> IPosDbContext.SyncOperations => SyncOperations;
     IQueryable<SyncError> IPosDbContext.SyncErrors => SyncErrors;
     IQueryable<InscricaoTerminal> IPosDbContext.InscricoesTerminais => InscricoesTerminais;
+    IQueryable<Cliente> IPosDbContext.Clientes => Clientes;
+    IQueryable<Vendedor> IPosDbContext.Vendedores => Vendedores;
 
     public void LoadProductCategories(Product product)
         => Entry(product).Collection(p => p.Categories).Load();
@@ -77,8 +81,28 @@ public sealed class PosDbContext : DbContext, IPosDbContext
         RecarregarRastreados<Product>();
         RecarregarRastreados<Category>();
         RecarregarRastreados<FormaPagamento>();
+        RecarregarRastreados<Cliente>();
+        RecarregarRastreados<Vendedor>();
         foreach (var entry in ChangeTracker.Entries<ProductCategory>().ToList())
             entry.State = EntityState.Detached;
+    }
+
+    public void RecarregarUsuarios()
+    {
+        foreach (var entry in ChangeTracker.Entries<User>().ToList())
+        {
+            if (entry.State == EntityState.Added)
+                continue;
+
+            try
+            {
+                entry.Reload();
+            }
+            catch (InvalidOperationException)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
     }
 
     private void RecarregarRastreados<T>() where T : class

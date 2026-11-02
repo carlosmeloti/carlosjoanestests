@@ -1091,7 +1091,11 @@ public sealed class SaleService
         string? discountAuthorizerUsername = null,
         string? discountAuthorizerPin = null,
         decimal surchargeAmount = 0,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? clienteId = null,
+        string? clienteNome = null,
+        Guid? vendedorId = null,
+        string? vendedorNome = null)
     {
         if (!_session.IsAuthenticated || _session.CurrentTerminal is null)
             throw new DomainException("Sessão inválida.");
@@ -1110,7 +1114,11 @@ public sealed class SaleService
             payments,
             discountAmount,
             surchargeAmount,
-            cancellationToken);
+            cancellationToken,
+            clienteId,
+            clienteNome,
+            vendedorId,
+            vendedorNome);
         GarantirEstoque(sale);
         return await PersistirVendaAsync(sale, cancellationToken: cancellationToken);
     }
@@ -1120,7 +1128,11 @@ public sealed class SaleService
         IReadOnlyList<PaymentDraftDto> payments,
         decimal discountAmount,
         decimal surchargeAmount,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? clienteId = null,
+        string? clienteNome = null,
+        Guid? vendedorId = null,
+        string? vendedorNome = null)
     {
         if (!_session.IsAuthenticated || _session.CurrentTerminal is null)
             throw new DomainException("Sessão inválida.");
@@ -1168,6 +1180,11 @@ public sealed class SaleService
 
             sale.AddPayment(forma.Id, forma.Descricao, forma.CalculaTroco, payment.Amount, payment.AmountReceived);
         }
+
+        if (clienteId is Guid comprador)
+            sale.DefinirComprador(comprador, clienteNome ?? string.Empty);
+        if (vendedorId is Guid atendente)
+            sale.DefinirAtendente(atendente, vendedorNome ?? string.Empty);
 
         sale.Complete();
         return sale;
@@ -1661,6 +1678,10 @@ public sealed class UserService
 
     public bool CurrentUserCanManageUsers => _session.CurrentUser?.CanManageUsers == true;
 
+    public bool CadastroCentral => _db.InscricoesTerminais.FirstOrDefault()?.Completa == true;
+
+    public void Recarregar() => _db.RecarregarUsuarios();
+
     public Task<IReadOnlyList<UserDto>> GetUsersAsync(CancellationToken cancellationToken = default)
     {
         EnsureCanManage();
@@ -1676,6 +1697,7 @@ public sealed class UserService
     public async Task<UserDto> CreateAsync(SaveUserRequest request, CancellationToken cancellationToken = default)
     {
         EnsureCanManage();
+        EnsureCadastroLocal();
         if (string.IsNullOrWhiteSpace(request.Pin))
             throw new DomainException("PIN é obrigatório para novo usuário.");
 
@@ -1698,6 +1720,7 @@ public sealed class UserService
     public async Task<UserDto> UpdateAsync(Guid userId, SaveUserRequest request, CancellationToken cancellationToken = default)
     {
         EnsureCanManage();
+        EnsureCadastroLocal();
         var user = _db.Users.FirstOrDefault(u => u.Id == userId && u.DeletedAt == null)
             ?? throw new DomainException("Usuário não encontrado.");
 
@@ -1713,6 +1736,7 @@ public sealed class UserService
     public async Task DeactivateAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         EnsureCanManage();
+        EnsureCadastroLocal();
         var user = _db.Users.FirstOrDefault(u => u.Id == userId && u.DeletedAt == null)
             ?? throw new DomainException("Usuário não encontrado.");
 
@@ -1728,6 +1752,12 @@ public sealed class UserService
     {
         if (_session.CurrentUser is null || !_session.CurrentUser.CanManageUsers)
             throw new DomainException("Sem permissão para gerenciar usuários.");
+    }
+
+    private void EnsureCadastroLocal()
+    {
+        if (CadastroCentral)
+            throw new DomainException("Usuários desta loja vêm da central. O cadastro no PDV é só leitura.");
     }
 
     private void EnsureUniqueUsername(string username, Guid? ignoreId = null)
@@ -1763,6 +1793,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<ICurrentSession, CurrentSession>();
         services.AddSingleton<AuthService>();
         services.AddSingleton<CatalogService>();
+        services.AddSingleton<PessoaService>();
         services.AddSingleton<CashRegisterService>();
         services.AddSingleton<SaleService>();
         services.AddSingleton<NfceService>();

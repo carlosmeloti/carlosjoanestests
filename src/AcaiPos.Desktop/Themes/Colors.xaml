@@ -898,4 +898,5 @@
 
     <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
+    <converters:MoedaOpcionalConverter x:Key="MoedaOpcional"/>
 </ResourceDictionary>

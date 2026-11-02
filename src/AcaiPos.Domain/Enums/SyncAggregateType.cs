@@ -6,5 +6,7 @@ public enum SyncAggregateType
     CashRegister = 1,
     CashMovement = 2,
     StockMovement = 3,
-    ProductPrice = 4
+    ProductPrice = 4,
+    Cliente = 5,
+    Vendedor = 6
 }

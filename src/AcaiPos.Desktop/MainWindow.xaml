@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AcaiPos.Desktop.ViewModels"
         xmlns:behaviors="clr-namespace:AcaiPos.Desktop.Behaviors"
-        Title="AcaiPos"
+        Title="DinnamuS PDV"
         WindowState="Maximized"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BrushBgDeep}"
@@ -29,7 +29,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center" Margin="0,0,40,0">
-                    <TextBlock Text="ONE PDV" FontFamily="{StaticResource FontDisplay}" FontSize="64" FontWeight="Bold"
+                    <TextBlock Text="DinnamuS PDV" FontFamily="{StaticResource FontDisplay}" FontSize="64" FontWeight="Bold"
                                Foreground="{StaticResource BrushTextPrimary}"/>
                     <TextBlock Text="PDV touch-first para operação rápida de caixa"
                                Style="{StaticResource MutedText}" FontSize="18" Margin="0,12,0,0" TextWrapping="Wrap"/>
@@ -96,7 +96,7 @@
                 <Border Grid.Column="0" Width="{Binding NavRailWidth}" Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="0,0,1,0" Padding="10,16,10,12">
                     <DockPanel>
                         <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                            <TextBlock Text="ONE PDV" FontFamily="{StaticResource FontDisplay}" FontSize="22" FontWeight="Bold"
+                            <TextBlock Text="DinnamuS PDV" FontFamily="{StaticResource FontDisplay}" FontSize="22" FontWeight="Bold"
                                        Foreground="{StaticResource BrushTextPrimary}" TextWrapping="Wrap" Margin="4,0,44,0" VerticalAlignment="Center"
                                        Visibility="{Binding NavLabelVisibility}"/>
                             <Button Command="{Binding ToggleNavCommand}" ToolTip="{Binding NavToggleToolTip}"
@@ -529,6 +529,12 @@
                             <TextBlock Text="Carrinho" Style="{StaticResource TitleText}" FontSize="24" DockPanel.Dock="Left"/>
                             <TextBlock Text="{Binding CartCountLabel}" Style="{StaticResource MutedText}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                         </DockPanel>
+                        <UniformGrid Columns="2" Margin="0,0,0,12">
+                            <Button Content="{Binding ClienteBotao}" Style="{StaticResource TouchButton}" Margin="0,0,6,0" MinHeight="56"
+                                    Command="{Binding AbrirClienteCommand}"/>
+                            <Button Content="{Binding VendedorBotao}" Style="{StaticResource TouchButton}" Margin="6,0,0,0" MinHeight="56"
+                                    Command="{Binding AbrirVendedorCommand}"/>
+                        </UniformGrid>
 
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                             <ItemsControl ItemsSource="{Binding Cart}">
@@ -580,6 +586,7 @@
                                                                  Style="{StaticResource FieldTextBox}"
                                                                  Height="48" Padding="6,8" FontSize="18" FontWeight="Bold" TextAlignment="Center"
                                                                  behaviors:NumericKeypad.IsEnabled="True"
+                                                                 behaviors:EntradaDecimal.IsEnabled="True"
                                                                  behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitQuantityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                  behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelQuantityEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                     </Grid>
@@ -754,13 +761,18 @@
                                     <StackPanel Margin="0,0,6,0">
                                         <TextBlock Text="Preço venda" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                                         <TextBox Text="{Binding ProductSalePrice, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource FieldTextBox}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"/>
+                                                 behaviors:NumericKeypad.IsEnabled="True"
+                                                 behaviors:NumericKeypad.AllowDecimal="False"
+                                                 behaviors:EntradaMonetaria.IsEnabled="True"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="6,0,0,0">
                                         <TextBlock Text="Custo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductCostPrice, UpdateSourceTrigger=LostFocus, StringFormat=N2, TargetNullValue=''}" Style="{StaticResource FieldTextBox}"
+                                        <TextBox Text="{Binding ProductCostPrice, UpdateSourceTrigger=LostFocus, Converter={StaticResource MoedaOpcional}}" Style="{StaticResource FieldTextBox}"
                                                  IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"/>
+                                                 behaviors:NumericKeypad.IsEnabled="True"
+                                                 behaviors:NumericKeypad.AllowDecimal="False"
+                                                 behaviors:EntradaMonetaria.IsEnabled="True"
+                                                 behaviors:EntradaMonetaria.PermiteVazio="True"/>
                                     </StackPanel>
                                 </Grid>
 
@@ -772,7 +784,8 @@
                                     <StackPanel Margin="0,0,6,0">
                                         <TextBlock Text="Estoque" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                                         <TextBox Text="{Binding ProductStock, UpdateSourceTrigger=LostFocus, StringFormat=0.###}" Style="{StaticResource FieldTextBox}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"/>
+                                                 behaviors:NumericKeypad.IsEnabled="True"
+                                                 behaviors:EntradaDecimal.IsEnabled="True"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="6,0,0,0">
                                         <TextBlock Text="Unidade" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
@@ -1155,6 +1168,10 @@
                                     <CheckBox Content="Exibir categorias" Style="{StaticResource FieldCheckBox}"
                                               IsChecked="{Binding ExibirCategorias, Mode=TwoWay}"/>
                                     <TextBlock Text="Desmarque para ocultar o carrossel. A busca passa a considerar todo o catálogo."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,8"/>
+                                    <CheckBox Content="Exibir cliente e vendedor em linhas" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding ExibirPessoasEmLinhas, Mode=TwoWay}"/>
+                                    <TextBlock Text="Marque para trocar os blocos da busca de cliente e vendedor por uma lista."
                                                Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,0"/>
                                 </StackPanel>
                             </Expander>
@@ -1194,11 +1211,16 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <DockPanel Margin="0,0,0,12">
-                            <TextBlock Text="Usuários" Style="{StaticResource TitleText}" FontSize="24"/>
-                            <Button Content="Atualizar" Style="{StaticResource GhostTouchButton}" Padding="14,8" HorizontalAlignment="Right"
-                                    Command="{Binding RefreshCommand}"/>
-                        </DockPanel>
+                        <StackPanel Margin="0,0,0,12">
+                            <DockPanel>
+                                <TextBlock Text="Usuários" Style="{StaticResource TitleText}" FontSize="24"/>
+                                <Button Content="Atualizar" Style="{StaticResource GhostTouchButton}" Padding="14,8" HorizontalAlignment="Right"
+                                        Command="{Binding RefreshCommand}"/>
+                            </DockPanel>
+                            <TextBlock Text="O cadastro desta loja vem da central. Esta tela é só leitura."
+                                       Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Visibility="{Binding SomenteLeituraVisibility}"/>
+                        </StackPanel>
                         <DataGrid Grid.Row="1" Style="{StaticResource CatalogDataGrid}" ItemsSource="{Binding Users}">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="2*"/>
@@ -1208,7 +1230,8 @@
                                 <DataGridTemplateColumn Header="" Width="210">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <StackPanel Orientation="Horizontal">
+                                            <StackPanel Orientation="Horizontal"
+                                                        Visibility="{Binding DataContext.EditorVisibility, RelativeSource={RelativeSource AncestorType=DataGrid}}">
                                                 <Button Content="Editar" Style="{StaticResource GhostTouchButton}" Padding="12,8" Margin="0,0,6,0"
                                                         Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                                         CommandParameter="{Binding}"/>
@@ -1224,7 +1247,8 @@
                     </Grid>
                 </Border>
 
-                <Border Grid.Column="1" Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="20">
+                <Border Grid.Column="1" Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="20"
+                        Visibility="{Binding EditorVisibility}">
                     <StackPanel>
                         <TextBlock Text="{Binding EditorTitle}" Style="{StaticResource TitleText}" FontSize="24"/>
                         <Button Content="Novo usuário" Style="{StaticResource GhostTouchButton}" Margin="0,12,0,16" HorizontalAlignment="Left"
@@ -2011,7 +2035,9 @@
                                     <TextBlock Text="O lançamento entra no caixa aberto." Style="{StaticResource MutedText}" Margin="0,8,0,20"/>
                                     <TextBlock Text="Valor" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                                     <TextBox Text="{Binding WithdrawalAmount, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource FieldTextBox}"
-                                             behaviors:NumericKeypad.IsEnabled="True"/>
+                                             behaviors:NumericKeypad.IsEnabled="True"
+                                             behaviors:NumericKeypad.AllowDecimal="False"
+                                             behaviors:EntradaMonetaria.IsEnabled="True"/>
                                     <TextBlock Text="Motivo" Style="{StaticResource MutedText}" Margin="0,14,0,6"/>
                                     <TextBox Text="{Binding WithdrawalReason, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
                                              behaviors:AlphaKeypad.IsEnabled="True"/>
@@ -2040,7 +2066,9 @@
                                     <TextBlock Text="O lançamento entra no caixa aberto." Style="{StaticResource MutedText}" Margin="0,8,0,20"/>
                                     <TextBlock Text="Valor" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                                     <TextBox Text="{Binding SupplyAmount, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource FieldTextBox}"
-                                             behaviors:NumericKeypad.IsEnabled="True"/>
+                                             behaviors:NumericKeypad.IsEnabled="True"
+                                             behaviors:NumericKeypad.AllowDecimal="False"
+                                             behaviors:EntradaMonetaria.IsEnabled="True"/>
                                     <TextBlock Text="Motivo" Style="{StaticResource MutedText}" Margin="0,14,0,6"/>
                                     <TextBox Text="{Binding SupplyReason, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
                                              behaviors:AlphaKeypad.IsEnabled="True"/>
@@ -2110,13 +2138,17 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,6,0">
                                     <TextBlock Text="Desconto" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                    <TextBox Text="{Binding DiscountAmountText, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FieldTextBox}"
-                                             behaviors:NumericKeypad.IsEnabled="True"/>
+                                    <TextBox Text="{Binding DiscountAmountText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                             behaviors:NumericKeypad.IsEnabled="True"
+                                             behaviors:NumericKeypad.AllowDecimal="False"
+                                             behaviors:EntradaMonetaria.IsEnabled="True"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="6,0,0,0">
                                     <TextBlock Text="Acréscimo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                    <TextBox Text="{Binding SurchargeAmountText, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FieldTextBox}"
-                                             behaviors:NumericKeypad.IsEnabled="True"/>
+                                    <TextBox Text="{Binding SurchargeAmountText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                             behaviors:NumericKeypad.IsEnabled="True"
+                                             behaviors:NumericKeypad.AllowDecimal="False"
+                                             behaviors:EntradaMonetaria.IsEnabled="True"/>
                                 </StackPanel>
                             </Grid>
 
@@ -2247,12 +2279,16 @@
                             </Grid>
                             <TextBlock Text="Confirme o saldo ou informe um valor menor." Style="{StaticResource MutedText}" Margin="0,8,0,16" TextWrapping="Wrap"/>
                             <TextBlock Text="Valor" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                            <TextBox Text="{Binding PaymentEntryAmountText, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FieldTextBox}"
-                                     behaviors:NumericKeypad.IsEnabled="True"/>
+                            <TextBox Text="{Binding PaymentEntryAmountText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                     behaviors:NumericKeypad.IsEnabled="True"
+                                     behaviors:NumericKeypad.AllowDecimal="False"
+                                     behaviors:EntradaMonetaria.IsEnabled="True"/>
                             <StackPanel Visibility="{Binding AsksReceivedAmountVisibility}" Margin="0,16,0,0">
                                 <TextBlock Text="Valor recebido" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                <TextBox Text="{Binding PaymentReceivedAmountText, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FieldTextBox}"
-                                         behaviors:NumericKeypad.IsEnabled="True"/>
+                                <TextBox Text="{Binding PaymentReceivedAmountText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                         behaviors:NumericKeypad.IsEnabled="True"
+                                         behaviors:NumericKeypad.AllowDecimal="False"
+                                         behaviors:EntradaMonetaria.IsEnabled="True"/>
                                 <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0">
                                     <Run Text="Troco: "/><Run Text="{Binding PaymentChangeLabel, Mode=OneWay}"/>
                                 </TextBlock>
@@ -2284,7 +2320,9 @@
                         <TextBlock Text="Abrir caixa" Style="{StaticResource TitleText}" FontSize="28"/>
                         <TextBlock Text="Informe o fundo de troco inicial" Style="{StaticResource MutedText}" Margin="0,8,0,20"/>
                         <TextBox Text="{Binding OpeningAmount, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource FieldTextBox}"
-                                 behaviors:NumericKeypad.IsEnabled="True"/>
+                                 behaviors:NumericKeypad.IsEnabled="True"
+                                 behaviors:NumericKeypad.AllowDecimal="False"
+                                 behaviors:EntradaMonetaria.IsEnabled="True"/>
                         <Grid Margin="0,20,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -2305,7 +2343,9 @@
                         <TextBlock Text="{Binding CashSummaryText}" Style="{StaticResource MutedText}" Margin="0,8,0,8" TextWrapping="Wrap"/>
                         <TextBlock Text="Informe o valor contado em dinheiro" Style="{StaticResource MutedText}" Margin="0,8,0,20"/>
                         <TextBox Text="{Binding CountedAmount, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource FieldTextBox}"
-                                 behaviors:NumericKeypad.IsEnabled="True"/>
+                                 behaviors:NumericKeypad.IsEnabled="True"
+                                 behaviors:NumericKeypad.AllowDecimal="False"
+                                 behaviors:EntradaMonetaria.IsEnabled="True"/>
                         <Grid Margin="0,20,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -2315,6 +2355,147 @@
                             <Button Grid.Column="1" Content="Confirmar" Style="{StaticResource PrimaryTouchButton}" Height="56" Command="{Binding ConfirmCloseCashCommand}"/>
                         </Grid>
                     </StackPanel>
+                </Border>
+            </Border>
+
+            <!-- Cliente / Vendedor -->
+            <Border Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="31" Background="#CC0F1419"
+                    DataContext="{Binding Pessoas}"
+                    Visibility="{Binding Aberto, Converter={StaticResource BoolToVis}}">
+                <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="28" Width="860" MaxHeight="760"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel>
+                            <Button Content="Fechar" DockPanel.Dock="Right" Style="{StaticResource GhostTouchButton}" Height="48" Width="120"
+                                    Command="{Binding FecharCommand}"/>
+                            <TextBlock Text="{Binding Titulo}" Style="{StaticResource TitleText}" FontSize="28" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <StackPanel Grid.Row="1" Margin="0,16,0,0" Visibility="{Binding Editando, Converter={StaticResource InverseBoolToVis}}">
+                            <TextBox Text="{Binding Busca, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                     behaviors:AlphaKeypad.IsEnabled="True"/>
+                            <TextBlock Text="{Binding AvisoLista}" Style="{StaticResource MutedText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+
+                        <Grid Grid.Row="2" Margin="0,12,0,0" Visibility="{Binding Editando, Converter={StaticResource InverseBoolToVis}}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding EmLinhas, Converter={StaticResource InverseBoolToVis}}">
+                                <ItemsControl ItemsSource="{Binding Itens}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="4"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource BrushBgElevated}" CornerRadius="16" Margin="6" Padding="10">
+                                                <StackPanel>
+                                                    <Grid Height="84">
+                                                        <TextBlock Text="{Binding Inicial}" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource BrushAccent}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Foto}" Value="{x:Null}">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <Image Source="{Binding Foto}" Height="84" Stretch="UniformToFill">
+                                                            <Image.Style>
+                                                                <Style TargetType="Image">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                    <Style.Triggers>
+                                                                        <Trigger Property="Source" Value="{x:Null}">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Image.Style>
+                                                        </Image>
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                    <Button Content="Escolher" Style="{StaticResource TouchButton}" Height="40" Margin="0,8,0,0"
+                                                            Command="{Binding DataContext.Pessoas.EscolherCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"/>
+                                                    <Button Content="Editar" Style="{StaticResource GhostTouchButton}" Height="36" Margin="0,4,0,0"
+                                                            Command="{Binding DataContext.Pessoas.EditarCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding EmLinhas, Converter={StaticResource BoolToVis}}">
+                                <ItemsControl ItemsSource="{Binding Itens}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource BrushBgElevated}" CornerRadius="14" Margin="0,0,0,8" Padding="12">
+                                                <DockPanel>
+                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                        <Button Content="Editar" Style="{StaticResource GhostTouchButton}" Height="44" Width="100" Margin="8,0,0,0"
+                                                                Command="{Binding DataContext.Pessoas.EditarCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Button Content="Escolher" Style="{StaticResource TouchButton}" Height="44" Width="120" Margin="8,0,0,0"
+                                                                Command="{Binding DataContext.Pessoas.EscolherCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </StackPanel>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" FontSize="16" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                        <TextBlock Text="{Binding Contato}" Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+
+                        <StackPanel Grid.Row="1" Grid.RowSpan="2" Margin="0,16,0,0" Visibility="{Binding Editando, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Nome" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                            <TextBox Text="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" behaviors:AlphaKeypad.IsEnabled="True"/>
+                            <TextBlock Text="CPF ou CNPJ" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                            <TextBox Text="{Binding Documento, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                            <TextBlock Text="Telefone" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                            <TextBox Text="{Binding Telefone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                            <TextBlock Text="Telefone secundário" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                            <TextBox Text="{Binding TelefoneSecundario, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                            <Button Content="Foto" Style="{StaticResource GhostTouchButton}" Height="48" Margin="0,16,0,0" Command="{Binding FotoCommand}"/>
+                            <Image Source="{Binding FotoAtual}" Height="96" Margin="0,12,0,0" Stretch="Uniform"/>
+                        </StackPanel>
+
+                        <Grid Grid.Row="3" Margin="0,16,0,0">
+                            <Grid Visibility="{Binding Editando, Converter={StaticResource InverseBoolToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="{Binding TextoLimpar}" Style="{StaticResource GhostTouchButton}" Height="52" Command="{Binding LimparCommand}"/>
+                                <Button Grid.Column="1" Content="Novo" Style="{StaticResource TouchButton}" Height="52" Margin="8,0" Command="{Binding NovoCommand}"/>
+                                <Button Grid.Column="2" Content="Anterior" Style="{StaticResource GhostTouchButton}" Height="52" Margin="0,0,8,0" Command="{Binding AnteriorCommand}"/>
+                                <Button Grid.Column="3" Content="Próximo" Style="{StaticResource GhostTouchButton}" Height="52" Command="{Binding ProximoCommand}"/>
+                            </Grid>
+                            <Grid Visibility="{Binding Editando, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Voltar" Style="{StaticResource GhostTouchButton}" Height="52" Command="{Binding CancelarEdicaoCommand}"/>
+                                <Button Grid.Column="1" Content="Gravar" Style="{StaticResource PrimaryTouchButton}" Height="52" Margin="8,0,0,0" Command="{Binding SalvarCommand}"/>
+                            </Grid>
+                        </Grid>
+                    </Grid>
                 </Border>
             </Border>
 
@@ -2338,7 +2519,9 @@
                         <StackPanel Grid.Row="1">
                             <TextBlock Text="Valor" Style="{StaticResource MutedText}" Margin="0,0,0,8"/>
                             <TextBox Text="{Binding CashMovementAmount, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource FieldTextBox}"
-                                     behaviors:NumericKeypad.IsEnabled="True"/>
+                                     behaviors:NumericKeypad.IsEnabled="True"
+                                     behaviors:NumericKeypad.AllowDecimal="False"
+                                     behaviors:EntradaMonetaria.IsEnabled="True"/>
                             <TextBlock Text="Motivo" Style="{StaticResource MutedText}" Margin="0,14,0,8"/>
                             <TextBox Text="{Binding CashMovementReason, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
                                      behaviors:AlphaKeypad.IsEnabled="True"

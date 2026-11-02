@@ -22,6 +22,7 @@ public sealed class UserManagementViewModel : ObservableObject
     private bool _isActive = true;
     private string _message = string.Empty;
     private bool _usernameEnabled = true;
+    private bool _somenteLeitura;
 
     /// <summary>
     /// Prepara os papéis disponíveis e os comandos da tela de usuários.
@@ -98,16 +99,39 @@ public sealed class UserManagementViewModel : ObservableObject
         set => SetProperty(ref _usernameEnabled, value);
     }
 
+    public bool SomenteLeitura
+    {
+        get => _somenteLeitura;
+        private set
+        {
+            if (!SetProperty(ref _somenteLeitura, value))
+                return;
+
+            RaisePropertyChanged(nameof(PodeEditar));
+            RaisePropertyChanged(nameof(SomenteLeituraVisibility));
+            RaisePropertyChanged(nameof(EditorVisibility));
+        }
+    }
+
+    public bool PodeEditar => !SomenteLeitura;
+
+    public string SomenteLeituraVisibility => SomenteLeitura ? "Visible" : "Collapsed";
+
+    public string EditorVisibility => SomenteLeitura ? "Collapsed" : "Visible";
+
     /// <summary>
     /// Carrega a lista de usuários e limpa o formulário.
     /// </summary>
     public async Task LoadAsync()
     {
+        SomenteLeitura = _userService.CadastroCentral;
         Users.Clear();
         foreach (var user in await _userService.GetUsersAsync())
             Users.Add(user);
         ResetForm();
-        Message = "Usuários carregados.";
+        Message = SomenteLeitura
+            ? "O cadastro desta loja vem da central. Esta tela é só leitura."
+            : "Usuários carregados.";
     }
 
     /// <summary>

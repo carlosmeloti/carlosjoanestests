@@ -219,6 +219,109 @@ public sealed class SyncHttpTransporte : ISyncTransporte
         return new ResultadoPreco(false, null, (int)resposta.StatusCode, definitiva ? mensagem : "Falha de rede.");
     }
 
+    public async Task<PessoaRemota?> EnviarPessoaAsync(
+        string enderecoApi,
+        Guid terminalId,
+        string segredo,
+        string caminho,
+        PessoaRemota pessoa,
+        CancellationToken cancellationToken = default)
+    {
+        using var resposta = await EnviarJsonAsync(enderecoApi, terminalId, segredo, caminho, pessoa, cancellationToken);
+        if (resposta is null || !resposta.IsSuccessStatusCode)
+            return null;
+
+        return await JsonSerializer.DeserializeAsync<PessoaRemota>(
+            await resposta.Content.ReadAsStreamAsync(cancellationToken),
+            JsonLote.Opcoes,
+            cancellationToken);
+    }
+
+    public async Task<PessoasRecebidas?> ObterPessoasAsync(
+        string enderecoApi,
+        Guid terminalId,
+        string segredo,
+        string caminho,
+        DateTime? desde,
+        CancellationToken cancellationToken = default)
+    {
+        var token = await ObterTokenAsync(enderecoApi, terminalId, segredo, forcar: false, cancellationToken);
+        if (token.Falha is not null)
+            return null;
+
+        var url = enderecoApi + caminho + (desde is null ? "" : "?desde=" + Uri.EscapeDataString(FormatarDesde(desde.Value)));
+        using var pedido = new HttpRequestMessage(HttpMethod.Get, url);
+        pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Valor);
+        using var resposta = await _http.SendAsync(pedido, cancellationToken);
+        if (resposta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            var renovado = await ObterTokenAsync(enderecoApi, terminalId, segredo, forcar: true, cancellationToken);
+            if (renovado.Falha is not null)
+                return null;
+
+            using var segundo = new HttpRequestMessage(HttpMethod.Get, url);
+            segundo.Headers.Authorization = new AuthenticationHeaderValue("Bearer", renovado.Valor);
+            using var segunda = await _http.SendAsync(segundo, cancellationToken);
+            if (!segunda.IsSuccessStatusCode)
+                return null;
+
+            return await JsonSerializer.DeserializeAsync<PessoasRecebidas>(
+                await segunda.Content.ReadAsStreamAsync(cancellationToken),
+                JsonLote.Opcoes,
+                cancellationToken);
+        }
+
+        if (!resposta.IsSuccessStatusCode)
+            return null;
+
+        return await JsonSerializer.DeserializeAsync<PessoasRecebidas>(
+            await resposta.Content.ReadAsStreamAsync(cancellationToken),
+            JsonLote.Opcoes,
+            cancellationToken);
+    }
+
+    public async Task<UsuariosRecebidos?> ObterUsuariosAsync(
+        string enderecoApi,
+        Guid terminalId,
+        string segredo,
+        DateTime? desde,
+        CancellationToken cancellationToken = default)
+    {
+        var token = await ObterTokenAsync(enderecoApi, terminalId, segredo, forcar: false, cancellationToken);
+        if (token.Falha is not null)
+            return null;
+
+        var url = enderecoApi + "/api/usuarios" + (desde is null ? "" : "?desde=" + Uri.EscapeDataString(FormatarDesde(desde.Value)));
+        using var pedido = new HttpRequestMessage(HttpMethod.Get, url);
+        pedido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Valor);
+        using var resposta = await _http.SendAsync(pedido, cancellationToken);
+        if (resposta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            var renovado = await ObterTokenAsync(enderecoApi, terminalId, segredo, forcar: true, cancellationToken);
+            if (renovado.Falha is not null)
+                return null;
+
+            using var segundo = new HttpRequestMessage(HttpMethod.Get, url);
+            segundo.Headers.Authorization = new AuthenticationHeaderValue("Bearer", renovado.Valor);
+            using var segunda = await _http.SendAsync(segundo, cancellationToken);
+            if (!segunda.IsSuccessStatusCode)
+                return null;
+
+            return await JsonSerializer.DeserializeAsync<UsuariosRecebidos>(
+                await segunda.Content.ReadAsStreamAsync(cancellationToken),
+                JsonLote.Opcoes,
+                cancellationToken);
+        }
+
+        if (!resposta.IsSuccessStatusCode)
+            return null;
+
+        return await JsonSerializer.DeserializeAsync<UsuariosRecebidos>(
+            await resposta.Content.ReadAsStreamAsync(cancellationToken),
+            JsonLote.Opcoes,
+            cancellationToken);
+    }
+
     private async Task<HttpResponseMessage?> EnviarJsonAsync<T>(
         string enderecoApi,
         Guid terminalId,

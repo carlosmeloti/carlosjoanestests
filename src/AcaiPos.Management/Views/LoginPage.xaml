@@ -8,7 +8,7 @@
              BackgroundColor="{StaticResource BgDeep}">
 
     <Grid>
-        <Border WidthRequest="420"
+        <Border WidthRequest="460"
                 Padding="32,28"
                 BackgroundColor="{StaticResource BgPanel}"
                 Stroke="{StaticResource Stroke}"
@@ -29,6 +29,14 @@
                     <Label Text="Entre com seu usuário"
                            Style="{StaticResource MutedLabel}"
                            HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="Endereço da API" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding EnderecoApi}"
+                           Placeholder="https://api.exemplo"
+                           Keyboard="Url"
+                           ReturnType="Next" />
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="6">

@@ -18,9 +18,12 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
 
+		builder.Services.AddSingleton<SessaoAtual>();
+		builder.Services.AddSingleton<ApiGestao>();
 		builder.Services.AddSingleton<INavigationService, NavigationService>();
 		builder.Services.AddTransient<LoginViewModel>();
 		builder.Services.AddTransient<LoginPage>();
+		builder.Services.AddTransient<UsuariosViewModel>();
 
 #if DEBUG
 		builder.Logging.AddDebug();

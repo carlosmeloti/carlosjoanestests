@@ -2,5 +2,7 @@ namespace AcaiPos.Management.Services;
 
 public interface INavigationService
 {
-    void ShowMain(string userName);
+    void ShowMain();
+
+    void ShowUsuarios();
 }

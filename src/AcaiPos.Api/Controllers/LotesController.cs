@@ -1,4 +1,5 @@
 using AcaiPos.Api.Dtos;
+using AcaiPos.Api.Seguranca;
 using AcaiPos.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ namespace AcaiPos.Api.Controllers;
 [ApiController]
 [Route("api/lotes")]
 [Tags("Lote")]
-[Authorize]
+[Authorize(Policy = Politicas.Terminal)]
 public sealed class LotesController : ControllerBase
 {
     private readonly ILoteService _service;

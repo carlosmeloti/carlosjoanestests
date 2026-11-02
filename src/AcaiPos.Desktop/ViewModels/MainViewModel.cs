@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using AcaiPos.Application.Abstractions;
+using AcaiPos.Application.Formatting;
 using AcaiPos.Application.Models;
 using AcaiPos.Application.Services;
 using AcaiPos.Application.Sync;
@@ -156,6 +157,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly UserService _userService;
     private readonly NfceService _nfceService;
     private readonly ConfiguracaoService _configuracaoService;
+    private readonly PessoaService _pessoaService;
     private readonly ICurrentSession _session;
 
     private bool _isAuthenticated;
@@ -175,6 +177,10 @@ public sealed class MainViewModel : ObservableObject
     private int _suggestionIndex = -1;
     private bool _exibirBlocosProdutos = true;
     private bool _exibirCategorias = true;
+    private Guid? _clienteId;
+    private string? _clienteNome;
+    private Guid? _vendedorId;
+    private string? _vendedorNome;
     private Guid? _selectedCategoryId;
     private decimal _openingAmount = 100m;
     private decimal _countedAmount;
@@ -228,6 +234,7 @@ public sealed class MainViewModel : ObservableObject
         UserService userService,
         NfceService nfceService,
         ConfiguracaoService configuracaoService,
+        PessoaService pessoaService,
         InscricaoTerminalService inscricaoService,
         ICurrentSession session,
         ICashMovementPrinter cashMovementPrinter,
@@ -241,9 +248,19 @@ public sealed class MainViewModel : ObservableObject
         _userService = userService;
         _nfceService = nfceService;
         _configuracaoService = configuracaoService;
+        _pessoaService = pessoaService;
         _session = session;
         _avisoCatalogo = avisoCatalogo;
         _avisoCatalogo.Aplicado += AoCatalogoAplicado;
+        _avisoCatalogo.PessoasAplicadas += AoPessoasAplicadas;
+        _avisoCatalogo.UsuariosAplicados += AoUsuariosAplicados;
+
+        Pessoas = new PessoaPainelViewModel(
+            pessoaService,
+            () => _configuracaoService.ObterPessoasEmLinhasAsync().GetAwaiter().GetResult(),
+            msg => StatusMessage = msg,
+            (cliente, id, nome) => DefinirPessoa(cliente, id, nome),
+            cliente => LimparPessoa(cliente));
 
         Catalog = new CatalogManagementViewModel(
             catalogService,
@@ -329,6 +346,8 @@ public sealed class MainViewModel : ObservableObject
         BackToPaymentMethodsCommand = new RelayCommand(_ => BackToPaymentMethods());
         RemovePaymentLineCommand = new RelayCommand(p => RemovePaymentLine(p as PaymentLineViewModel));
         SavePaymentCommand = new RelayCommand(async _ => await CompleteSaleAsync(PaymentLines.Select(ToDraft).ToList()), _ => CanSavePayment());
+        AbrirClienteCommand = new RelayCommand(_ => Pessoas.AbrirCliente());
+        AbrirVendedorCommand = new RelayCommand(_ => Pessoas.AbrirVendedor());
         AppendPinCommand = new RelayCommand(p => AppendPin(p?.ToString()));
         ClearPinCommand = new RelayCommand(_ => Pin = string.Empty);
         BackspacePinCommand = new RelayCommand(_ =>
@@ -373,6 +392,9 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public CatalogManagementViewModel Catalog { get; }
+    public PessoaPainelViewModel Pessoas { get; }
+    public string ClienteBotao => string.IsNullOrWhiteSpace(_clienteNome) ? "Cliente" : _clienteNome!;
+    public string VendedorBotao => string.IsNullOrWhiteSpace(_vendedorNome) ? "Vendedor" : _vendedorNome!;
     public FiscalConfigViewModel Fiscal { get; }
     public ConfiguracoesViewModel Configuracoes { get; }
     public UserManagementViewModel Users { get; }
@@ -420,6 +442,8 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand BackToPaymentMethodsCommand { get; }
     public RelayCommand RemovePaymentLineCommand { get; }
     public RelayCommand SavePaymentCommand { get; }
+    public RelayCommand AbrirClienteCommand { get; }
+    public RelayCommand AbrirVendedorCommand { get; }
     public RelayCommand AppendPinCommand { get; }
     public RelayCommand ClearPinCommand { get; }
     public RelayCommand BackspacePinCommand { get; }
@@ -845,7 +869,7 @@ public sealed class MainViewModel : ObservableObject
 
     public string PaymentEntryAmountText
     {
-        get => _paymentEntryAmount.ToString("N2");
+        get => MascaraMonetaria.Formatar(_paymentEntryAmount);
         set => ApplyMoneyText(value, amount => PaymentEntryAmount = amount, nameof(PaymentEntryAmountText));
     }
 
@@ -867,7 +891,7 @@ public sealed class MainViewModel : ObservableObject
 
     public string PaymentReceivedAmountText
     {
-        get => _paymentReceivedAmount.ToString("N2");
+        get => MascaraMonetaria.Formatar(_paymentReceivedAmount);
         set => ApplyMoneyText(value, amount => PaymentReceivedAmount = amount, nameof(PaymentReceivedAmountText));
     }
 
@@ -906,7 +930,7 @@ public sealed class MainViewModel : ObservableObject
 
     public string DiscountAmountText
     {
-        get => _discountAmount.ToString("N2");
+        get => MascaraMonetaria.Formatar(_discountAmount);
         set => ApplyMoneyText(value, amount => DiscountAmount = amount, nameof(DiscountAmountText));
     }
 
@@ -927,23 +951,15 @@ public sealed class MainViewModel : ObservableObject
 
     public string SurchargeAmountText
     {
-        get => _surchargeAmount.ToString("N2");
+        get => MascaraMonetaria.Formatar(_surchargeAmount);
         set => ApplyMoneyText(value, amount => SurchargeAmount = amount, nameof(SurchargeAmountText));
     }
 
     /// <summary>
-    /// Interpreta um valor monetário no formato local ou invariante.
+    /// Interpreta um valor no formato brasileiro e, se preciso, no formato invariante.
     /// </summary>
     private static bool TryParseMoney(string? text, out decimal value)
-    {
-        value = 0;
-        if (string.IsNullOrWhiteSpace(text))
-            return false;
-
-        var trimmed = text.Trim();
-        return decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.CurrentCulture, out value)
-            || decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.InvariantCulture, out value);
-    }
+        => MascaraMonetaria.TentarInterpretar(text, out value);
 
     /// <summary>
     /// Aplica o texto digitado ao valor e reagenda a formatação do campo.
@@ -1464,6 +1480,73 @@ public sealed class MainViewModel : ObservableObject
         }
 
         dispatcher.InvokeAsync(AtualizarCatalogoNaTelaAsync);
+    }
+
+    private void AoPessoasAplicadas()
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            _ = AtualizarPessoasNaTelaAsync();
+            return;
+        }
+
+        dispatcher.InvokeAsync(AtualizarPessoasNaTelaAsync);
+    }
+
+    private void AoUsuariosAplicados()
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+        {
+            _ = AtualizarUsuariosNaTelaAsync();
+            return;
+        }
+
+        dispatcher.InvokeAsync(AtualizarUsuariosNaTelaAsync);
+    }
+
+    private async Task AtualizarUsuariosNaTelaAsync()
+    {
+        _userService.Recarregar();
+        if (IsAuthenticated && CanManageUsers)
+            await Users.LoadAsync();
+    }
+
+    private async Task AtualizarPessoasNaTelaAsync()
+    {
+        _pessoaService.Recarregar();
+        await Pessoas.RecarregarAsync();
+    }
+
+    private void DefinirPessoa(bool cliente, Guid id, string nome)
+    {
+        if (cliente)
+        {
+            _clienteId = id;
+            _clienteNome = nome;
+            RaisePropertyChanged(nameof(ClienteBotao));
+            return;
+        }
+
+        _vendedorId = id;
+        _vendedorNome = nome;
+        RaisePropertyChanged(nameof(VendedorBotao));
+    }
+
+    private void LimparPessoa(bool cliente)
+    {
+        if (cliente)
+        {
+            _clienteId = null;
+            _clienteNome = null;
+            RaisePropertyChanged(nameof(ClienteBotao));
+            return;
+        }
+
+        _vendedorId = null;
+        _vendedorNome = null;
+        RaisePropertyChanged(nameof(VendedorBotao));
     }
 
     private async Task AtualizarCatalogoNaTelaAsync()
@@ -2154,14 +2237,22 @@ public sealed class MainViewModel : ObservableObject
                     descontoPin,
                     SurchargeAmount,
                     CpfConsumidor,
-                    progresso)
+                    progresso,
+                    clienteId: _clienteId,
+                    clienteNome: _clienteNome,
+                    vendedorId: _vendedorId,
+                    vendedorNome: _vendedorNome)
                 : await _saleService.CompleteSaleAsync(
                     cart,
                     payments,
                     DiscountAmount,
                     descontoUsuario,
                     descontoPin,
-                    SurchargeAmount);
+                    SurchargeAmount,
+                    clienteId: _clienteId,
+                    clienteNome: _clienteNome,
+                    vendedorId: _vendedorId,
+                    vendedorNome: _vendedorNome);
 
             LastTicketInfo =
                 $"Ticket {sale.TicketNumber} · {sale.Total:C}" +
@@ -2173,6 +2264,12 @@ public sealed class MainViewModel : ObservableObject
             SurchargeAmount = 0;
             DiscountAuthorizerPin = string.Empty;
             CpfConsumidor = string.Empty;
+            _clienteId = null;
+            _clienteNome = null;
+            _vendedorId = null;
+            _vendedorNome = null;
+            RaisePropertyChanged(nameof(ClienteBotao));
+            RaisePropertyChanged(nameof(VendedorBotao));
             RefreshCartTotals();
             ClosePaymentMethodPanel();
             PaymentPanelVisibility = "Collapsed";

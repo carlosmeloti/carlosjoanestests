@@ -1,5 +1,7 @@
 using AcaiPos.Management.Models;
+using AcaiPos.Management.Services;
 using AcaiPos.Management.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AcaiPos.Management.Views;
 
@@ -98,8 +100,14 @@ public partial class MainPage : ContentPage
 			pointer.PointerExited += (_, _) => row.BackgroundColor = Colors.Transparent;
 			row.GestureRecognizers.Add(pointer);
 
+			var acao = item.Acao;
 			var tap = new TapGestureRecognizer();
-			tap.Tapped += (_, _) => HideMenu();
+			tap.Tapped += (_, _) =>
+			{
+				HideMenu();
+				if (acao == "usuarios")
+					IPlatformApplication.Current?.Services.GetRequiredService<INavigationService>().ShowUsuarios();
+			};
 			row.GestureRecognizers.Add(tap);
 			SubmenuItems.Children.Add(row);
 		}

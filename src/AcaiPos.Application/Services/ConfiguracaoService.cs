@@ -50,6 +50,19 @@ public sealed class ConfiguracaoService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    public Task<bool> ObterPessoasEmLinhasAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(config?.ExibirPessoasEmLinhas ?? false);
+    }
+
+    public async Task DefinirPessoasEmLinhasAsync(bool linhas, CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirPessoasEmLinhas(linhas);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     private Configuracao ObterOuCriar()
     {
         var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);

@@ -34,6 +34,10 @@ public static class MontadorLote
                     CancelledAt = venda.CancelledAt,
                     TicketNumber = venda.TicketNumber,
                     CpfConsumidor = venda.CpfConsumidor,
+                    ClienteId = venda.ClienteId,
+                    ClienteNome = venda.ClienteNome,
+                    VendedorId = venda.VendedorId,
+                    VendedorNome = venda.VendedorNome,
                     CreatedAt = venda.CreatedAt,
                     UpdatedAt = venda.UpdatedAt,
                     Itens = itens.Select(item => new ItemLote

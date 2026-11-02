@@ -16,6 +16,8 @@ public static class DependencyInjection
     {
         services.AddSingleton(new CaminhoBancoLocal(databasePath));
         services.AddSingleton<SincronizadorCatalogo>();
+        services.AddSingleton<SincronizadorPessoas>();
+        services.AddSingleton<SincronizadorUsuarios>();
         services.AddSingleton<SincronizadorFila>();
         services.AddDbContext<PosDbContext>(options =>
             options.UseSqlite($"Data Source={databasePath}"),
@@ -44,6 +46,8 @@ public static class DependencyInjection
         await MigrateFormaPagamentoGuidAsync(db);
         await MigrateConfiguracoesAsync(db);
         await MigrateInscricaoTerminalAsync(db);
+        await MigratePessoasAsync(db);
+        await MigrateUsuariosAsync(db);
         await SeedAsync(db, hasher);
     }
 
@@ -140,6 +144,7 @@ public static class DependencyInjection
             if (await CountAsync(connection, "FormasPagamento") == 0)
             {
                 var idInteiro = await ColunaInteiraAsync(connection, "FormasPagamento", "Id");
+                var temUpdatedAt = await HasColumnAsync(connection, "FormasPagamento", "UpdatedAt");
                 await ExecuteNonQueryAsync(
                     connection,
                     idInteiro
@@ -151,6 +156,16 @@ public static class DependencyInjection
                               (2, 'Débito', 0, 0, '#2A3642', 2, 1),
                               (3, 'Crédito', 0, 0, '#2A3642', 3, 1),
                               (4, 'Dinheiro', 1, 0, '#2A3642', 4, 1);
+                          """
+                        : temUpdatedAt
+                        ? """
+                          INSERT INTO "FormasPagamento"
+                              ("Id", "Descricao", "CalculaTroco", "IsParcela", "CorRgbBotao", "Ordem", "IsEnable", "UpdatedAt")
+                          VALUES
+                              ('00000000-0000-4000-8000-000000000001', 'PIX', 0, 0, '#2F9E7A', 1, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+                              ('00000000-0000-4000-8000-000000000002', 'Débito', 0, 0, '#2A3642', 2, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+                              ('00000000-0000-4000-8000-000000000003', 'Crédito', 0, 0, '#2A3642', 3, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+                              ('00000000-0000-4000-8000-000000000004', 'Dinheiro', 1, 0, '#2A3642', 4, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
                           """
                         : """
                           INSERT INTO "FormasPagamento"
@@ -688,6 +703,7 @@ public static class DependencyInjection
                         "ModoInterface" INTEGER NOT NULL,
                         "ExibirBlocosProdutos" INTEGER NOT NULL DEFAULT 1,
                         "ExibirCategorias" INTEGER NOT NULL DEFAULT 1,
+                        "ExibirPessoasEmLinhas" INTEGER NOT NULL DEFAULT 0,
                         "CreatedAt" TEXT NOT NULL,
                         "UpdatedAt" TEXT NOT NULL,
                         "DeletedAt" TEXT NULL,
@@ -701,6 +717,7 @@ public static class DependencyInjection
 
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirBlocosProdutos", "INTEGER NOT NULL DEFAULT 1");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirCategorias", "INTEGER NOT NULL DEFAULT 1");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirPessoasEmLinhas", "INTEGER NOT NULL DEFAULT 0");
         }
         finally
         {
@@ -733,6 +750,9 @@ public static class DependencyInjection
                     await AddColumnIfMissingAsync(connection, "InscricoesTerminais", "CatalogoCursorReiniciado", "INTEGER NOT NULL DEFAULT 1");
                 }
 
+                await AddColumnIfMissingAsync(connection, "InscricoesTerminais", "ClientesLidoEm", "TEXT NULL");
+                await AddColumnIfMissingAsync(connection, "InscricoesTerminais", "VendedoresLidoEm", "TEXT NULL");
+                await AddColumnIfMissingAsync(connection, "InscricoesTerminais", "UsuariosLidoEm", "TEXT NULL");
                 return;
             }
 
@@ -746,9 +766,87 @@ public static class DependencyInjection
                     "TerminalId" TEXT NOT NULL,
                     "SegredoProtegido" TEXT NOT NULL,
                     "CatalogoLidoEm" TEXT NULL,
-                    "CatalogoCursorReiniciado" INTEGER NOT NULL DEFAULT 1
+                    "CatalogoCursorReiniciado" INTEGER NOT NULL DEFAULT 1,
+                    "ClientesLidoEm" TEXT NULL,
+                    "VendedoresLidoEm" TEXT NULL,
+                    "UsuariosLidoEm" TEXT NULL
                 );
                 """);
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+    }
+
+    private static async Task MigratePessoasAsync(PosDbContext db)
+    {
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync();
+
+        try
+        {
+            if (!await HasTableAsync(connection, "Clientes"))
+            {
+                await ExecuteNonQueryAsync(connection, """
+                    CREATE TABLE "Clientes" (
+                        "Id" TEXT NOT NULL CONSTRAINT "PK_Clientes" PRIMARY KEY,
+                        "Nome" TEXT NOT NULL,
+                        "Documento" TEXT NULL,
+                        "Telefone" TEXT NULL,
+                        "TelefoneSecundario" TEXT NULL,
+                        "Foto" BLOB NULL,
+                        "CreatedAt" TEXT NOT NULL,
+                        "UpdatedAt" TEXT NOT NULL,
+                        "DeletedAt" TEXT NULL,
+                        "SyncStatus" INTEGER NOT NULL
+                    );
+                    """);
+            }
+
+            if (!await HasTableAsync(connection, "Vendedores"))
+            {
+                await ExecuteNonQueryAsync(connection, """
+                    CREATE TABLE "Vendedores" (
+                        "Id" TEXT NOT NULL CONSTRAINT "PK_Vendedores" PRIMARY KEY,
+                        "Nome" TEXT NOT NULL,
+                        "Documento" TEXT NULL,
+                        "Telefone" TEXT NULL,
+                        "TelefoneSecundario" TEXT NULL,
+                        "Foto" BLOB NULL,
+                        "CreatedAt" TEXT NOT NULL,
+                        "UpdatedAt" TEXT NOT NULL,
+                        "DeletedAt" TEXT NULL,
+                        "SyncStatus" INTEGER NOT NULL
+                    );
+                    """);
+            }
+
+            await AddColumnIfMissingAsync(connection, "Sales", "ClienteId", "TEXT NULL");
+            await AddColumnIfMissingAsync(connection, "Sales", "ClienteNome", "TEXT NULL");
+            await AddColumnIfMissingAsync(connection, "Sales", "VendedorId", "TEXT NULL");
+            await AddColumnIfMissingAsync(connection, "Sales", "VendedorNome", "TEXT NULL");
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+    }
+
+    private static async Task MigrateUsuariosAsync(PosDbContext db)
+    {
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync();
+
+        try
+        {
+            await AddColumnIfMissingAsync(connection, "Users", "Permissoes", "TEXT NULL");
         }
         finally
         {

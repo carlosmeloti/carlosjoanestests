@@ -44,12 +44,13 @@ public sealed class TokenService : ITokenService
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes(chave)),
             SecurityAlgorithms.HmacSha256);
         var token = new JwtSecurityToken(
-            issuer: "acaipos-api",
-            audience: "acaipos-terminal",
+            issuer: Politicas.Emissor,
+            audience: Politicas.AudienciaTerminal,
             claims:
             [
                 new Claim("sub", terminal.Id.ToString()),
-                new Claim("store_id", terminal.StoreId.ToString())
+                new Claim("store_id", terminal.StoreId.ToString()),
+                new Claim(Politicas.ClaimUso, Politicas.UsoTerminal)
             ],
             expires: expires,
             signingCredentials: credentials);

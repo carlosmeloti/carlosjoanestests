@@ -28,6 +28,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.Username).HasMaxLength(60).IsRequired();
         builder.Property(x => x.PinHash).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Role).HasConversion<int>();
+        builder.Property(x => x.Permissoes).HasMaxLength(500);
         builder.HasIndex(x => x.Username).IsUnique();
     }
 }
@@ -167,6 +168,8 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.HasOne<Store>().WithMany().HasForeignKey(x => x.StoreId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.TicketNumber).HasMaxLength(40).IsRequired();
         builder.Property(x => x.CpfConsumidor).HasMaxLength(11);
+        builder.Property(x => x.ClienteNome).HasMaxLength(120);
+        builder.Property(x => x.VendedorNome).HasMaxLength(120);
         builder.Property(x => x.CancellationReason).HasMaxLength(255);
         builder.HasIndex(x => x.TicketNumber).IsUnique();
         builder.HasOne(x => x.CashRegister).WithMany().HasForeignKey(x => x.CashRegisterId);
@@ -348,6 +351,9 @@ internal sealed class InscricaoTerminalConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.TerminalId).IsRequired();
         builder.Property(x => x.SegredoProtegido).HasMaxLength(2000).IsRequired();
         builder.Property(x => x.CatalogoLidoEm);
+        builder.Property(x => x.ClientesLidoEm);
+        builder.Property(x => x.VendedoresLidoEm);
+        builder.Property(x => x.UsuariosLidoEm);
     }
 }
 
@@ -360,5 +366,31 @@ internal sealed class SyncErrorConfiguration : IEntityTypeConfiguration<SyncErro
         builder.Property(x => x.Message).HasMaxLength(2000).IsRequired();
         builder.Property(x => x.OccurredAt).IsRequired();
         builder.HasIndex(x => x.SyncOperationId);
+    }
+}
+
+internal sealed class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
+{
+    public void Configure(EntityTypeBuilder<Cliente> builder)
+    {
+        builder.ToTable("Clientes");
+        builder.ConfigureAuditable();
+        builder.Property(x => x.Nome).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.Documento).HasMaxLength(14);
+        builder.Property(x => x.Telefone).HasMaxLength(15);
+        builder.Property(x => x.TelefoneSecundario).HasMaxLength(15);
+    }
+}
+
+internal sealed class VendedorConfiguration : IEntityTypeConfiguration<Vendedor>
+{
+    public void Configure(EntityTypeBuilder<Vendedor> builder)
+    {
+        builder.ToTable("Vendedores");
+        builder.ConfigureAuditable();
+        builder.Property(x => x.Nome).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.Documento).HasMaxLength(14);
+        builder.Property(x => x.Telefone).HasMaxLength(15);
+        builder.Property(x => x.TelefoneSecundario).HasMaxLength(15);
     }
 }

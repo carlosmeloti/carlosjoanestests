@@ -14,17 +14,23 @@ public sealed class SincronizadorFila
     private readonly IProtecaoCertificado _protecao;
     private readonly ISyncTransporte _transporte;
     private readonly SincronizadorCatalogo _catalogo;
+    private readonly SincronizadorPessoas _pessoas;
+    private readonly SincronizadorUsuarios _usuarios;
 
     public SincronizadorFila(
         CaminhoBancoLocal caminho,
         IProtecaoCertificado protecao,
         ISyncTransporte transporte,
-        SincronizadorCatalogo catalogo)
+        SincronizadorCatalogo catalogo,
+        SincronizadorPessoas pessoas,
+        SincronizadorUsuarios usuarios)
     {
         _caminho = caminho;
         _protecao = protecao;
         _transporte = transporte;
         _catalogo = catalogo;
+        _pessoas = pessoas;
+        _usuarios = usuarios;
     }
 
     public async Task ExecutarAsync(CancellationToken cancellationToken = default)
@@ -32,6 +38,30 @@ public sealed class SincronizadorFila
         try
         {
             await _catalogo.SincronizarAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            await _pessoas.SincronizarAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            await _usuarios.SincronizarAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -55,7 +85,9 @@ public sealed class SincronizadorFila
 
             var pendentes = await db.SyncOperations
                 .Where(operacao => operacao.Status == SyncStatus.Pending
-                    && operacao.AggregateType != SyncAggregateType.ProductPrice)
+                    && operacao.AggregateType != SyncAggregateType.ProductPrice
+                    && operacao.AggregateType != SyncAggregateType.Cliente
+                    && operacao.AggregateType != SyncAggregateType.Vendedor)
                 .OrderBy(operacao => operacao.UpdatedAt)
                 .ToListAsync(cancellationToken);
 
