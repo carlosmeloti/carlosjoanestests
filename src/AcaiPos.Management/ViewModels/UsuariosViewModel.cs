@@ -18,7 +18,7 @@ public partial class UsuariosViewModel : ObservableObject
         _api = api;
         _sessao = sessao;
         _navigation = navigation;
-        Papeis = ["Operador", "Gerente", "Administrador"];
+        Papeis = ["Operador", "Operador avançado", "Gerente", "Administrador"];
         Papel = Papeis[0];
     }
 
@@ -149,6 +149,7 @@ public partial class UsuariosViewModel : ObservableObject
 
     private static string Rotulo(string papel) => papel switch
     {
+        "AdvancedOperator" => "Operador avançado",
         "Manager" => "Gerente",
         "Administrator" => "Administrador",
         _ => "Operador"
@@ -156,6 +157,7 @@ public partial class UsuariosViewModel : ObservableObject
 
     private static string Codigo(string papel) => papel switch
     {
+        "Operador avançado" => "AdvancedOperator",
         "Gerente" => "Manager",
         "Administrador" => "Administrator",
         _ => "Operator"

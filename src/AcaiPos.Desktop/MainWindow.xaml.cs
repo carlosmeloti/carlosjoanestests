@@ -9,6 +9,11 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        Closing += (_, _) =>
+        {
+            if (DataContext is MainViewModel atual)
+                atual.LiberarOrcamentosAsync().GetAwaiter().GetResult();
+        };
     }
 
     private void DiscountAuthorizerField_LostFocus(object sender, RoutedEventArgs e)

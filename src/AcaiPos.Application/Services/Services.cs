@@ -1064,6 +1064,8 @@ public sealed class SaleService
 
     public bool CurrentUserCanCancelSales => _session.CurrentUser?.CanCancelSales == true;
     public bool CurrentUserCanApplyDiscount => _session.CurrentUser?.CanApplyDiscount == true;
+    public bool CurrentUserCanChangeItemPrice => _session.CurrentUser?.CanChangeItemPrice == true;
+    public bool CurrentUserCanDiscountItem => _session.CurrentUser?.CanDiscountItem == true;
 
     public void ValidateDiscountAuthorization(string? authorizerUsername, string? authorizerPin)
         => EnsureDiscountAuthorized(authorizerUsername, authorizerPin);
@@ -1157,7 +1159,7 @@ public sealed class SaleService
             var product = _db.Products.FirstOrDefault(p => p.Id == cartItem.ProductId)
                 ?? throw new DomainException($"Produto {cartItem.ProductName} não encontrado.");
 
-            sale.AddItem(product, cartItem.Quantity);
+            sale.AdicionarLinha(product, cartItem.Quantity, cartItem.UnitPrice, cartItem.DiscountAmount);
         }
 
         if (surchargeAmount < 0)
@@ -1779,6 +1781,7 @@ public sealed class UserService
         user.Role switch
         {
             UserRole.Operator => "Operador",
+            UserRole.AdvancedOperator => "Operador avançado",
             UserRole.Manager => "Gerente",
             UserRole.Administrator => "Administrador",
             _ => user.Role.ToString()

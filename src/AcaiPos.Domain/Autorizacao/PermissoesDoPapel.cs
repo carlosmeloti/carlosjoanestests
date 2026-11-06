@@ -5,6 +5,8 @@ namespace AcaiPos.Domain.Autorizacao;
 public static class Permissao
 {
     public const string VendaDesconto = "venda.desconto";
+    public const string VendaPrecoItem = "venda.preco.item";
+    public const string VendaDescontoItem = "venda.desconto.item";
     public const string VendaCancelar = "venda.cancelar";
     public const string CatalogoGerir = "catalogo.gerir";
     public const string UsuariosGerir = "usuarios.gerir";
@@ -18,6 +20,8 @@ public static class PermissoesDoPapel
         UserRole.Administrator =>
         [
             Permissao.VendaDesconto,
+            Permissao.VendaPrecoItem,
+            Permissao.VendaDescontoItem,
             Permissao.VendaCancelar,
             Permissao.CatalogoGerir,
             Permissao.UsuariosGerir,
@@ -26,9 +30,16 @@ public static class PermissoesDoPapel
         UserRole.Manager =>
         [
             Permissao.VendaDesconto,
+            Permissao.VendaPrecoItem,
+            Permissao.VendaDescontoItem,
             Permissao.VendaCancelar,
             Permissao.CatalogoGerir,
             Permissao.GestaoEntrar
+        ],
+        UserRole.AdvancedOperator =>
+        [
+            Permissao.VendaPrecoItem,
+            Permissao.VendaDescontoItem
         ],
         _ => []
     };

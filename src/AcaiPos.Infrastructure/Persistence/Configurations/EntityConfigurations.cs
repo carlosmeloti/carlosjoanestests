@@ -299,6 +299,19 @@ internal sealed class ConfiguracaoConfiguration : IEntityTypeConfiguration<Confi
         builder.Property(x => x.ModoInterface).HasConversion<int>().IsRequired();
         builder.Property(x => x.ExibirBlocosProdutos).IsRequired();
         builder.Property(x => x.ExibirCategorias).IsRequired();
+        builder.Property(x => x.ExibirPessoasEmLinhas).IsRequired();
+        builder.Property(x => x.ExibirSeletorCupomFiscal).IsRequired();
+        builder.Property(x => x.CupomFiscalLigado).IsRequired();
+        builder.Property(x => x.EnderecoHub).HasMaxLength(300).IsRequired();
+        builder.Property(x => x.NcmPadrao).HasMaxLength(8).IsRequired();
+        builder.Property(x => x.CfopPadrao).HasMaxLength(4).IsRequired();
+        builder.Property(x => x.OrigemPadrao).IsRequired();
+        builder.Property(x => x.CsosnPadrao).HasMaxLength(3).IsRequired();
+        builder.Property(x => x.CestPadrao).HasMaxLength(7).IsRequired();
+        builder.Property(x => x.PisCstPadrao).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.CofinsCstPadrao).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.IbsCbsCstPadrao).HasMaxLength(3).IsRequired();
+        builder.Property(x => x.CClassTribPadrao).HasMaxLength(6).IsRequired();
     }
 }
 

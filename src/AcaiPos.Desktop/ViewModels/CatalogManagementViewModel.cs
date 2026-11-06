@@ -2,20 +2,27 @@ using System.Collections.ObjectModel;
 using AcaiPos.Application.Models;
 using AcaiPos.Application.Services;
 using AcaiPos.Domain.Common;
+using AcaiPos.Domain.Entities;
 
 namespace AcaiPos.Desktop.ViewModels;
 
 /// <summary>
-/// Cadastro de produtos e categorias: abas, filtros, formulários e desativação.
+/// Cadastro de produtos e categorias: abas, filtros, formulários, paginação e desativação.
 /// </summary>
 public sealed class CatalogManagementViewModel : ObservableObject
 {
+    private const int TamanhoPaginaProdutos = 8;
+
     private readonly CatalogService _catalogService;
     private readonly InscricaoTerminalService _inscricao;
+    private readonly ConfiguracaoService _configuracao;
     private readonly Action<string>? _notify;
     private readonly Func<Task>? _onCatalogChanged;
+    private readonly List<ProductManageDto> _resultadosProdutos = [];
 
     private string _activeTab = "Products";
+    private OrigemListaProdutos _origemLista = OrigemListaProdutos.Nenhuma;
+    private int _paginaProdutos;
     private string _productSearch = string.Empty;
     private Guid? _filterCategoryId;
     private bool _includeInactive = true;
@@ -46,6 +53,7 @@ public sealed class CatalogManagementViewModel : ObservableObject
     private string _productCofinsCst = "49";
     private string _productIbsCbsCst = "000";
     private string _productCClassTrib = "000001";
+    private DadosFiscaisProduto _padraoFiscal = DadosFiscaisProduto.Padrao;
 
     /// <summary>
     /// Liga os comandos de abas, busca e edição de categorias e produtos.
@@ -53,18 +61,24 @@ public sealed class CatalogManagementViewModel : ObservableObject
     public CatalogManagementViewModel(
         CatalogService catalogService,
         InscricaoTerminalService inscricao,
+        ConfiguracaoService configuracao,
         Action<string>? notify = null,
         Func<Task>? onCatalogChanged = null)
     {
         _catalogService = catalogService;
         _inscricao = inscricao;
+        _configuracao = configuracao;
         _notify = notify;
         _onCatalogChanged = onCatalogChanged;
 
         ShowProductsTabCommand = new RelayCommand(_ => ActiveTab = "Products");
         ShowCategoriesTabCommand = new RelayCommand(_ => ActiveTab = "Categories");
         RefreshCommand = new RelayCommand(async _ => await LoadAsync());
-        SearchProductsCommand = new RelayCommand(async _ => await LoadProductsAsync());
+        SearchProductsCommand = new RelayCommand(async _ => await BuscarProdutosAsync());
+        ListAllProductsCommand = new RelayCommand(async _ => await ListarTodosProdutosAsync());
+        ClearProductResultsCommand = new RelayCommand(_ => LimparResultadosProdutos());
+        PreviousProductPageCommand = new RelayCommand(_ => MudarPaginaProdutos(-1), _ => _paginaProdutos > 0);
+        NextProductPageCommand = new RelayCommand(_ => MudarPaginaProdutos(1), _ => _paginaProdutos + 1 < TotalPaginasProdutos);
 
         NewCategoryCommand = new RelayCommand(_ => ResetCategoryForm());
         EditCategoryCommand = new RelayCommand(p => BeginEditCategory(p as CategoryManageDto));
@@ -92,6 +106,18 @@ public sealed class CatalogManagementViewModel : ObservableObject
     public RelayCommand ShowCategoriesTabCommand { get; }
     public RelayCommand RefreshCommand { get; }
     public RelayCommand SearchProductsCommand { get; }
+    public RelayCommand ListAllProductsCommand { get; }
+    public RelayCommand ClearProductResultsCommand { get; }
+    public RelayCommand PreviousProductPageCommand { get; }
+    public RelayCommand NextProductPageCommand { get; }
+
+    public string ProductPageLabel => _resultadosProdutos.Count == 0
+        ? "página 0 de 0"
+        : $"página {_paginaProdutos + 1} de {TotalPaginasProdutos}";
+
+    private int TotalPaginasProdutos => _resultadosProdutos.Count == 0
+        ? 0
+        : (_resultadosProdutos.Count + TamanhoPaginaProdutos - 1) / TamanhoPaginaProdutos;
     public RelayCommand NewCategoryCommand { get; }
     public RelayCommand EditCategoryCommand { get; }
     public RelayCommand SaveCategoryCommand { get; }
@@ -100,6 +126,16 @@ public sealed class CatalogManagementViewModel : ObservableObject
     public RelayCommand EditProductCommand { get; }
     public RelayCommand SaveProductCommand { get; }
     public RelayCommand DeactivateProductCommand { get; }
+
+    /// <summary>
+    /// De onde veio a lista de produtos exibida na grade.
+    /// </summary>
+    private enum OrigemListaProdutos
+    {
+        Nenhuma,
+        Filtro,
+        Todos
+    }
 
     public string ActiveTab
     {
@@ -279,7 +315,7 @@ public sealed class CatalogManagementViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Carrega categorias e produtos e limpa os dois formulários.
+    /// Carrega as categorias, esvazia a lista de produtos e limpa os dois formulários.
     /// </summary>
     public async Task LoadAsync()
     {
@@ -291,8 +327,9 @@ public sealed class CatalogManagementViewModel : ObservableObject
         RaisePropertyChanged(nameof(CadastroMestreTravado));
         RaisePropertyChanged(nameof(CadastroMestreLivre));
         RaisePropertyChanged(nameof(AvisoCadastro));
+        await CarregarPadraoFiscalAsync();
         await LoadCategoriesAsync();
-        await LoadProductsAsync();
+        LimparResultadosProdutos();
         ResetCategoryForm();
         ResetProductForm();
         EditorMessage = "Catálogo carregado.";
@@ -306,7 +343,7 @@ public sealed class CatalogManagementViewModel : ObservableObject
         if (editando is not Guid id)
             return;
 
-        var produto = ManagedProducts.FirstOrDefault(item => item.Id == id);
+        var produto = _resultadosProdutos.FirstOrDefault(item => item.Id == id);
         if (produto is null)
             return;
 
@@ -333,18 +370,90 @@ public sealed class CatalogManagementViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Recarrega os produtos conforme categoria, texto e inclusão de inativos.
+    /// Repete a última consulta. Com a lista limpa, continua vazia.
     /// </summary>
     private async Task LoadProductsAsync()
     {
-        ManagedProducts.Clear();
-        var items = await _catalogService.GetManagedProductsAsync(
-            FilterCategoryId,
-            ProductSearch,
-            IncludeInactive);
+        if (_origemLista == OrigemListaProdutos.Nenhuma)
+        {
+            LimparResultadosProdutos();
+            return;
+        }
 
-        foreach (var item in items)
+        await CarregarResultadosProdutosAsync();
+    }
+
+    /// <summary>
+    /// Aplica texto, categoria e inativos e mostra a primeira página.
+    /// </summary>
+    private async Task BuscarProdutosAsync()
+    {
+        _origemLista = OrigemListaProdutos.Filtro;
+        _paginaProdutos = 0;
+        await CarregarResultadosProdutosAsync();
+    }
+
+    /// <summary>
+    /// Carrega todos os produtos não excluídos, sem usar os filtros da busca.
+    /// </summary>
+    private async Task ListarTodosProdutosAsync()
+    {
+        _origemLista = OrigemListaProdutos.Todos;
+        _paginaProdutos = 0;
+        await CarregarResultadosProdutosAsync();
+    }
+
+    /// <summary>
+    /// Esvazia a grade e a paginação. O formulário e os campos de busca permanecem.
+    /// </summary>
+    private void LimparResultadosProdutos()
+    {
+        _origemLista = OrigemListaProdutos.Nenhuma;
+        _resultadosProdutos.Clear();
+        _paginaProdutos = 0;
+        ManagedProducts.Clear();
+        NotificarPaginaProdutos();
+    }
+
+    private async Task CarregarResultadosProdutosAsync()
+    {
+        var items = _origemLista == OrigemListaProdutos.Todos
+            ? await _catalogService.GetManagedProductsAsync(null, null, true)
+            : await _catalogService.GetManagedProductsAsync(FilterCategoryId, ProductSearch, IncludeInactive);
+
+        _resultadosProdutos.Clear();
+        _resultadosProdutos.AddRange(items);
+        var ultima = Math.Max(0, TotalPaginasProdutos - 1);
+        if (_paginaProdutos > ultima)
+            _paginaProdutos = ultima;
+
+        PublicarPaginaProdutos();
+    }
+
+    private void MudarPaginaProdutos(int delta)
+    {
+        var destino = _paginaProdutos + delta;
+        if (destino < 0 || destino >= TotalPaginasProdutos)
+            return;
+
+        _paginaProdutos = destino;
+        PublicarPaginaProdutos();
+    }
+
+    private void PublicarPaginaProdutos()
+    {
+        ManagedProducts.Clear();
+        foreach (var item in _resultadosProdutos.Skip(_paginaProdutos * TamanhoPaginaProdutos).Take(TamanhoPaginaProdutos))
             ManagedProducts.Add(item);
+
+        NotificarPaginaProdutos();
+    }
+
+    private void NotificarPaginaProdutos()
+    {
+        RaisePropertyChanged(nameof(ProductPageLabel));
+        PreviousProductPageCommand.RaiseCanExecuteChanged();
+        NextProductPageCommand.RaiseCanExecuteChanged();
     }
 
     /// <summary>
@@ -444,6 +553,36 @@ public sealed class CatalogManagementViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Recarrega o padrão fiscal e, se nenhum produto cadastrado estiver no formulário, preenche os nove campos.
+    /// </summary>
+    public async Task AplicarPadraoFiscalSeNovoAsync()
+    {
+        await CarregarPadraoFiscalAsync();
+        if (_editingProductId is not null)
+            return;
+
+        AplicarCamposFiscais(_padraoFiscal);
+    }
+
+    private async Task CarregarPadraoFiscalAsync()
+    {
+        _padraoFiscal = await _configuracao.ObterPadraoFiscalProdutoAsync();
+    }
+
+    private void AplicarCamposFiscais(DadosFiscaisProduto dados)
+    {
+        ProductNcm = dados.Ncm;
+        ProductCfop = dados.Cfop;
+        ProductOrigem = dados.Origem;
+        ProductCsosn = dados.Csosn;
+        ProductCest = dados.Cest ?? string.Empty;
+        ProductPisCst = dados.PisCst;
+        ProductCofinsCst = dados.CofinsCst;
+        ProductIbsCbsCst = dados.IbsCbsCst;
+        ProductCClassTrib = dados.CClassTrib;
+    }
+
+    /// <summary>
     /// Limpa o formulário para um produto novo e reconstrói as categorias marcáveis.
     /// </summary>
     private void ResetProductForm()
@@ -458,15 +597,7 @@ public sealed class CatalogManagementViewModel : ObservableObject
         ProductStock = 0;
         ProductUnit = "UN";
         ProductIsActive = true;
-        ProductNcm = string.Empty;
-        ProductCfop = "5102";
-        ProductOrigem = 0;
-        ProductCsosn = "102";
-        ProductCest = string.Empty;
-        ProductPisCst = "49";
-        ProductCofinsCst = "49";
-        ProductIbsCbsCst = "000";
-        ProductCClassTrib = "000001";
+        AplicarCamposFiscais(_padraoFiscal);
         RaisePropertyChanged(nameof(ProductEditorTitle));
         EditorMessage = "Preencha os dados do produto.";
     }

@@ -7,6 +7,8 @@ namespace AcaiPos.Application.Services;
 
 public sealed record ExibicaoVenda(bool BlocosProdutos, bool Categorias);
 
+public sealed record SeletorCupomFiscal(bool Exibir, bool Ligado);
+
 public sealed class ConfiguracaoService
 {
     private readonly IPosDbContext _db;
@@ -61,6 +63,79 @@ public sealed class ConfiguracaoService
         var config = ObterOuCriar();
         config.DefinirPessoasEmLinhas(linhas);
         await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<SeletorCupomFiscal> ObterSeletorCupomFiscalAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(new SeletorCupomFiscal(
+            config?.ExibirSeletorCupomFiscal ?? true,
+            config?.CupomFiscalLigado ?? false));
+    }
+
+    public async Task DefinirSeletorCupomFiscalAsync(
+        bool exibir,
+        bool ligado,
+        CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirSeletorCupomFiscal(exibir, ligado);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DefinirEnderecoHubAsync(string? endereco, CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirEnderecoHub(endereco);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<(bool Preco, bool Desconto)> ObterPrecoDescontoItemAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult((
+            config?.PermitirPrecoItem ?? true,
+            config?.PermitirDescontoItem ?? true));
+    }
+
+    public async Task DefinirPrecoDescontoItemAsync(
+        bool preco,
+        bool desconto,
+        CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirPrecoDescontoItem(preco, desconto);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<string> ObterEnderecoHubAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(config?.EnderecoHub ?? string.Empty);
+    }
+
+    public Task<DadosFiscaisProduto> ObterPadraoFiscalProdutoAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(config?.LerPadraoFiscalProduto() ?? DadosFiscaisProduto.Padrao);
+    }
+
+    public async Task<DadosFiscaisProduto> DefinirPadraoFiscalProdutoAsync(
+        string? ncm,
+        string? cfop,
+        int origem,
+        string? csosn,
+        string? cest,
+        string? pisCst,
+        string? cofinsCst,
+        string? ibsCbsCst,
+        string? cClassTrib,
+        CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        var dados = config.DefinirPadraoFiscalProduto(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib);
+        await _db.SaveChangesAsync(cancellationToken);
+        return dados;
     }
 
     private Configuracao ObterOuCriar()

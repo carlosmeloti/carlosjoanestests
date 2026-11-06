@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AcaiPos.Application\AcaiPos.Application.csproj" />
+    <ProjectReference Include="..\AcaiPos.Domain\AcaiPos.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Page Include="..\AcaiPos.Desktop\Themes\Colors.xaml" Link="Themes\Colors.xaml" />
+    <Compile Include="..\AcaiPos.Desktop\Converters\InverseBoolToVisibilityConverter.cs" Link="Converters\InverseBoolToVisibilityConverter.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Converters\MoedaOpcionalConverter.cs" Link="Converters\MoedaOpcionalConverter.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Printing\SpoolerTextPrinter.cs" Link="Printing\SpoolerTextPrinter.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\AlphaKeypad.cs" Link="Behaviors\AlphaKeypad.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\AlphaKeypadView.xaml.cs" Link="Behaviors\AlphaKeypadView.xaml.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\EntradaDecimal.cs" Link="Behaviors\EntradaDecimal.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\EntradaMonetaria.cs" Link="Behaviors\EntradaMonetaria.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\FloatingKeyboards.cs" Link="Behaviors\FloatingKeyboards.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\KeypadPopup.cs" Link="Behaviors\KeypadPopup.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\NumericKeypad.cs" Link="Behaviors\NumericKeypad.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\NumericKeypadView.xaml.cs" Link="Behaviors\NumericKeypadView.xaml.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\QuantityEditAssist.cs" Link="Behaviors\QuantityEditAssist.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\SuggestionPick.cs" Link="Behaviors\SuggestionPick.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\WindowShell.cs" Link="Behaviors\WindowShell.cs" />
+    <Page Include="..\AcaiPos.Desktop\Behaviors\AlphaKeypadView.xaml" Link="Behaviors\AlphaKeypadView.xaml" />
+    <Page Include="..\AcaiPos.Desktop\Behaviors\NumericKeypadView.xaml" Link="Behaviors\NumericKeypadView.xaml" />
+  </ItemGroup>
+
+</Project>

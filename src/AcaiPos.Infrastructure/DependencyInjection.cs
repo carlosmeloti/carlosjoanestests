@@ -704,6 +704,20 @@ public static class DependencyInjection
                         "ExibirBlocosProdutos" INTEGER NOT NULL DEFAULT 1,
                         "ExibirCategorias" INTEGER NOT NULL DEFAULT 1,
                         "ExibirPessoasEmLinhas" INTEGER NOT NULL DEFAULT 0,
+                        "PermitirPrecoItem" INTEGER NOT NULL DEFAULT 1,
+                        "PermitirDescontoItem" INTEGER NOT NULL DEFAULT 1,
+                        "ExibirSeletorCupomFiscal" INTEGER NOT NULL DEFAULT 1,
+                        "CupomFiscalLigado" INTEGER NOT NULL DEFAULT 0,
+                        "EnderecoHub" TEXT NOT NULL DEFAULT '',
+                        "NcmPadrao" TEXT NOT NULL DEFAULT '',
+                        "CfopPadrao" TEXT NOT NULL DEFAULT '5102',
+                        "OrigemPadrao" INTEGER NOT NULL DEFAULT 0,
+                        "CsosnPadrao" TEXT NOT NULL DEFAULT '102',
+                        "CestPadrao" TEXT NOT NULL DEFAULT '',
+                        "PisCstPadrao" TEXT NOT NULL DEFAULT '49',
+                        "CofinsCstPadrao" TEXT NOT NULL DEFAULT '49',
+                        "IbsCbsCstPadrao" TEXT NOT NULL DEFAULT '000',
+                        "CClassTribPadrao" TEXT NOT NULL DEFAULT '000001',
                         "CreatedAt" TEXT NOT NULL,
                         "UpdatedAt" TEXT NOT NULL,
                         "DeletedAt" TEXT NULL,
@@ -718,6 +732,26 @@ public static class DependencyInjection
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirBlocosProdutos", "INTEGER NOT NULL DEFAULT 1");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirCategorias", "INTEGER NOT NULL DEFAULT 1");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirPessoasEmLinhas", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "PermitirPrecoItem", "INTEGER NOT NULL DEFAULT 1");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "PermitirDescontoItem", "INTEGER NOT NULL DEFAULT 1");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirSeletorCupomFiscal", "INTEGER NOT NULL DEFAULT 1");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "CupomFiscalLigado", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "EnderecoHub", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "NcmPadrao", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "CfopPadrao", "TEXT NOT NULL DEFAULT '5102'");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "OrigemPadrao", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "CsosnPadrao", "TEXT NOT NULL DEFAULT '102'");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "CestPadrao", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "PisCstPadrao", "TEXT NOT NULL DEFAULT '49'");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "CofinsCstPadrao", "TEXT NOT NULL DEFAULT '49'");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "IbsCbsCstPadrao", "TEXT NOT NULL DEFAULT '000'");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "CClassTribPadrao", "TEXT NOT NULL DEFAULT '000001'");
+            if (await HasColumnAsync(connection, "Configuracoes", "EnderecoHub"))
+            {
+                await ExecuteNonQueryAsync(
+                    connection,
+                    """UPDATE "Configuracoes" SET "EnderecoHub" = '' WHERE "EnderecoHub" IS NULL;""");
+            }
         }
         finally
         {

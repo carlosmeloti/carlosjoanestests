@@ -123,6 +123,8 @@ public class User : AuditableEntity
 
     public bool CanCancelSales => TemPermissao(Permissao.VendaCancelar);
     public bool CanApplyDiscount => TemPermissao(Permissao.VendaDesconto);
+    public bool CanChangeItemPrice => TemPermissao(Permissao.VendaPrecoItem);
+    public bool CanDiscountItem => TemPermissao(Permissao.VendaDescontoItem);
     public bool CanManageProducts => TemPermissao(Permissao.CatalogoGerir);
     public bool CanManageUsers => TemPermissao(Permissao.UsuariosGerir);
     public bool CanOpenCashRegister => IsActive;

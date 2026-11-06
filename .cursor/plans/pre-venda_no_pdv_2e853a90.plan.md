@@ -4,18 +4,25 @@ overview: O terminal de orçamento não tem SQLite. Ele lê o catálogo no hub d
 todos:
   - id: saldo-nuvem
     content: Na AcaiPos.Api, a primeira aceitação de um movimento soma Quantity no StockQuantity do produto da loja, atualiza a data e não soma de novo no mesmo Id.
+    status: completed
   - id: saldo-pdv
     content: Na descida do catálogo, o saldo do produto que já existe vira o saldo da nuvem mais os deltas ainda não aceitos deste terminal.
+    status: completed
   - id: hub
     content: Criar a API do hub com banco próprio, só leitura de produtos, categorias, formas, clientes e vendedores, sem semeadura e sem envio de pessoa.
+    status: completed
   - id: orcamento
     content: Gravar no hub o orçamento, que não é venda, não baixa estoque e não sobe para o MySQL. Assumir marca o registro.
+    status: completed
   - id: terminal
     content: Criar o terminal de orçamento sem SQLite, lendo catálogo e pessoas no hub e gravando só o orçamento.
+    status: completed
   - id: importar
-    content: No PDV, listar os orçamentos do hub e copiar os itens para a venda aberta, sem mudar conclusão, caixa, cupom, NFC-e nem o ciclo com a nuvem.
+    content: No PDV, listar os orçamentos do hub e copiar os itens para a venda aberta, entregando clienteId, clienteNome, vendedorId e vendedorNome na conclusão. Não mudar caixa, cupom, NFC-e nem o ciclo com a nuvem. A loja da leitura é a da inscrição, não Stores.Id.
+    status: completed
   - id: testes
     content: Cobrir dois deltas que deixam saldo 8, repetição do mesmo id, descida que não desfaz baixa pendente, hub só de leitura e orçamento como único escrito do salão.
+    status: completed
 isProject: false
 ---
 
@@ -54,11 +61,15 @@ Cliente novo continua nascendo no PDV, que já sobe e desce pessoa. No salão, o
 
 A venda, o caixa, o cupom e a NFC-e seguem gravando no SQLite do caixa e retornam quando esse arquivo confirma. O ciclo de 30 segundos em [CicloSincronizacao.cs](src/AcaiPos.Desktop/Sync/CicloSincronizacao.cs) continua falando direto com a API remota. PDV sem inscrição continua autônomo. Hub desligado não impede a venda. Impede o salão de consultar o catálogo e o caixa de importar orçamento.
 
-O hub não reutiliza o `SincronizadorFila`. A primeira passagem de [SincronizadorCatalogo.cs](src/AcaiPos.Infrastructure/Sync/SincronizadorCatalogo.cs) semeia o catálogo local na nuvem, e [CatalogoService.SemearAsync](src/AcaiPos.Api/Services/CatalogoService.cs) aceita essa semeadura quando a loja ainda não tem cadastro. Um hub vazio nesse caminho gravaria catálogo vazio na nuvem. [SincronizadorPessoas.cs](src/AcaiPos.Infrastructure/Sync/SincronizadorPessoas.cs) também envia pendências antes de descer. O serviço do hub só chama a leitura (`GET` com `desde`).
+O hub não monta um `SincronizadorFila`. O construtor agora exige `SincronizadorUsuarios`, e o ciclo, antes do lote, desce usuários além de semear catálogo e enviar pessoas. A primeira passagem de [SincronizadorCatalogo.cs](src/AcaiPos.Infrastructure/Sync/SincronizadorCatalogo.cs) semeia o catálogo local na nuvem, e [CatalogoService.SemearAsync](src/AcaiPos.Api/Services/CatalogoService.cs) aceita essa semeadura quando a loja ainda não tem cadastro. Um hub vazio nesse caminho gravaria catálogo vazio na nuvem. [SincronizadorPessoas.cs](src/AcaiPos.Infrastructure/Sync/SincronizadorPessoas.cs) também envia pendências antes de descer. O serviço do hub só chama a leitura (`GET` com `desde`) de catálogo, clientes e vendedores. `ISyncTransporte` já tem `ObterPessoasAsync`; um cliente HTTP novo que implemente a interface inteira precisa também de `EnviarPessoaAsync`, mas o hub não o usa.
+
+A loja dessa leitura é `InscricoesTerminais.LojaId`, a mesma do `store_id` no token. `Stores.Id` do SQLite do caixa é outro registro, nascido com `Guid.NewGuid()`. Cruzar os dois não encontra a loja.
 
 ## Orçamento
 
-Não é `Sale`. [Sale.Create](src/AcaiPos.Domain/Entities/Sale.cs) exige caixa, operador e ticket. O orçamento não baixa estoque e não ocupa cupom. Dois PDVs enxergam a mesma lista porque ela está no hub, não no arquivo de um caixa. O caixa que importa marca o orçamento como assumido.
+Não é `Sale`. [Sale.Create](src/AcaiPos.Domain/Entities/Sale.cs) exige caixa, operador, loja, terminal e ticket. A venda ainda nasce na conclusão, em `PrepararVendaAsync`. O orçamento não baixa estoque e não ocupa cupom. Dois PDVs enxergam a mesma lista porque ela está no hub, não no arquivo de um caixa. O caixa que importa marca o orçamento como assumido.
+
+Comprador e atendente, se o orçamento os tiver, entram na conclusão pelos parâmetros que `PrepararVendaAsync`, `CompleteSaleAsync` e `NfceService.ConcluirVendaAsync` já recebem: `clienteId`, `clienteNome`, `vendedorId` e `vendedorNome`. Copiar só os itens deixa a venda sem esses vínculos. O atendente do salão é `Vendedor`. Não é o `User` operador e não é o `Cliente`. O orçamento não guarda o `OperatorId` do caixa: a descida de usuário com o mesmo login reescreve esse id e pode apagar o usuário local.
 
 ## Saldo da loja
 
@@ -69,6 +80,14 @@ A nuvem passa a somar a `Quantity` do movimento no produto na primeira vez que a
 No PDV, a venda continua baixando o saldo local na hora. Na descida, o saldo local vira o saldo da nuvem mais os deltas dos movimentos daquele produto que este terminal ainda não teve aceitos. Sem isso, uma descida que ainda traz o saldo antigo desfaz a venda recém-gravada. O preço já tem guarda parecida para alteração pendente. O saldo é soma, então o pendente entra na conta em vez de descartar o número da nuvem.
 
 O hub não vende, então não tem delta pendente. No próximo `GET`, ele mostra o saldo da nuvem e o terminal de orçamento lê esse número. O atraso é o ciclo do caixa que vendeu, e mais a leitura do hub. Venda ainda não enviada não aparece no salão.
+
+## O que o código atual já fixou
+
+Estas ponderações vêm de [contexto_para_prevenda.md](.cursor/plans/contexto_para_prevenda.md). O desenho do hub e do orçamento continua o deste plano. Saldo na nuvem, hub, orçamento e terminal sem SQLite continuam por fazer.
+
+- A ordem do ciclo no PDV é catálogo, pessoas, usuários e só então o lote. A descida de usuários traz `pinHash`, papel e permissões, sem senha. O login do caixa continua no SQLite. O terminal de orçamento não faz essa descida. O hub só leria usuários se o salão fosse escolher o operador do caixa.
+- Login central igual a um login local desloca o username local, grava a pessoa com o id remoto e reescreve `OperatorId` em venda, caixa, movimento e auditoria. Por isso o orçamento não persiste o id do operador do caixa.
+- Cliente novo continua nascendo no PDV. No salão, o orçamento aponta para uma pessoa que já desceu.
 
 ## Volta atrás
 

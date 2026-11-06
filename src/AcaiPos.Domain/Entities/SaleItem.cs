@@ -39,6 +39,34 @@ public class SaleItem : Entity
         return item;
     }
 
+    public static SaleItem CriarComercial(Guid saleId, Product product, decimal quantity, decimal unitPrice, decimal discountAmount)
+    {
+        if (quantity <= 0)
+            throw new DomainException("Quantidade deve ser maior que zero.");
+        if (unitPrice < 0)
+            throw new DomainException("Preço do item não pode ser negativo.");
+        if (discountAmount < 0)
+            throw new DomainException("Desconto do item não pode ser negativo.");
+
+        unitPrice = decimal.Round(unitPrice, 2);
+        discountAmount = decimal.Round(discountAmount, 2);
+        if (discountAmount > decimal.Round(quantity * unitPrice, 2))
+            throw new DomainException("Desconto do item não pode passar do valor da linha.");
+
+        var item = new SaleItem
+        {
+            SaleId = saleId,
+            ProductId = product.Id,
+            ProductName = product.Name,
+            ProductSku = product.Sku,
+            Quantity = quantity,
+            UnitPrice = unitPrice,
+            DiscountAmount = discountAmount
+        };
+        item.Recalculate();
+        return item;
+    }
+
     public static SaleItem Restaurar(
         Guid id,
         Guid saleId,
@@ -96,6 +124,21 @@ public class SaleItem : Entity
             throw new DomainException("Quantidade deve ser maior que zero.");
 
         Quantity += quantity;
+        Recalculate();
+    }
+
+    public void Acrescentar(decimal quantity, decimal discountAmount)
+    {
+        if (quantity <= 0)
+            throw new DomainException("Quantidade deve ser maior que zero.");
+        if (discountAmount < 0)
+            throw new DomainException("Desconto do item não pode ser negativo.");
+
+        Quantity += quantity;
+        DiscountAmount = decimal.Round(DiscountAmount + discountAmount, 2);
+        if (DiscountAmount > decimal.Round(Quantity * UnitPrice, 2))
+            throw new DomainException("Desconto do item não pode passar do valor da linha.");
+
         Recalculate();
     }
 

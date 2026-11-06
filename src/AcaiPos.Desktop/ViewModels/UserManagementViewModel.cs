@@ -34,9 +34,10 @@ public sealed class UserManagementViewModel : ObservableObject
 
         RoleOptions =
         [
-            UserRole.Operator,
-            UserRole.Manager,
-            UserRole.Administrator
+            new PapelOpcao(UserRole.Operator, "Operador"),
+            new PapelOpcao(UserRole.AdvancedOperator, "Operador avançado"),
+            new PapelOpcao(UserRole.Manager, "Gerente"),
+            new PapelOpcao(UserRole.Administrator, "Administrador")
         ];
 
         RefreshCommand = new RelayCommand(async _ => await LoadAsync());
@@ -46,8 +47,20 @@ public sealed class UserManagementViewModel : ObservableObject
         DeactivateCommand = new RelayCommand(async p => await DeactivateAsync(p as UserDto));
     }
 
+    public sealed class PapelOpcao
+    {
+        public PapelOpcao(UserRole role, string rotulo)
+        {
+            Role = role;
+            Rotulo = rotulo;
+        }
+
+        public UserRole Role { get; }
+        public string Rotulo { get; }
+    }
+
     public ObservableCollection<UserDto> Users { get; } = [];
-    public IReadOnlyList<UserRole> RoleOptions { get; }
+    public IReadOnlyList<PapelOpcao> RoleOptions { get; }
 
     public RelayCommand RefreshCommand { get; }
     public RelayCommand NewCommand { get; }
@@ -78,7 +91,23 @@ public sealed class UserManagementViewModel : ObservableObject
     public UserRole Role
     {
         get => _role;
-        set => SetProperty(ref _role, value);
+        set
+        {
+            if (SetProperty(ref _role, value))
+                RaisePropertyChanged(nameof(PapelSelecionado));
+        }
+    }
+
+    public PapelOpcao PapelSelecionado
+    {
+        get => RoleOptions.First(item => item.Role == _role);
+        set
+        {
+            if (value is null || value.Role == _role)
+                return;
+
+            Role = value.Role;
+        }
     }
 
     public bool IsActive

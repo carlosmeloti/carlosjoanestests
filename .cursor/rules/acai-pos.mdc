@@ -1,0 +1,30 @@
+---
+description: Mapa do AcaiPos e invariantes já implementados
+alwaysApply: true
+---
+
+# AcaiPos
+
+PDV offline-first. A venda nasce e conclui no SQLite do caixa. A rede só desce cadastro e esvazia a fila.
+
+## Projetos
+
+- `AcaiPos.Domain` — entidades e regras. `AcaiPos.Application` — casos de uso e contratos de sync.
+- `AcaiPos.Infrastructure` — EF Core + SQLite do caixa (`PosDbContext`). Banco: `%LocalAppData%\AcaiPos\acai-pos.db`.
+- `AcaiPos.Desktop` — WPF do caixa (net10.0-windows). O ciclo de sync de 30 s vive aqui.
+- `AcaiPos.Api` — ASP.NET Core, MySQL (`CentralDbContext`, `MySql.EntityFrameworkCore`). Testes da API usam SQLite.
+- `AcaiPos.Hub` — API local da loja para orçamento. `AcaiPos.PreVenda` — WPF cliente desse hub.
+- `AcaiPos.Management` — MAUI de retaguarda. Login por senha, não pelo PIN do caixa.
+- `NfeCliente` — NFC-e no terminal. Não entra no lote de sync.
+
+## Invariantes
+
+- `Stores.Id` do SQLite não é a loja da central. A loja remota é `InscricoesTerminais.LojaId`, a claim `store_id` do token.
+- Operador (`User`), comprador (`Cliente`) e atendente (`Vendedor`) são papéis separados. A venda guarda nome e id de cliente e vendedor sem chave estrangeira.
+- `Sale` não é orçamento. `Sale.Create` exige caixa, terminal, loja, operador e ticket. Orçamento é `Orcamento`.
+- Schema local: `EnsureCreated` e um método `Migrate*` novo em `Infrastructure/DependencyInjection.cs`. Não há pasta `Migrations` do EF no caixa.
+- Delivery (iFood e outros) ainda é visão em `docs/integracoes/delivery-visao-geral.md`. Não implemente adaptador a partir desse doc.
+
+## O que ler
+
+Código e `docs/fluxos/` vencem `POS_FUNCTIONAL_SPEC.md`, `docs/arquitetura/` e `.cursor/plans/` quando divergirem. Planos são rascunho de uma sessão. Ao mudar um invariante desta regra, atualize este arquivo no mesmo trabalho.

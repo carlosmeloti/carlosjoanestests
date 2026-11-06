@@ -73,6 +73,75 @@ public class LoteTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Dois_Deltas_Deixam_Saldo_8_E_O_Mesmo_Id_Nao_Soma_De_Novo()
+    {
+        var client = _factory.CreateClient();
+        var acesso = await InscreverETokenAsync(client, "LOJA-SALDO", "Loja Saldo", "PDV-SALDO", "Terminal Saldo");
+        var categoriaId = Guid.NewGuid();
+        var produtoId = Guid.NewGuid();
+        Autenticar(client, acesso.Token);
+        var semeadura = await client.PostAsJsonAsync("/api/catalogo/semeadura", new
+        {
+            Categorias = new[] { new { Id = categoriaId, Name = "Bowls", IsActive = true } },
+            Produtos = new[]
+            {
+                new
+                {
+                    Id = produtoId,
+                    Name = "Açaí",
+                    Sku = "ACAI-SALDO",
+                    CategoryIds = new[] { categoriaId },
+                    SalePrice = 10m,
+                    StockQuantity = 10m,
+                    UnitOfMeasure = "UN",
+                    IsActive = true,
+                    Ncm = "20079990",
+                    Cfop = "5102",
+                    Csosn = "102"
+                }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, semeadura.StatusCode);
+
+        var primeiro = Guid.NewGuid();
+        var segundo = Guid.NewGuid();
+        var lote = new
+        {
+            MovimentacoesEstoque = new[]
+            {
+                Movimento(primeiro, produtoId, -1m),
+                Movimento(segundo, produtoId, -1m)
+            }
+        };
+        var resposta = await client.PostAsJsonAsync("/api/lotes", lote);
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+
+        var repetido = new
+        {
+            MovimentacoesEstoque = new[] { Movimento(primeiro, produtoId, -5m) }
+        };
+        var deNovo = await client.PostAsJsonAsync("/api/lotes", repetido);
+        Assert.Equal(HttpStatusCode.OK, deNovo.StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
+        var produto = await db.Products.SingleAsync(item => item.Id == produtoId);
+        Assert.Equal(8m, produto.StockQuantity);
+        Assert.Equal(2, await db.StockMovements.CountAsync(item => item.ProductId == produtoId));
+    }
+
+    private static object Movimento(Guid id, Guid produtoId, decimal quantidade) => new
+    {
+        Id = id,
+        ProductId = produtoId,
+        Type = "Sale",
+        Quantity = quantidade,
+        PreviousQuantity = 10m,
+        ResultingQuantity = 9m,
+        Reason = "Venda"
+    };
+
+    [Fact]
     public async Task Lote_Sem_Token_De_Outra_Loja_Ou_Sem_Item_E_Recusado()
     {
         var client = _factory.CreateClient();

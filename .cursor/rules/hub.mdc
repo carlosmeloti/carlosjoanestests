@@ -1,0 +1,14 @@
+---
+description: Hub de orçamentos da loja e cliente de pré-venda
+globs: src/AcaiPos.Hub/**,src/AcaiPos.PreVenda/**,src/AcaiPos.Domain/Entities/Orcamento.cs
+alwaysApply: false
+---
+
+# Hub e orçamento
+
+`AcaiPos.Hub` guarda orçamento no SQLite (`HubDbContext`) e expõe catálogo, clientes, vendedores e orçamentos. `AcaiPos.PreVenda` é o WPF que fala com esse hub. Nenhum dos dois reutiliza `SincronizadorFila`.
+
+- Orçamento é `Orcamento`, com situação própria. Não grave orçamento como `Sale`.
+- A venda só nasce na conclusão do caixa, no fluxo que chama `Sale.Create`.
+- Leitura de catálogo e pessoas no hub usa a loja da inscrição (`LojaId` do token), nunca `Stores.Id` do arquivo do caixa.
+- O atendente do orçamento é `Vendedor`. O operador do caixa é `User`. O comprador é `Cliente`.

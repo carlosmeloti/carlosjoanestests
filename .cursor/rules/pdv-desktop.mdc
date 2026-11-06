@@ -1,0 +1,16 @@
+---
+description: UI WPF do caixa e da pré-venda
+globs: src/AcaiPos.Desktop/**,src/AcaiPos.PreVenda/**
+alwaysApply: false
+---
+
+# PDV e pré-venda
+
+Login do caixa: `docs/fluxos/01-login.md`. O PIN é `TextBox`, não `PasswordBox`, com máximo de 8 caracteres. Sessão e auditoria ficam no SQLite. O Management não usa esse fluxo.
+
+A janela cabe em 1366×768 a 100% de escala. `MinHeight` é 680. Não há barra de título do Windows: minimizar, maximizar e fechar ficam no menu do Sair. O menu lateral rola. Cliente, vendedor e orçamentos ficam na mesma linha.
+
+- Dinheiro e quantidade usam vírgula. Reuse `EntradaMonetaria`, `EntradaDecimal` e `MoedaOpcionalConverter`.
+- Tema e teclados compartilhados estão em `AcaiPos.Desktop` (`Themes/Colors.xaml`, `Behaviors/`). A pré-venda liga esses arquivos; altere lá e confira as duas janelas.
+- A impressão do ticket passa pelo spooler (`SpoolerTextPrinter`), não por diálogo do Windows.
+- Importar orçamento para a venda aberta entrega `clienteId`, `clienteNome`, `vendedorId` e `vendedorNome` na conclusão. Limpar um papel não mexe no outro.

@@ -3,17 +3,29 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AcaiPos.Desktop.ViewModels"
         xmlns:behaviors="clr-namespace:AcaiPos.Desktop.Behaviors"
-        Title="DinnamuS PDV"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="ONE PDV"
+        WindowStyle="None"
+        ResizeMode="CanResize"
         WindowState="Maximized"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BrushBgDeep}"
         FontFamily="{StaticResource FontBody}"
         MinWidth="1280"
-        MinHeight="800">
+        MinHeight="680"
+        behaviors:WindowShell.FitWorkArea="True">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="0"
+                            CornerRadius="0"
+                            UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
 
     <Grid>
         <!-- LOGIN -->
-        <Grid Visibility="{Binding LoginVisibility}">
+        <Grid Visibility="{Binding LoginVisibility}" behaviors:WindowShell.DragSurface="True">
             <Grid.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                     <GradientStop Color="#FF0F1419" Offset="0"/>
@@ -22,6 +34,25 @@
                 </LinearGradientBrush>
             </Grid.Background>
 
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16" Panel.ZIndex="2" Orientation="Horizontal">
+                <ToggleButton x:Name="LoginWindowMenuButton" Style="{StaticResource WindowMenuToggle}" ToolTip="Janela"
+                              behaviors:WindowShell.TogglesPopup="{Binding ElementName=LoginWindowMenuPopup}">
+                    <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12" HorizontalAlignment="Center"/>
+                </ToggleButton>
+                <Popup x:Name="LoginWindowMenuPopup" PlacementTarget="{Binding ElementName=LoginWindowMenuButton}" Placement="Bottom" VerticalOffset="4"
+                       StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                    <Border Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="1" CornerRadius="12" Padding="6" MinWidth="180">
+                        <StackPanel>
+                            <Button Content="Minimizar" Style="{StaticResource NavRailButton}" behaviors:WindowShell.Action="Minimize"/>
+                            <Button Style="{StaticResource NavRailButton}" behaviors:WindowShell.Action="ToggleMaximize">
+                                <TextBlock behaviors:WindowShell.ShowsMaximizeCaption="True" Text="Restaurar"/>
+                            </Button>
+                            <Button Content="Fechar" Style="{StaticResource NavRailButton}" behaviors:WindowShell.Action="Close"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+            </StackPanel>
+
             <Grid MaxWidth="980" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="32">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.1*"/>
@@ -29,7 +60,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center" Margin="0,0,40,0">
-                    <TextBlock Text="DinnamuS PDV" FontFamily="{StaticResource FontDisplay}" FontSize="64" FontWeight="Bold"
+                    <TextBlock Text="ONE PDV" FontFamily="{StaticResource FontDisplay}" FontSize="64" FontWeight="Bold"
                                Foreground="{StaticResource BrushTextPrimary}"/>
                     <TextBlock Text="PDV touch-first para operação rápida de caixa"
                                Style="{StaticResource MutedText}" FontSize="18" Margin="0,12,0,0" TextWrapping="Wrap"/>
@@ -96,7 +127,7 @@
                 <Border Grid.Column="0" Width="{Binding NavRailWidth}" Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="0,0,1,0" Padding="10,16,10,12">
                     <DockPanel>
                         <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                            <TextBlock Text="DinnamuS PDV" FontFamily="{StaticResource FontDisplay}" FontSize="22" FontWeight="Bold"
+                            <TextBlock Text="ONE PDV" FontFamily="{StaticResource FontDisplay}" FontSize="22" FontWeight="Bold"
                                        Foreground="{StaticResource BrushTextPrimary}" TextWrapping="Wrap" Margin="4,0,44,0" VerticalAlignment="Center"
                                        Visibility="{Binding NavLabelVisibility}"/>
                             <Button Command="{Binding ToggleNavCommand}" ToolTip="{Binding NavToggleToolTip}"
@@ -107,6 +138,7 @@
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Button>
                         </Grid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                             <TextBlock Text="OPERAÇÃO" Style="{StaticResource MutedText}" FontSize="12" FontWeight="SemiBold" Margin="8,8,0,4"
                                        Visibility="{Binding NavLabelVisibility}"/>
@@ -274,16 +306,17 @@
                                 </Button>
                             </StackPanel>
                         </StackPanel>
+                        </ScrollViewer>
                     </DockPanel>
                 </Border>
 
                 <Grid Grid.Column="1">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="72"/>
+                        <RowDefinition Height="56"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Border Grid.Row="0" Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="0,0,0,1" Padding="20,0">
+                    <Border Grid.Row="0" Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="0,0,0,1" Padding="20,0" behaviors:WindowShell.DragSurface="True">
                         <Grid>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding OperatorName}" Foreground="{StaticResource BrushTextPrimary}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -314,7 +347,23 @@
                                         </ControlTemplate>
                                     </Button.Template>
                                 </Button>
-                                <Button Content="Sair" Style="{StaticResource TouchButton}" Padding="14,10" Command="{Binding LogoutCommand}"/>
+                                <Button Content="Sair" Style="{StaticResource TouchButton}" Height="40" MinWidth="72" Margin="0" Padding="14,4" VerticalAlignment="Center" VerticalContentAlignment="Center" Command="{Binding LogoutCommand}"/>
+                                <ToggleButton x:Name="WindowMenuButton" Style="{StaticResource WindowMenuToggle}" ToolTip="Janela" VerticalAlignment="Center"
+                                              behaviors:WindowShell.TogglesPopup="{Binding ElementName=WindowMenuPopup}">
+                                    <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12" HorizontalAlignment="Center"/>
+                                </ToggleButton>
+                                <Popup x:Name="WindowMenuPopup" PlacementTarget="{Binding ElementName=WindowMenuButton}" Placement="Bottom" VerticalOffset="4"
+                                       StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                                    <Border Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="1" CornerRadius="12" Padding="6" MinWidth="180">
+                                        <StackPanel>
+                                            <Button Content="Minimizar" Style="{StaticResource NavRailButton}" behaviors:WindowShell.Action="Minimize"/>
+                                            <Button Style="{StaticResource NavRailButton}" behaviors:WindowShell.Action="ToggleMaximize">
+                                                <TextBlock behaviors:WindowShell.ShowsMaximizeCaption="True" Text="Restaurar"/>
+                                            </Button>
+                                            <Button Content="Fechar" Style="{StaticResource NavRailButton}" behaviors:WindowShell.Action="Close"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Popup>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -529,71 +578,195 @@
                             <TextBlock Text="Carrinho" Style="{StaticResource TitleText}" FontSize="24" DockPanel.Dock="Left"/>
                             <TextBlock Text="{Binding CartCountLabel}" Style="{StaticResource MutedText}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                         </DockPanel>
-                        <UniformGrid Columns="2" Margin="0,0,0,12">
-                            <Button Content="{Binding ClienteBotao}" Style="{StaticResource TouchButton}" Margin="0,0,6,0" MinHeight="56"
-                                    Command="{Binding AbrirClienteCommand}"/>
-                            <Button Content="{Binding VendedorBotao}" Style="{StaticResource TouchButton}" Margin="6,0,0,0" MinHeight="56"
-                                    Command="{Binding AbrirVendedorCommand}"/>
-                        </UniformGrid>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Style="{StaticResource TouchButton}" MinHeight="44" Margin="0,0,4,0" Padding="8,4"
+                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                                    ToolTip="{Binding ClienteBotao}"
+                                    Command="{Binding AbrirClienteCommand}">
+                                <TextBlock Text="{Binding ClienteBotao}" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" TextAlignment="Center"/>
+                            </Button>
+                            <Button Grid.Column="1" Style="{StaticResource TouchButton}" MinHeight="44" Margin="4,0" Padding="8,4"
+                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                                    ToolTip="{Binding VendedorBotao}"
+                                    Command="{Binding AbrirVendedorCommand}">
+                                <TextBlock Text="{Binding VendedorBotao}" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" TextAlignment="Center"/>
+                            </Button>
+                            <Button Grid.Column="2" Style="{StaticResource TouchButton}" MinHeight="44" Margin="4,0,0,0" Padding="8,4"
+                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                                    ToolTip="Orçamentos"
+                                    Command="{Binding AbrirOrcamentosCommand}">
+                                <TextBlock Text="Orçamentos" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" TextAlignment="Center"/>
+                            </Button>
+                        </Grid>
 
-                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl ItemsSource="{Binding Cart}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="{StaticResource BrushBgElevated}" CornerRadius="14" Padding="12" Margin="0,0,0,8">
+                                        <Border Background="{StaticResource BrushBgElevated}" CornerRadius="14" Padding="12" Margin="0,0,0,8" HorizontalAlignment="Stretch">
                                             <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding ProductName}" Foreground="{StaticResource BrushTextPrimary}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/>
-                                                    <TextBlock Text="{Binding UnitPriceLabel}" Style="{StaticResource MutedText}" Margin="0,4,0,0"/>
-                                                    <TextBlock Text="{Binding SubtotalLabel}" Foreground="{StaticResource BrushAccent}" FontFamily="{StaticResource FontDisplay}" FontSize="18" Margin="0,6,0,0"/>
-                                                </StackPanel>
-                                                <Button Grid.Column="1" Width="48" Height="48" Margin="8,0" Padding="0"
-                                                        Style="{StaticResource GhostTouchButton}"
-                                                        Background="{StaticResource BrushAccentSoft}"
-                                                        BorderBrush="{StaticResource BrushAccent}"
-                                                        ToolTip="Excluir item"
-                                                        VerticalAlignment="Center" HorizontalAlignment="Center"
-                                                        Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        CommandParameter="{Binding}">
-                                                    <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="16"
-                                                               Width="28" TextAlignment="Center"
-                                                               Foreground="{StaticResource BrushAccent}"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                </Button>
-                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                                    <Button Content="−" Width="48" Height="48" Style="{StaticResource TouchButton}" Margin="2"
-                                                            Command="{Binding DataContext.DecreaseItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding}"/>
-                                                    <Grid Width="76" Margin="2,0" VerticalAlignment="Center">
-                                                        <Border Background="Transparent" CornerRadius="10" Cursor="Hand" ToolTip="Informar quantidade"
-                                                                Visibility="{Binding IsEditingQuantity, Converter={StaticResource InverseBoolToVis}}">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" MinWidth="0"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding ProductName}" Foreground="{StaticResource BrushTextPrimary}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <Button Grid.Column="1" Width="48" Height="48" Padding="0"
+                                                            Style="{StaticResource GhostTouchButton}"
+                                                            Background="{StaticResource BrushAccentSoft}"
+                                                            BorderBrush="{StaticResource BrushAccent}"
+                                                            ToolTip="Excluir item"
+                                                            VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                            Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                                                   Width="28" TextAlignment="Center"
+                                                                   Foreground="{StaticResource BrushAccent}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Button>
+                                                </Grid>
+                                                <Grid Grid.Row="1" Margin="0,8,0,0" MinHeight="48">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" MinWidth="0"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding UnitPriceLabel}" Style="{StaticResource MutedText}" VerticalAlignment="Center"
+                                                               Visibility="{Binding PodeEditarPreco, Converter={StaticResource InverseBoolToVis}}"/>
+                                                    <Grid Visibility="{Binding PodeEditarPreco, Converter={StaticResource BoolToVis}}">
+                                                        <Border Background="Transparent" CornerRadius="8" Cursor="Hand" ToolTip="Alterar o preço desta venda"
+                                                                Visibility="{Binding IsEditingPrice, Converter={StaticResource InverseBoolToVis}}">
                                                             <Border.InputBindings>
                                                                 <MouseBinding MouseAction="LeftClick"
-                                                                              Command="{Binding DataContext.BeginEditQuantityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                              Command="{Binding DataContext.BeginEditPriceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                               CommandParameter="{Binding}"/>
                                                             </Border.InputBindings>
-                                                            <TextBlock Text="{Binding QuantityLabel}" TextAlignment="Center" VerticalAlignment="Center"
-                                                                       HorizontalAlignment="Center" Margin="0,12"
-                                                                       Foreground="{StaticResource BrushTextPrimary}" FontSize="18" FontWeight="Bold"/>
+                                                            <TextBlock Text="{Binding UnitPriceLabel}" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
                                                         </Border>
-                                                        <TextBox Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}"
-                                                                 Visibility="{Binding IsEditingQuantity, Converter={StaticResource BoolToVis}}"
+                                                        <TextBox Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}"
+                                                                 Visibility="{Binding IsEditingPrice, Converter={StaticResource BoolToVis}}"
                                                                  Style="{StaticResource FieldTextBox}"
-                                                                 Height="48" Padding="6,8" FontSize="18" FontWeight="Bold" TextAlignment="Center"
+                                                                 Height="48" MinWidth="0" Padding="4,6" FontSize="14" FontWeight="Bold"
+                                                                 VerticalContentAlignment="Center"
+                                                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                                 behaviors:EntradaMonetaria.IsEnabled="True"
+                                                                 behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitPriceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                 behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelPriceEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                    </Grid>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                        <Button Content="−" Width="48" Height="48" Padding="0" Style="{StaticResource TouchButton}" Margin="2"
+                                                                Command="{Binding DataContext.DecreaseItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <Grid Width="76" Margin="2,0" VerticalAlignment="Center">
+                                                            <Border Background="Transparent" CornerRadius="10" Cursor="Hand" ToolTip="Informar quantidade"
+                                                                    Visibility="{Binding IsEditingQuantity, Converter={StaticResource InverseBoolToVis}}">
+                                                                <Border.InputBindings>
+                                                                    <MouseBinding MouseAction="LeftClick"
+                                                                                  Command="{Binding DataContext.BeginEditQuantityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                  CommandParameter="{Binding}"/>
+                                                                </Border.InputBindings>
+                                                                <TextBlock Text="{Binding QuantityLabel}" TextAlignment="Center" VerticalAlignment="Center"
+                                                                           HorizontalAlignment="Center"
+                                                                           Foreground="{StaticResource BrushTextPrimary}" FontSize="18" FontWeight="Bold"/>
+                                                            </Border>
+                                                            <TextBox Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}"
+                                                                     Visibility="{Binding IsEditingQuantity, Converter={StaticResource BoolToVis}}"
+                                                                     Style="{StaticResource FieldTextBox}"
+                                                                     Height="48" Padding="4,6" FontSize="14" FontWeight="Bold" TextAlignment="Center"
+                                                                     VerticalContentAlignment="Center"
+                                                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                                     behaviors:EntradaDecimal.IsEnabled="True"
+                                                                     behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitQuantityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                     behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelQuantityEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                        </Grid>
+                                                        <Button Content="+" Width="48" Height="48" Padding="0" Style="{StaticResource TouchButton}" Margin="2"
+                                                                Command="{Binding DataContext.IncreaseItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="2" Text="{Binding SubtotalLabel}" Foreground="{StaticResource BrushAccent}" FontFamily="{StaticResource FontDisplay}" FontSize="18" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                                </Grid>
+                                                <Grid Grid.Row="2" Margin="0,8,0,0" MinHeight="48"
+                                                      Visibility="{Binding MostrarFaixaDesconto, Converter={StaticResource BoolToVis}}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" MinWidth="0"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding DiscountLabel}" Style="{StaticResource MutedText}" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Visibility="{Binding MostrarDescontoLeitura, Converter={StaticResource BoolToVis}}"/>
+                                                    <Grid Visibility="{Binding PodeEditarDesconto, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center">
+                                                        <Border Background="Transparent" CornerRadius="8" Cursor="Hand" ToolTip="Desconto desta venda"
+                                                                Visibility="{Binding IsEditingDiscount, Converter={StaticResource InverseBoolToVis}}">
+                                                            <Border.InputBindings>
+                                                                <MouseBinding MouseAction="LeftClick"
+                                                                              Command="{Binding DataContext.BeginEditDiscountCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                              CommandParameter="{Binding}"/>
+                                                            </Border.InputBindings>
+                                                            <TextBlock Text="{Binding DiscountLabel}" Style="{StaticResource MutedText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                        </Border>
+                                                        <TextBox Text="{Binding DiscountText, UpdateSourceTrigger=PropertyChanged}"
+                                                                 Visibility="{Binding MostrarCampoReais, Converter={StaticResource BoolToVis}}"
+                                                                 Style="{StaticResource FieldTextBox}"
+                                                                 Height="48" MinWidth="0" Padding="4,6" FontSize="14" FontWeight="Bold"
+                                                                 VerticalContentAlignment="Center"
+                                                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                                 behaviors:EntradaMonetaria.IsEnabled="True"
+                                                                 behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitDiscountCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                 behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelDiscountEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                        <TextBox Text="{Binding DiscountText, UpdateSourceTrigger=PropertyChanged}"
+                                                                 Visibility="{Binding MostrarCampoPercentual, Converter={StaticResource BoolToVis}}"
+                                                                 Style="{StaticResource FieldTextBox}"
+                                                                 Height="48" MinWidth="0" Padding="4,6" FontSize="14" FontWeight="Bold" TextAlignment="Center"
+                                                                 VerticalContentAlignment="Center"
+                                                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                                                  behaviors:NumericKeypad.IsEnabled="True"
                                                                  behaviors:EntradaDecimal.IsEnabled="True"
-                                                                 behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitQuantityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                 behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelQuantityEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                                 behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitDiscountCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                 behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelDiscountEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                                     </Grid>
-                                                    <Button Content="+" Width="48" Height="48" Style="{StaticResource TouchButton}" Margin="2"
-                                                            Command="{Binding DataContext.IncreaseItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding}"/>
-                                                </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                                Visibility="{Binding PodeEditarDesconto, Converter={StaticResource BoolToVis}}">
+                                                        <Button Content="R$" Width="44" Height="36" Margin="0,0,4,0" Padding="0"
+                                                                Command="{Binding DataContext.DiscountMoneyModeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding DescontoEmReais}" Value="True">
+                                                                            <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                                            <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                        </Button>
+                                                        <Button Content="%" Width="44" Height="36" Padding="0"
+                                                                Command="{Binding DataContext.DiscountPercentModeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}">
+                                                            <Button.Style>
+                                                                <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding DescontoPercentual}" Value="True">
+                                                                            <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                                            <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Button.Style>
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Grid>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
@@ -623,6 +796,76 @@
 
             <!-- Catalog management -->
             <Grid Grid.Row="1" Margin="16" Visibility="{Binding DataContext.CatalogScreenVisibility, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" DataContext="{Binding Catalog}">
+                <Grid.Resources>
+                    <Style x:Key="ProductFieldTextBox" TargetType="TextBox" BasedOn="{StaticResource FieldTextBox}">
+                        <Setter Property="Padding" Value="10,0"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="MinHeight" Value="36"/>
+                        <Setter Property="Height" Value="36"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="TextBox">
+                                    <Border Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="12"
+                                            Padding="{TemplateBinding Padding}">
+                                        <Grid>
+                                            <TextBlock x:Name="Watermark"
+                                                       Text="{TemplateBinding Tag}"
+                                                       Foreground="{StaticResource BrushTextMuted}"
+                                                       FontSize="{TemplateBinding FontSize}"
+                                                       FontFamily="{TemplateBinding FontFamily}"
+                                                       VerticalAlignment="Center"
+                                                       IsHitTestVisible="False"
+                                                       Visibility="Collapsed"/>
+                                            <ScrollViewer x:Name="PART_ContentHost"
+                                                          Focusable="False"
+                                                          HorizontalScrollBarVisibility="Hidden"
+                                                          VerticalScrollBarVisibility="Disabled"
+                                                          VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="Text" Value="">
+                                            <Setter TargetName="Watermark" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                        <Trigger Property="Text" Value="{x:Null}">
+                                            <Setter TargetName="Watermark" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                    <Style x:Key="ProductFieldComboBox" TargetType="ComboBox" BasedOn="{StaticResource FieldComboBox}">
+                        <Setter Property="Height" Value="34"/>
+                        <Setter Property="MinHeight" Value="34"/>
+                        <Setter Property="FontSize" Value="13"/>
+                    </Style>
+                    <Style x:Key="ProductCompactButton" TargetType="Button" BasedOn="{StaticResource TouchButton}">
+                        <Setter Property="Height" Value="34"/>
+                        <Setter Property="MinHeight" Value="34"/>
+                        <Setter Property="Padding" Value="12,0"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Margin" Value="4,0"/>
+                    </Style>
+                    <Style x:Key="ProductCompactGhostButton" TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                        <Setter Property="Height" Value="34"/>
+                        <Setter Property="MinHeight" Value="34"/>
+                        <Setter Property="Padding" Value="12,0"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Margin" Value="4,0"/>
+                    </Style>
+                    <Style x:Key="ProductCompactPrimaryButton" TargetType="Button" BasedOn="{StaticResource PrimaryTouchButton}">
+                        <Setter Property="Height" Value="34"/>
+                        <Setter Property="MinHeight" Value="34"/>
+                        <Setter Property="Padding" Value="12,0"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Margin" Value="4,0"/>
+                    </Style>
+                </Grid.Resources>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -639,16 +882,226 @@
 
                 <!-- Products tab -->
                 <Grid Grid.Row="1" Visibility="{Binding ProductsTabVisibility}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.35*"/>
-                        <ColumnDefinition Width="0.9*"/>
-                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-                    <Border Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="16" Margin="0,0,12,0">
+                    <Border Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="16,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8" LastChildFill="True">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <Button Content="Novo produto" Style="{StaticResource ProductCompactGhostButton}"
+                                            VerticalAlignment="Center"
+                                            IsEnabled="{Binding CadastroMestreLivre}"
+                                            Command="{Binding NewProductCommand}"/>
+                                    <Button Content="SALVAR PRODUTO" Style="{StaticResource ProductCompactPrimaryButton}" MinWidth="220"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding SaveProductCommand}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding AvisoCadastro}" Style="{StaticResource MutedText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           Visibility="{Binding CadastroMestreTravado, Converter={StaticResource BoolToVis}}"/>
+                            </DockPanel>
+
+                            <TabControl Style="{StaticResource CatalogTabControl}">
+                                <TabItem Header="Produto">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="260"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel x:Name="CamposProduto" Margin="0,0,12,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="160"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,6,0">
+                                                    <TextBlock Text="Nome" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                    <TextBox Text="{Binding ProductName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                             IsReadOnly="{Binding CadastroMestreTravado}"
+                                                             behaviors:AlphaKeypad.IsEnabled="True"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Margin="6,0">
+                                                    <TextBlock Text="Unidade" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                    <TextBox Text="{Binding ProductUnit, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                             IsReadOnly="{Binding CadastroMestreTravado}"
+                                                             behaviors:AlphaKeypad.IsEnabled="True"/>
+                                                </StackPanel>
+                                                <CheckBox Grid.Column="2" Content="Produto ativo" Style="{StaticResource FieldCheckBox}"
+                                                          IsChecked="{Binding ProductIsActive}"
+                                                          IsEnabled="{Binding CadastroMestreLivre}"
+                                                          VerticalAlignment="Bottom" Margin="12,0,0,8"/>
+                                            </Grid>
+                                            <Grid Margin="0,8,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,6,0">
+                                                    <TextBlock Text="SKU" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                    <TextBox Text="{Binding ProductSku, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                             IsReadOnly="{Binding CadastroMestreTravado}"
+                                                             behaviors:AlphaKeypad.IsEnabled="True"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Margin="6,0">
+                                                    <TextBlock Text="Cód. barras" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                    <TextBox Text="{Binding ProductBarcode, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                             IsReadOnly="{Binding CadastroMestreTravado}"
+                                                             behaviors:NumericKeypad.IsEnabled="True"
+                                                             behaviors:NumericKeypad.AllowDecimal="False"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Margin="6,0">
+                                                    <TextBlock Text="Preço venda" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                    <TextBox Text="{Binding ProductSalePrice, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource ProductFieldTextBox}"
+                                                             behaviors:NumericKeypad.IsEnabled="True"
+                                                             behaviors:NumericKeypad.AllowDecimal="False"
+                                                             behaviors:EntradaMonetaria.IsEnabled="True"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="3" Margin="6,0">
+                                                    <TextBlock Text="Custo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                    <TextBox Text="{Binding ProductCostPrice, UpdateSourceTrigger=LostFocus, Converter={StaticResource MoedaOpcional}}" Style="{StaticResource ProductFieldTextBox}"
+                                                             IsReadOnly="{Binding CadastroMestreTravado}"
+                                                             behaviors:NumericKeypad.IsEnabled="True"
+                                                             behaviors:NumericKeypad.AllowDecimal="False"
+                                                             behaviors:EntradaMonetaria.IsEnabled="True"
+                                                             behaviors:EntradaMonetaria.PermiteVazio="True"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="4" Margin="6,0,0,0">
+                                                    <TextBlock Text="Estoque" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                    <TextBox Text="{Binding ProductStock, UpdateSourceTrigger=LostFocus, StringFormat=0.###}" Style="{StaticResource ProductFieldTextBox}"
+                                                             behaviors:NumericKeypad.IsEnabled="True"
+                                                             behaviors:EntradaDecimal.IsEnabled="True"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                        <Border Grid.Column="1"
+                                                Background="{StaticResource BrushBgElevated}"
+                                                BorderBrush="{StaticResource BrushStroke}"
+                                                BorderThickness="1"
+                                                CornerRadius="12"
+                                                Padding="12,10"
+                                                MaxHeight="{Binding ActualHeight, ElementName=CamposProduto}">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Top" Text="{Binding ProductEditorTitle}" Style="{StaticResource TitleText}" FontSize="20"/>
+                                                <TextBlock DockPanel.Dock="Top" Text="Categorias" Style="{StaticResource MutedText}" Margin="0,8,0,6"/>
+                                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                                    <ItemsControl ItemsSource="{Binding ProductCategoryOptions}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <CheckBox Margin="0,3,0,3"
+                                                                          IsEnabled="{Binding DataContext.CadastroMestreLivre, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                          IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                                                          Style="{StaticResource FieldCheckBox}">
+                                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                                                                </CheckBox>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </ScrollViewer>
+                                            </DockPanel>
+                                        </Border>
+                                    </Grid>
+                                </TabItem>
+                                <TabItem Header="Fiscal">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding ProductEditorTitle}" Style="{StaticResource TitleText}" FontSize="20" Margin="0,0,0,8"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,6,0">
+                                                <TextBlock Text="NCM" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                <TextBox Text="{Binding ProductNcm, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="6,0">
+                                                <TextBlock Text="CFOP" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                <TextBox Text="{Binding ProductCfop, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Margin="6,0">
+                                                <TextBlock Text="Origem" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                <TextBox Text="{Binding ProductOrigem, UpdateSourceTrigger=LostFocus}" Style="{StaticResource ProductFieldTextBox}"
+                                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="3" Margin="6,0">
+                                                <TextBlock Text="CSOSN" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                <TextBox Text="{Binding ProductCsosn, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="4" Margin="6,0,0,0">
+                                                <TextBlock Text="CEST" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                <TextBox Text="{Binding ProductCest, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <Grid Margin="0,12,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,6,0">
+                                                <TextBlock Text="CST PIS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                <TextBox Text="{Binding ProductPisCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="6,0">
+                                                <TextBlock Text="CST COFINS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                <TextBox Text="{Binding ProductCofinsCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Margin="6,0">
+                                                <TextBlock Text="CST IBS/CBS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                <TextBox Text="{Binding ProductIbsCbsCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="3" Margin="6,0,0,0">
+                                                <TextBlock Text="cClassTrib" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                <TextBox Text="{Binding ProductCClassTrib, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </TabItem>
+                            </TabControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Row="1" Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="16">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <Grid Margin="0,0,0,12">
@@ -657,11 +1110,13 @@
                                     <ColumnDefinition Width="1.2*"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBox Text="{Binding ProductSearch, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" Margin="0,0,8,0"
+                                <TextBox Text="{Binding ProductSearch, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}" Margin="0,0,8,0"
                                          behaviors:AlphaKeypad.IsEnabled="True"/>
                                 <ComboBox Grid.Column="1"
-                                          Style="{StaticResource FieldComboBox}"
+                                          Style="{StaticResource ProductFieldComboBox}"
                                           ItemsSource="{Binding FilterCategoryOptions}"
                                           DisplayMemberPath="Name"
                                           SelectedValuePath="Id"
@@ -669,7 +1124,9 @@
                                           Margin="0,0,8,0"/>
                                 <CheckBox Grid.Column="2" Content="Inativos" Style="{StaticResource FieldCheckBox}"
                                           IsChecked="{Binding IncludeInactive}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <Button Grid.Column="3" Content="Filtrar" Style="{StaticResource TouchButton}" Width="110" Command="{Binding SearchProductsCommand}"/>
+                                <Button Grid.Column="3" Content="Filtrar" Style="{StaticResource ProductCompactButton}" Width="110" Command="{Binding SearchProductsCommand}"/>
+                                <Button Grid.Column="4" Content="Listar todos" Style="{StaticResource ProductCompactButton}" Command="{Binding ListAllProductsCommand}"/>
+                                <Button Grid.Column="5" Content="Limpar" Style="{StaticResource ProductCompactGhostButton}" Width="110" Command="{Binding ClearProductResultsCommand}"/>
                             </Grid>
 
                             <DataGrid Grid.Row="1"
@@ -700,206 +1157,23 @@
                                     </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
+
+                            <DockPanel Grid.Row="2" Margin="0,12,0,0">
+                                <Button Content="Anterior" Style="{StaticResource ProductCompactGhostButton}" MinWidth="120" DockPanel.Dock="Left"
+                                        Command="{Binding PreviousProductPageCommand}"/>
+                                <Button Content="Próxima" Style="{StaticResource ProductCompactGhostButton}" MinWidth="120" DockPanel.Dock="Right"
+                                        Command="{Binding NextProductPageCommand}"/>
+                                <TextBlock Text="{Binding ProductPageLabel}" Style="{StaticResource MutedText}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                            </DockPanel>
                         </Grid>
-                    </Border>
-
-                    <Border Grid.Column="1" Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="20">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel>
-                                <TextBlock Text="{Binding ProductEditorTitle}" Style="{StaticResource TitleText}" FontSize="24"/>
-                                <TextBlock Text="{Binding AvisoCadastro}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                                <Button Content="Novo produto" Style="{StaticResource GhostTouchButton}" Margin="0,12,0,16" HorizontalAlignment="Left"
-                                        IsEnabled="{Binding CadastroMestreLivre}"
-                                        Command="{Binding NewProductCommand}"/>
-
-                                <TextBlock Text="Nome" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                <TextBox Text="{Binding ProductName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                         IsReadOnly="{Binding CadastroMestreTravado}"
-                                         behaviors:AlphaKeypad.IsEnabled="True"/>
-
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,6,0">
-                                        <TextBlock Text="SKU" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductSku, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:AlphaKeypad.IsEnabled="True"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                        <TextBlock Text="Cód. barras" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductBarcode, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <TextBlock Text="Categorias" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
-                                <Border BorderBrush="{StaticResource BrushStroke}" BorderThickness="1" CornerRadius="12" Padding="12,4,12,12" MaxHeight="180">
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                        <ItemsControl ItemsSource="{Binding ProductCategoryOptions}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <CheckBox Content="{Binding Name}"
-                                                              IsEnabled="{Binding DataContext.CadastroMestreLivre, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                              IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
-                                                              Style="{StaticResource FieldCheckBox}"/>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
-                                </Border>
-
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,6,0">
-                                        <TextBlock Text="Preço venda" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductSalePrice, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource FieldTextBox}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"
-                                                 behaviors:EntradaMonetaria.IsEnabled="True"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                        <TextBlock Text="Custo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductCostPrice, UpdateSourceTrigger=LostFocus, Converter={StaticResource MoedaOpcional}}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"
-                                                 behaviors:EntradaMonetaria.IsEnabled="True"
-                                                 behaviors:EntradaMonetaria.PermiteVazio="True"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,6,0">
-                                        <TextBlock Text="Estoque" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductStock, UpdateSourceTrigger=LostFocus, StringFormat=0.###}" Style="{StaticResource FieldTextBox}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:EntradaDecimal.IsEnabled="True"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                        <TextBlock Text="Unidade" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductUnit, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:AlphaKeypad.IsEnabled="True"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <TextBlock Text="Dados fiscais" Style="{StaticResource MutedText}" Margin="0,16,0,6"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,6,0">
-                                        <TextBlock Text="NCM" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductNcm, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                        <TextBlock Text="CFOP" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductCfop, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                </Grid>
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,6,0">
-                                        <TextBlock Text="Origem" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductOrigem, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="6,0">
-                                        <TextBlock Text="CSOSN" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductCsosn, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Margin="6,0,0,0">
-                                        <TextBlock Text="CEST" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductCest, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                </Grid>
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,6,0">
-                                        <TextBlock Text="CST PIS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductPisCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                        <TextBlock Text="CST COFINS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductCofinsCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                </Grid>
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,6,0">
-                                        <TextBlock Text="CST IBS/CBS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductIbsCbsCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                        <TextBlock Text="cClassTrib" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding ProductCClassTrib, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                 IsReadOnly="{Binding CadastroMestreTravado}"
-                                                 behaviors:NumericKeypad.IsEnabled="True"
-                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <CheckBox Content="Produto ativo" Style="{StaticResource FieldCheckBox}" IsChecked="{Binding ProductIsActive}"
-                                          IsEnabled="{Binding CadastroMestreLivre}" Margin="0,12,0,0"/>
-
-                                <Button Content="SALVAR PRODUTO" Style="{StaticResource PrimaryTouchButton}" Height="56" Margin="0,20,0,0"
-                                        Command="{Binding SaveProductCommand}"/>
-                            </StackPanel>
-                        </ScrollViewer>
                     </Border>
                 </Grid>
 
                 <!-- Categories tab -->
                 <Grid Grid.Row="1" Visibility="{Binding CategoriesTabVisibility}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.35*"/>
-                        <ColumnDefinition Width="0.9*"/>
+                        <ColumnDefinition Width="1.05*"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
                     <Border Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="16" Margin="0,0,12,0">
@@ -929,38 +1203,45 @@
                         </DataGrid>
                     </Border>
 
-                    <Border Grid.Column="1" Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="20">
-                        <StackPanel>
-                            <TextBlock Text="{Binding CategoryEditorTitle}" Style="{StaticResource TitleText}" FontSize="24"/>
-                            <Button Content="Nova categoria" Style="{StaticResource GhostTouchButton}" Margin="0,12,0,16" HorizontalAlignment="Left"
-                                    IsEnabled="{Binding CadastroMestreLivre}"
-                                    Command="{Binding NewCategoryCommand}"/>
+                    <Border Grid.Column="1" Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="16,12">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <TextBlock Text="{Binding CategoryEditorTitle}" Style="{StaticResource TitleText}" FontSize="20"/>
+                                <Button Content="Nova categoria" Style="{StaticResource ProductCompactGhostButton}" Margin="0,8,0,8" HorizontalAlignment="Left"
+                                        IsEnabled="{Binding CadastroMestreLivre}"
+                                        Command="{Binding NewCategoryCommand}"/>
 
-                            <TextBlock Text="Nome" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                            <TextBox Text="{Binding CategoryName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                     IsReadOnly="{Binding CadastroMestreTravado}"
-                                     behaviors:AlphaKeypad.IsEnabled="True"/>
+                                <TextBlock Text="Nome" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                <TextBox Text="{Binding CategoryName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                         behaviors:AlphaKeypad.IsEnabled="True"/>
 
-                            <TextBlock Text="Descrição" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
-                            <TextBox Text="{Binding CategoryDescription, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                     IsReadOnly="{Binding CadastroMestreTravado}"
-                                     behaviors:AlphaKeypad.IsEnabled="True"
-                                     Height="90" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top"/>
+                                <TextBlock Text="Descrição" Style="{StaticResource MutedText}" Margin="0,8,0,6"/>
+                                <TextBox Text="{Binding CategoryDescription, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                         IsReadOnly="{Binding CadastroMestreTravado}"
+                                         behaviors:AlphaKeypad.IsEnabled="True"
+                                         Height="64" Padding="10,4" FontSize="13"
+                                         TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top"/>
 
-                            <TextBlock Text="Ordem" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
-                            <TextBox Text="{Binding CategorySortOrder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                     behaviors:NumericKeypad.IsEnabled="True"
-                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                <TextBlock Text="Ordem" Style="{StaticResource MutedText}" Margin="0,8,0,6"/>
+                                <TextBox Text="{Binding CategorySortOrder, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                         behaviors:NumericKeypad.IsEnabled="True"
+                                         behaviors:NumericKeypad.AllowDecimal="False"/>
 
-                            <CheckBox Content="Categoria ativa" Style="{StaticResource FieldCheckBox}" IsChecked="{Binding CategoryIsActive}"
-                                      IsEnabled="{Binding CadastroMestreLivre}"/>
-                            <CheckBox Content="Categoria padrão" Style="{StaticResource FieldCheckBox}" IsChecked="{Binding CategoryIsDefault}"
-                                      IsEnabled="{Binding CadastroMestreLivre}" Margin="0,8,0,0"/>
-
-                            <Button Content="SALVAR CATEGORIA" Style="{StaticResource PrimaryTouchButton}" Height="56" Margin="0,20,0,0"
-                                    IsEnabled="{Binding CadastroMestreLivre}"
-                                    Command="{Binding SaveCategoryCommand}"/>
-                        </StackPanel>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <CheckBox Content="Categoria ativa" Style="{StaticResource FieldCheckBox}" IsChecked="{Binding CategoryIsActive}"
+                                              IsEnabled="{Binding CadastroMestreLivre}"
+                                              VerticalAlignment="Center" Margin="0,4,18,4"/>
+                                    <CheckBox Content="Categoria padrão" Style="{StaticResource FieldCheckBox}" IsChecked="{Binding CategoryIsDefault}"
+                                              IsEnabled="{Binding CadastroMestreLivre}"
+                                              VerticalAlignment="Center" Margin="0,4,18,4"/>
+                                    <Button Content="SALVAR CATEGORIA" Style="{StaticResource ProductCompactPrimaryButton}"
+                                            VerticalAlignment="Center" Margin="0,4,0,4"
+                                            IsEnabled="{Binding CadastroMestreLivre}"
+                                            Command="{Binding SaveCategoryCommand}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </ScrollViewer>
                     </Border>
                 </Grid>
             </Grid>
@@ -1143,7 +1424,7 @@
             <Grid Grid.Row="1" Margin="16" DataContext="{Binding Configuracoes}" Visibility="{Binding DataContext.SettingsScreenVisibility, RelativeSource={RelativeSource AncestorType={x:Type Window}}}">
                 <Border Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="20">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
                             <TextBlock Text="Configurações" Style="{StaticResource TitleText}" FontSize="28" Margin="0,0,0,16"/>
                             <Expander Style="{StaticResource SettingsSection}" IsExpanded="True">
                                 <Expander.Header>
@@ -1172,7 +1453,114 @@
                                     <CheckBox Content="Exibir cliente e vendedor em linhas" Style="{StaticResource FieldCheckBox}"
                                               IsChecked="{Binding ExibirPessoasEmLinhas, Mode=TwoWay}"/>
                                     <TextBlock Text="Marque para trocar os blocos da busca de cliente e vendedor por uma lista."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,8"/>
+                                    <CheckBox Content="Alterar preço do item" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding PermitirPrecoItem, Mode=TwoWay}"/>
+                                    <TextBlock Text="Desmarque para esconder a edição do preço no carrinho. Ligado, ainda depende da permissão do operador."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,8"/>
+                                    <CheckBox Content="Desconto do item" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding PermitirDescontoItem, Mode=TwoWay}"/>
+                                    <TextBlock Text="Desmarque para esconder o desconto da linha. Ligado, ainda depende da permissão do operador."
                                                Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,0"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander Style="{StaticResource SettingsSection}" IsExpanded="True">
+                                <Expander.Header>
+                                    <TextBlock Text="Cupom fiscal" FontSize="18" FontWeight="SemiBold"/>
+                                </Expander.Header>
+                                <StackPanel>
+                                    <CheckBox Content="Exibir seletor de cupom fiscal na efetivação" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding ExibirSeletorCupomFiscal, Mode=TwoWay}"/>
+                                    <TextBlock Text="Desmarque para ocultar o botão Ligado/Desligado. A NFC-e sai no estado escolhido abaixo."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,8"/>
+                                    <StackPanel Visibility="{Binding ExibirSeletorCupomFiscal, Converter={StaticResource InverseBoolToVis}}">
+                                        <RadioButton GroupName="CupomFiscalPredefinido" Content="Ligado" Style="{StaticResource SettingsRadio}"
+                                                     IsChecked="{Binding CupomFiscalLigado, Mode=TwoWay}"/>
+                                        <RadioButton GroupName="CupomFiscalPredefinido" Content="Desligado" Style="{StaticResource SettingsRadio}"
+                                                     IsChecked="{Binding CupomFiscalDesligado, Mode=TwoWay}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Expander>
+                            <Expander Style="{StaticResource SettingsSection}" IsExpanded="True">
+                                <Expander.Header>
+                                    <TextBlock Text="Padrão fiscal dos produtos" FontSize="18" FontWeight="SemiBold"/>
+                                </Expander.Header>
+                                <StackPanel>
+                                    <TextBlock Text="Vale para produto novo. Um produto em edição não muda."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,6,0">
+                                            <TextBlock Text="NCM" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                            <TextBox Text="{Binding PadraoNcm, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="6,0">
+                                            <TextBlock Text="CFOP" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                            <TextBox Text="{Binding PadraoCfop, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Margin="6,0">
+                                            <TextBlock Text="Origem" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                            <TextBox Text="{Binding PadraoOrigem, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FieldTextBox}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" Margin="6,0">
+                                            <TextBlock Text="CSOSN" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                            <TextBox Text="{Binding PadraoCsosn, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4" Margin="6,0,0,0">
+                                            <TextBlock Text="CEST" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                            <TextBox Text="{Binding PadraoCest, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,6,0">
+                                            <TextBlock Text="CST PIS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                            <TextBox Text="{Binding PadraoPisCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="6,0">
+                                            <TextBlock Text="CST COFINS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                            <TextBox Text="{Binding PadraoCofinsCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Margin="6,0">
+                                            <TextBlock Text="CST IBS/CBS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                            <TextBox Text="{Binding PadraoIbsCbsCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" Margin="6,0,0,0">
+                                            <TextBlock Text="cClassTrib" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                            <TextBox Text="{Binding PadraoCClassTrib, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Button Content="Gravar padrão" Style="{StaticResource PrimaryTouchButton}"
+                                            Command="{Binding SalvarPadraoFiscalCommand}" HorizontalAlignment="Left" Margin="0,16,0,0"/>
                                 </StackPanel>
                             </Expander>
                             <Expander Style="{StaticResource SettingsSection}" IsExpanded="True">
@@ -1191,6 +1579,12 @@
                                     <TextBlock Text="{Binding AvisoSegredo}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                                     <Button Content="Gravar inscrição" Style="{StaticResource PrimaryTouchButton}"
                                             Command="{Binding SalvarInscricaoCommand}" HorizontalAlignment="Left" Margin="0,16,0,0"/>
+                                    <TextBlock Text="Endereço do hub da loja" Style="{StaticResource MutedText}" Margin="0,20,0,4"/>
+                                    <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding EnderecoHub, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="Os orçamentos do salão são lidos neste endereço. A venda continua no caixa."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                    <Button Content="Gravar hub" Style="{StaticResource PrimaryTouchButton}"
+                                            Command="{Binding SalvarHubCommand}" HorizontalAlignment="Left" Margin="0,16,0,0"/>
                                 </StackPanel>
                             </Expander>
                         </StackPanel>
@@ -1271,7 +1665,8 @@
                         <TextBlock Text="Perfil" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
                         <ComboBox Style="{StaticResource FieldComboBox}"
                                   ItemsSource="{Binding RoleOptions}"
-                                  SelectedItem="{Binding Role}"/>
+                                  DisplayMemberPath="Rotulo"
+                                  SelectedItem="{Binding PapelSelecionado}"/>
 
                         <CheckBox Content="Usuário ativo" Style="{StaticResource FieldCheckBox}" IsChecked="{Binding IsActive}"/>
                         <TextBlock Text="{Binding Message}" Style="{StaticResource MutedText}" Margin="0,12,0,0" TextWrapping="Wrap"/>
@@ -2227,6 +2622,7 @@
                             </Border>
 
                             <Button Content="{Binding CupomFiscalLabel}" Style="{StaticResource TouchButton}" Height="56" Margin="0,16,0,0"
+                                    Visibility="{Binding CupomFiscalSeletorVisibility}"
                                     Command="{Binding ToggleCupomFiscalCommand}"/>
                             <StackPanel Margin="0,8,0,0" Visibility="{Binding CpfConsumidorVisibility}">
                                 <TextBlock Text="CPF do consumidor (opcional)" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
@@ -2848,6 +3244,37 @@
                         </ScrollViewer>
                     </Grid>
                 </Border>
+            </Border>
+        </Grid>
+        <Grid Panel.ZIndex="40" Background="#CC0F1419" Visibility="{Binding OrcamentosVisiveis, Converter={StaticResource BoolToVis}}">
+            <Border Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="20" MaxWidth="720" MaxHeight="640"
+                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <TextBlock Text="Orçamentos do salão" Style="{StaticResource TitleText}" FontSize="24"/>
+                        <Button Content="Fechar" DockPanel.Dock="Right" Style="{StaticResource GhostTouchButton}"
+                                Command="{Binding FecharOrcamentosCommand}" HorizontalAlignment="Right"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding OrcamentosAbertos}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource BrushStroke}" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,8">
+                                        <DockPanel>
+                                            <Button Content="Assumir" DockPanel.Dock="Right" Style="{StaticResource PrimaryTouchButton}"
+                                                    Command="{Binding DataContext.ImportarOrcamentoCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Rotulo}" Foreground="{StaticResource BrushTextPrimary}" FontSize="16"/>
+                                                <TextBlock Text="{Binding ItensTexto}" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
             </Border>
         </Grid>
     </Grid>

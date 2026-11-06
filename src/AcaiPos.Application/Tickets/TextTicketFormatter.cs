@@ -32,12 +32,16 @@ public sealed class TextTicketFormatter : ITicketFormatter
         sb.AppendLine($"Ticket : {ticket.TicketNumber}");
         sb.AppendLine($"Data   : {localSoldAt:dd/MM/yyyy HH:mm:ss}");
         sb.AppendLine($"Operador: {ticket.OperatorName}");
+        AcrescentarPessoa(sb, "Cliente :", ticket.ClienteNome);
+        AcrescentarPessoa(sb, "Vendedor:", ticket.VendedorNome);
         sb.AppendLine(new string('-', 42));
 
         foreach (var item in ticket.Items)
         {
             sb.AppendLine(item.ProductName);
             sb.AppendLine($"  {item.Quantity:0.###} x {item.UnitPrice.ToString("C", CultureInfo.CurrentCulture)}");
+            if (item.DiscountAmount > 0)
+                sb.AppendLine($"  Desconto {item.DiscountAmount.ToString("C", CultureInfo.CurrentCulture)}");
             sb.AppendLine(Right($"  {item.Subtotal.ToString("C", CultureInfo.CurrentCulture)}", 42));
         }
 
@@ -78,6 +82,25 @@ public sealed class TextTicketFormatter : ITicketFormatter
 
     private static string Right(string text, int width)
         => text.Length >= width ? text : text.PadLeft(width);
+
+    private static void AcrescentarPessoa(StringBuilder sb, string rotulo, string? nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome))
+            return;
+
+        var restante = $"{rotulo} {nome.Trim().Replace('\n', ' ')}";
+        while (restante.Length > 42)
+        {
+            var corte = restante.LastIndexOf(' ', 41);
+            if (corte <= 0)
+                corte = 42;
+            sb.AppendLine(restante[..corte].TrimEnd());
+            restante = restante[corte..].TrimStart();
+        }
+
+        if (restante.Length > 0)
+            sb.AppendLine(restante);
+    }
 
     private static string Pair(string label, decimal value)
     {

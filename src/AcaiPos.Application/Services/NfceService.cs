@@ -706,14 +706,15 @@ public sealed class NfceService
         int numero,
         string? cpf)
     {
-        var brutos = sale.Items.Select(item => decimal.Round(item.Quantity * item.UnitPrice, 2)).ToList();
-        var rateio = Ratear(brutos, sale.DiscountAmount, sale.SurchargeAmount);
+        var bases = sale.Items.Select(item => item.Subtotal).ToList();
+        var rateio = Ratear(bases, sale.DiscountAmount, sale.SurchargeAmount);
         var itens = new List<ItemEmissao>();
         var indice = 0;
         foreach (var item in sale.Items)
         {
             var produto = _db.Products.First(p => p.Id == item.ProductId);
-            var (desconto, acrescimo) = rateio[indice++];
+            var (descontoRateado, acrescimo) = rateio[indice++];
+            var desconto = decimal.Round(item.DiscountAmount + descontoRateado, 2);
             itens.Add(new ItemEmissao(
                 item.ProductSku,
                 item.ProductName,

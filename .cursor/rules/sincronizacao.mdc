@@ -1,0 +1,18 @@
+---
+description: Ciclo de sincronização do PDV com a API central
+globs: src/AcaiPos.Infrastructure/Sync/**,src/AcaiPos.Desktop/Sync/**,src/AcaiPos.Api/**/*.cs
+alwaysApply: false
+---
+
+# Sincronização do PDV
+
+Antes de mudar este fluxo, leia `docs/fluxos/02-sincronizacao-pdv.md`. O hub não usa este ciclo.
+
+`CicloSincronizacao` chama `SincronizadorFila.ExecutarAsync` e espera 30 s. A ordem, cada passo no próprio try/catch, é catálogo, pessoas, usuários, fila de saída. Falha de um não impede o seguinte. Inscrição incompleta volta sem HTTP.
+
+- Token: `POST /api/tokens` com `terminalId` e segredo. Leituras e lote usam esse Bearer. Cadastro mestre usa `X-Chave-Admin` e o ciclo não chama esses POST.
+- Cursor de catálogo: `CatalogoLidoEm`. A primeira vez semeia; 409 baixa a loja inteira só sem venda aberta. A descida seguinte também espera venda fechada. Preço pendente sobe mesmo com venda aberta.
+- Produto que já existe: saldo local = `StockQuantity` da nuvem + movimentos locais ainda não aceitos. Preço local pendente e mais novo não é sobrescrito.
+- O cursor avança para `DateTime.UtcNow` do PDV, não para o maior `UpdatedAt` do pacote. Resposta nula ou erro de rede não avança.
+- Pessoas: `Cliente` e `Vendedor`, cursores `ClientesLidoEm` e `VendedoresLidoEm`. A `UpdatedAt` mais nova vence a linha inteira.
+- Usuários: `GET /api/usuarios`, cursor `UsuariosLidoEm`. Traz `pinHash`, não senha. O login do caixa continua usuário e PIN no SQLite. Login central com o mesmo username desloca o login local e reescreve `OperatorId`.

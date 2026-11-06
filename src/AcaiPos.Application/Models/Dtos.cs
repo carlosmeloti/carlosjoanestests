@@ -78,7 +78,8 @@ public sealed record CartItemDto(
     string ProductSku,
     decimal Quantity,
     decimal UnitPrice,
-    decimal Subtotal);
+    decimal Subtotal,
+    decimal DiscountAmount = 0);
 
 public sealed record PaymentDraftDto(
     Guid FormaPagamentoId,
@@ -221,7 +222,9 @@ public sealed record TicketDto(
     bool Homologacao = false,
     string? CnpjEmitente = null,
     decimal? TributoIbs = null,
-    decimal? TributoCbs = null);
+    decimal? TributoCbs = null,
+    string? ClienteNome = null,
+    string? VendedorNome = null);
 
 public sealed record CashMovementDto(
     Guid Id,

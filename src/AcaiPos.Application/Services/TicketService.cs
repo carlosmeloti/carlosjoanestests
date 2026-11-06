@@ -154,7 +154,9 @@ public sealed class TicketService
             config?.Homologacao == true,
             config?.Cnpj,
             ibs,
-            cbs);
+            cbs,
+            sale.ClienteNome,
+            sale.VendedorNome);
     }
 
     private static (decimal? Ibs, decimal? Cbs) LerTributos(string? xml)

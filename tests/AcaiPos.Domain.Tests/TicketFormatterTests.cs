@@ -70,7 +70,40 @@ public class TicketFormatterTests
         Assert.DoesNotContain("CBS", text);
     }
 
-    private static TicketDto Cupom(bool temCupomFiscal, decimal? ibs, decimal? cbs) => new(
+    [Fact]
+    public void Format_Inclui_Cliente_E_Vendedor_No_Ticket_E_Na_Nfce()
+    {
+        const string cliente = "Maria da Silva Oliveira";
+        const string vendedor = "João Pereira";
+
+        var ticket = Cupom(temCupomFiscal: false, ibs: null, cbs: null, cliente, vendedor);
+        var texto = new TextTicketFormatter().Format(ticket);
+        Assert.Contains($"Cliente : {cliente}", texto);
+        Assert.Contains($"Vendedor: {vendedor}", texto);
+
+        var nfce = new TextTicketFormatter().Format(Cupom(temCupomFiscal: true, ibs: null, cbs: null, cliente, vendedor));
+        Assert.Contains("CONSUMIDOR NAO IDENTIFICADO", nfce);
+        Assert.Contains($"Cliente: {cliente}", nfce);
+        Assert.Contains($"Vendedor: {vendedor}", nfce);
+        var obrigado = nfce.LastIndexOf("Obrigado", StringComparison.Ordinal);
+        Assert.True(nfce.IndexOf("Cliente:", StringComparison.Ordinal) < obrigado);
+
+        var comprido = new TextTicketFormatter().Format(Cupom(
+            temCupomFiscal: true,
+            ibs: null,
+            cbs: null,
+            "Maria da Conceição dos Santos Albuquerque Filho",
+            vendedor));
+        foreach (var line in comprido.Split('\n'))
+            Assert.True(line.TrimEnd('\r').Length <= 42, line);
+    }
+
+    private static TicketDto Cupom(
+        bool temCupomFiscal,
+        decimal? ibs,
+        decimal? cbs,
+        string? cliente = null,
+        string? vendedor = null) => new(
         Guid.NewGuid(),
         "T20261026-0002",
         "Açaí Prime Centro",
@@ -90,7 +123,9 @@ public class TicketFormatterTests
         IsReprint: false,
         TemCupomFiscal: temCupomFiscal,
         TributoIbs: ibs,
-        TributoCbs: cbs);
+        TributoCbs: cbs,
+        ClienteNome: cliente,
+        VendedorNome: vendedor);
 }
 
 public class CashMovementTextFormatterTests

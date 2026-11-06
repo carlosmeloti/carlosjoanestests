@@ -41,6 +41,8 @@ public static class DanfeNfceFormatter
         {
             sb.AppendLine(item.ProductName);
             sb.AppendLine($"  {item.Quantity.ToString("0.###", cultura)} x {item.UnitPrice.ToString("C", cultura)}");
+            if (item.DiscountAmount > 0)
+                sb.AppendLine($"  Desconto {item.DiscountAmount.ToString("C", cultura)}");
             sb.AppendLine(Right(item.Subtotal.ToString("C", cultura), 42));
         }
 
@@ -84,6 +86,8 @@ public static class DanfeNfceFormatter
         sb.AppendLine(string.IsNullOrWhiteSpace(ticket.CpfConsumidor)
             ? "CONSUMIDOR NAO IDENTIFICADO"
             : $"CONSUMIDOR CPF {FormatarCpf(ticket.CpfConsumidor)}");
+        AcrescentarPessoa(sb, "Cliente:", ticket.ClienteNome);
+        AcrescentarPessoa(sb, "Vendedor:", ticket.VendedorNome);
         sb.AppendLine(Center("Obrigado pela preferencia!", 42));
         return sb.ToString();
     }
@@ -120,6 +124,25 @@ public static class DanfeNfceFormatter
 
     private static string FormatarCpf(string cpf)
         => cpf.Length == 11 ? $"{cpf[..3]}.{cpf[3..6]}.{cpf[6..9]}-{cpf[9..]}" : cpf;
+
+    private static void AcrescentarPessoa(StringBuilder sb, string rotulo, string? nome)
+    {
+        if (string.IsNullOrWhiteSpace(nome))
+            return;
+
+        var restante = $"{rotulo} {nome.Trim().Replace('\n', ' ')}";
+        while (restante.Length > 42)
+        {
+            var corte = restante.LastIndexOf(' ', 41);
+            if (corte <= 0)
+                corte = 42;
+            sb.AppendLine(restante[..corte].TrimEnd());
+            restante = restante[corte..].TrimStart();
+        }
+
+        if (restante.Length > 0)
+            sb.AppendLine(restante);
+    }
 
     private static string Center(string text, int width)
     {

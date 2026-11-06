@@ -68,6 +68,8 @@ public partial class App : System.Windows.Application
                     services.AddSingleton<SpoolerTextPrinter>();
                     services.AddSingleton<ITicketPrinter, SpoolerTicketPrinter>();
                     services.AddSingleton<ICashMovementPrinter, CashMovementPrinter>();
+                    services.AddSingleton<OrcamentosHub>();
+                    services.AddSingleton<FilaOrcamentoCaixa>();
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<MainWindow>();
                 })
@@ -83,6 +85,7 @@ public partial class App : System.Windows.Application
             var window = _host.Services.GetRequiredService<MainWindow>();
             MainWindow = window;
             window.Show();
+            await _host.Services.GetRequiredService<MainViewModel>().RetomarOrcamentosAsync();
             ShutdownMode = ShutdownMode.OnMainWindowClose;
         }
         catch (Exception ex)

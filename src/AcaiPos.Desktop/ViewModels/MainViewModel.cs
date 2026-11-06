@@ -10,6 +10,7 @@ using AcaiPos.Application.Sync;
 using AcaiPos.Domain.Common;
 using System.Windows.Media.Imaging;
 using AcaiPos.Desktop.Printing;
+using AcaiPos.Desktop.Sync;
 using AcaiPos.Domain.Enums;
 
 namespace AcaiPos.Desktop.ViewModels;
@@ -96,23 +97,83 @@ public sealed class PaymentMethodButtonViewModel
 public sealed class CartLineViewModel : ObservableObject
 {
     private decimal _quantity;
+    private decimal _unitPrice;
+    private decimal _discount;
     private bool _isEditingQuantity;
+    private bool _isEditingPrice;
+    private bool _isEditingDiscount;
+    private bool _podeEditarPreco;
+    private bool _podeEditarDesconto;
+    private bool _descontoPercentual;
+    private decimal _percentual;
     private string _quantityText = "1";
+    private string _priceText = "0,00";
+    private string _discountText = "0,00";
 
     public Guid ProductId { get; init; }
     public string ProductName { get; init; } = string.Empty;
     public string ProductSku { get; init; } = string.Empty;
-    public decimal UnitPrice { get; init; }
+
+    public decimal UnitPrice
+    {
+        get => _unitPrice;
+        set
+        {
+            var preco = decimal.Round(value < 0 ? 0 : value, 2);
+            if (!SetProperty(ref _unitPrice, preco))
+                return;
+            LimitarDesconto();
+            RaisePropertyChanged(nameof(UnitPriceLabel));
+            NotificarValores();
+        }
+    }
+
+    public decimal DiscountAmount
+    {
+        get => _discount;
+        set
+        {
+            var maximo = decimal.Round(Math.Max(0, Quantity * UnitPrice), 2);
+            var valor = decimal.Round(value, 2);
+            if (valor < 0)
+                valor = 0;
+            if (valor > maximo)
+                valor = maximo;
+            if (!SetProperty(ref _discount, valor))
+                return;
+            NotificarValores();
+        }
+    }
 
     public decimal Quantity
     {
         get => _quantity;
         set
         {
-            SetProperty(ref _quantity, value);
-            RaisePropertyChanged(nameof(Subtotal));
-            RaisePropertyChanged(nameof(SubtotalLabel));
+            if (!SetProperty(ref _quantity, value))
+                return;
+            LimitarDesconto();
             RaisePropertyChanged(nameof(QuantityLabel));
+            NotificarValores();
+        }
+    }
+
+    public bool PodeEditarPreco
+    {
+        get => _podeEditarPreco;
+        set => SetProperty(ref _podeEditarPreco, value);
+    }
+
+    public bool PodeEditarDesconto
+    {
+        get => _podeEditarDesconto;
+        set
+        {
+            if (SetProperty(ref _podeEditarDesconto, value))
+            {
+                RaisePropertyChanged(nameof(MostrarDescontoLeitura));
+                RaisePropertyChanged(nameof(MostrarFaixaDesconto));
+            }
         }
     }
 
@@ -122,24 +183,182 @@ public sealed class CartLineViewModel : ObservableObject
         set => SetProperty(ref _isEditingQuantity, value);
     }
 
+    public bool IsEditingPrice
+    {
+        get => _isEditingPrice;
+        set => SetProperty(ref _isEditingPrice, value);
+    }
+
+    public bool IsEditingDiscount
+    {
+        get => _isEditingDiscount;
+        set
+        {
+            if (SetProperty(ref _isEditingDiscount, value))
+                NotificarModoDesconto();
+        }
+    }
+
+    public bool DescontoPercentual => _descontoPercentual;
+
+    public bool DescontoEmReais => !_descontoPercentual;
+
+    public decimal PercentualDesconto => _percentual;
+
+    public bool MostrarCampoReais => IsEditingDiscount && !_descontoPercentual;
+
+    public bool MostrarCampoPercentual => IsEditingDiscount && _descontoPercentual;
+
     public string QuantityText
     {
         get => _quantityText;
         set => SetProperty(ref _quantityText, value);
     }
 
-    public decimal Subtotal => Math.Round(Quantity * UnitPrice, 2);
+    public string PriceText
+    {
+        get => _priceText;
+        set => SetProperty(ref _priceText, value);
+    }
+
+    public string DiscountText
+    {
+        get => _discountText;
+        set => SetProperty(ref _discountText, value);
+    }
+
+    public decimal Subtotal => Math.Round((Quantity * UnitPrice) - DiscountAmount, 2);
+    public bool HasDiscount => DiscountAmount > 0;
+    public string DiscountLabel => _descontoPercentual && HasDiscount
+        ? $"Desconto {_percentual.ToString("0.##", CultureInfo.CurrentCulture)}% · {DiscountAmount:C}"
+        : HasDiscount ? $"Desconto {DiscountAmount:C}" : "Desconto";
+    public bool MostrarDescontoLeitura => HasDiscount && !PodeEditarDesconto;
+    public bool MostrarFaixaDesconto => PodeEditarDesconto || MostrarDescontoLeitura;
     public string QuantityLabel => Quantity % 1 == 0 ? ((int)Quantity).ToString() : Quantity.ToString("0.###");
     public string UnitPriceLabel => UnitPrice.ToString("C");
     public string SubtotalLabel => Subtotal.ToString("C");
 
-    /// <summary>
-    /// Entra no modo de edição e copia a quantidade atual para o campo de texto.
-    /// </summary>
     public void BeginQuantityEdit()
     {
         QuantityText = QuantityLabel;
         IsEditingQuantity = true;
+    }
+
+    public void BeginPriceEdit()
+    {
+        PriceText = MascaraMonetaria.Formatar(UnitPrice);
+        IsEditingPrice = true;
+    }
+
+    public void BeginDiscountEdit()
+    {
+        DiscountText = _descontoPercentual
+            ? _percentual.ToString("0.##", CultureInfo.CurrentCulture)
+            : MascaraMonetaria.Formatar(DiscountAmount);
+        IsEditingDiscount = true;
+    }
+
+    public void DefinirModoPercentual(bool percentual)
+    {
+        if (_descontoPercentual == percentual)
+            return;
+
+        var bruto = Bruto();
+        if (percentual)
+        {
+            _percentual = bruto == 0 ? 0 : decimal.Round(_discount / bruto * 100m, 2);
+            if (_percentual > 100)
+                _percentual = 100;
+            _descontoPercentual = true;
+            AplicarPercentual();
+        }
+        else
+        {
+            _descontoPercentual = false;
+            _percentual = 0;
+        }
+
+        if (IsEditingDiscount)
+        {
+            DiscountText = _descontoPercentual
+                ? _percentual.ToString("0.##", CultureInfo.CurrentCulture)
+                : MascaraMonetaria.Formatar(_discount);
+        }
+
+        NotificarModoDesconto();
+        NotificarValores();
+    }
+
+    public void AplicarPercentualInformado(decimal percentual)
+    {
+        if (percentual < 0)
+            percentual = 0;
+        if (percentual > 100)
+            percentual = 100;
+        _percentual = decimal.Round(percentual, 2);
+        _descontoPercentual = true;
+        AplicarPercentual();
+        NotificarModoDesconto();
+        NotificarValores();
+    }
+
+    public void DefinirValor(decimal valor)
+    {
+        _descontoPercentual = false;
+        _percentual = 0;
+        NotificarModoDesconto();
+        DiscountAmount = valor;
+        NotificarValores();
+    }
+
+    private void LimitarDesconto()
+    {
+        var maximo = Bruto();
+        if (_descontoPercentual)
+        {
+            var valor = decimal.Round(maximo * _percentual / 100m, 2);
+            if (_discount == valor)
+                return;
+            _discount = valor;
+            RaisePropertyChanged(nameof(DiscountAmount));
+            NotificarValores();
+            return;
+        }
+
+        if (_discount <= maximo)
+            return;
+
+        _discount = maximo;
+        RaisePropertyChanged(nameof(DiscountAmount));
+        NotificarValores();
+    }
+
+    private decimal Bruto() => decimal.Round(Math.Max(0, Quantity * UnitPrice), 2);
+
+    private void AplicarPercentual()
+    {
+        _discount = decimal.Round(Bruto() * _percentual / 100m, 2);
+        RaisePropertyChanged(nameof(DiscountAmount));
+        RaisePropertyChanged(nameof(PercentualDesconto));
+    }
+
+    private void NotificarModoDesconto()
+    {
+        RaisePropertyChanged(nameof(DescontoPercentual));
+        RaisePropertyChanged(nameof(DescontoEmReais));
+        RaisePropertyChanged(nameof(PercentualDesconto));
+        RaisePropertyChanged(nameof(MostrarCampoReais));
+        RaisePropertyChanged(nameof(MostrarCampoPercentual));
+    }
+
+    private void NotificarValores()
+    {
+        RaisePropertyChanged(nameof(DiscountLabel));
+        RaisePropertyChanged(nameof(HasDiscount));
+        RaisePropertyChanged(nameof(MostrarDescontoLeitura));
+        RaisePropertyChanged(nameof(MostrarFaixaDesconto));
+        RaisePropertyChanged(nameof(Subtotal));
+        RaisePropertyChanged(nameof(SubtotalLabel));
     }
 }
 
@@ -158,6 +377,8 @@ public sealed class MainViewModel : ObservableObject
     private readonly NfceService _nfceService;
     private readonly ConfiguracaoService _configuracaoService;
     private readonly PessoaService _pessoaService;
+    private readonly OrcamentosHub _orcamentosHub;
+    private readonly FilaOrcamentoCaixa _filaOrcamentos;
     private readonly ICurrentSession _session;
 
     private bool _isAuthenticated;
@@ -176,11 +397,15 @@ public sealed class MainViewModel : ObservableObject
     private bool _suggestionsOpen;
     private int _suggestionIndex = -1;
     private bool _exibirBlocosProdutos = true;
+    private bool _permitirPrecoItem = true;
+    private bool _permitirDescontoItem = true;
     private bool _exibirCategorias = true;
     private Guid? _clienteId;
     private string? _clienteNome;
     private Guid? _vendedorId;
     private string? _vendedorNome;
+    private Guid? _formaSugeridaId;
+    private bool _orcamentosVisiveis;
     private Guid? _selectedCategoryId;
     private decimal _openingAmount = 100m;
     private decimal _countedAmount;
@@ -217,6 +442,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _canManageUsers;
     private bool _isNavCollapsed;
     private bool _emitirCupomFiscal;
+    private bool _exibirSeletorCupomFiscal = true;
     private string _cpfConsumidor = string.Empty;
     private bool _nfceEnvioEmAndamento;
     private string _nfceEnvioMensagem = "Comunicando com a SEFAZ";
@@ -236,6 +462,8 @@ public sealed class MainViewModel : ObservableObject
         ConfiguracaoService configuracaoService,
         PessoaService pessoaService,
         InscricaoTerminalService inscricaoService,
+        OrcamentosHub orcamentosHub,
+        FilaOrcamentoCaixa filaOrcamentos,
         ICurrentSession session,
         ICashMovementPrinter cashMovementPrinter,
         IAvisoCatalogo avisoCatalogo)
@@ -249,6 +477,8 @@ public sealed class MainViewModel : ObservableObject
         _nfceService = nfceService;
         _configuracaoService = configuracaoService;
         _pessoaService = pessoaService;
+        _orcamentosHub = orcamentosHub;
+        _filaOrcamentos = filaOrcamentos;
         _session = session;
         _avisoCatalogo = avisoCatalogo;
         _avisoCatalogo.Aplicado += AoCatalogoAplicado;
@@ -265,6 +495,7 @@ public sealed class MainViewModel : ObservableObject
         Catalog = new CatalogManagementViewModel(
             catalogService,
             inscricaoService,
+            configuracaoService,
             msg => StatusMessage = msg,
             async () => await LoadCatalogAsync());
 
@@ -280,7 +511,9 @@ public sealed class MainViewModel : ObservableObject
             configuracaoService,
             inscricaoService,
             msg => StatusMessage = msg,
-            (blocos, categorias) => AplicarExibicaoVenda(blocos, categorias));
+            (blocos, categorias) => AplicarExibicaoVenda(blocos, categorias),
+            (preco, desconto) => AplicarPrecoDesconto(preco, desconto),
+            () => Catalog.AplicarPadraoFiscalSeNovoAsync());
 
         History = new SalesHistoryViewModel(
             saleService,
@@ -330,7 +563,18 @@ public sealed class MainViewModel : ObservableObject
         BeginEditQuantityCommand = new RelayCommand(p => BeginEditQuantity(p as CartLineViewModel), _ => IsCashOpen);
         CommitQuantityCommand = new RelayCommand(p => CommitQuantity(p as CartLineViewModel));
         CancelQuantityEditCommand = new RelayCommand(p => CancelQuantityEdit(p as CartLineViewModel));
-        ClearCartCommand = new RelayCommand(_ => ClearCart(), _ => Cart.Count > 0);
+        BeginEditPriceCommand = new RelayCommand(p => BeginEditPrice(p as CartLineViewModel), _ => IsCashOpen);
+        CommitPriceCommand = new RelayCommand(p => CommitPrice(p as CartLineViewModel));
+        CancelPriceEditCommand = new RelayCommand(p => CancelPriceEdit(p as CartLineViewModel));
+        BeginEditDiscountCommand = new RelayCommand(p => BeginEditDiscount(p as CartLineViewModel), _ => IsCashOpen);
+        CommitDiscountCommand = new RelayCommand(p => CommitDiscount(p as CartLineViewModel));
+        CancelDiscountEditCommand = new RelayCommand(p => CancelDiscountEdit(p as CartLineViewModel));
+        DiscountMoneyModeCommand = new RelayCommand(p => DefinirModoDesconto(p as CartLineViewModel, false), _ => IsCashOpen);
+        DiscountPercentModeCommand = new RelayCommand(p => DefinirModoDesconto(p as CartLineViewModel, true), _ => IsCashOpen);
+        ClearCartCommand = new RelayCommand(async _ => await ClearCartAsync(), _ => Cart.Count > 0);
+        AbrirOrcamentosCommand = new RelayCommand(async _ => await AbrirOrcamentosAsync(), _ => IsCashOpen);
+        FecharOrcamentosCommand = new RelayCommand(_ => OrcamentosVisiveis = false);
+        ImportarOrcamentoCommand = new RelayCommand(async p => await ImportarOrcamentoAsync(p as OrcamentoLinha), _ => IsCashOpen);
         SearchCommand = new RelayCommand(async _ => await ReloadProductsNowAsync());
         SearchOrBarcodeCommand = new RelayCommand(async _ => await SearchOrBarcodeAsync());
         MoveSuggestionCommand = new RelayCommand(MoveSuggestion);
@@ -405,6 +649,17 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<CategoryChipViewModel> Categories { get; } = [];
     public ObservableCollection<ProductDto> Products { get; } = [];
     public ObservableCollection<CartLineViewModel> Cart { get; } = [];
+    public ObservableCollection<OrcamentoLinha> OrcamentosAbertos { get; } = [];
+
+    public bool OrcamentosVisiveis
+    {
+        get => _orcamentosVisiveis;
+        private set => SetProperty(ref _orcamentosVisiveis, value);
+    }
+
+    public RelayCommand AbrirOrcamentosCommand { get; }
+    public RelayCommand FecharOrcamentosCommand { get; }
+    public RelayCommand ImportarOrcamentoCommand { get; }
     public ObservableCollection<CashMovementDto> CashMovements { get; } = [];
     public ObservableCollection<TicketDto> TodayTickets { get; } = [];
     public ObservableCollection<PaymentLineViewModel> PaymentLines { get; } = [];
@@ -426,6 +681,14 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand BeginEditQuantityCommand { get; }
     public RelayCommand CommitQuantityCommand { get; }
     public RelayCommand CancelQuantityEditCommand { get; }
+    public RelayCommand BeginEditPriceCommand { get; }
+    public RelayCommand CommitPriceCommand { get; }
+    public RelayCommand CancelPriceEditCommand { get; }
+    public RelayCommand BeginEditDiscountCommand { get; }
+    public RelayCommand CommitDiscountCommand { get; }
+    public RelayCommand CancelDiscountEditCommand { get; }
+    public RelayCommand DiscountMoneyModeCommand { get; }
+    public RelayCommand DiscountPercentModeCommand { get; }
     public RelayCommand ClearCartCommand { get; }
     public RelayCommand SearchCommand { get; }
     public RelayCommand SearchOrBarcodeCommand { get; }
@@ -512,8 +775,14 @@ public sealed class MainViewModel : ObservableObject
             OpenWithdrawalCommand.RaiseCanExecuteChanged();
             ConfirmCashMovementCommand.RaiseCanExecuteChanged();
             AddProductCommand.RaiseCanExecuteChanged();
+            AbrirOrcamentosCommand.RaiseCanExecuteChanged();
+            ImportarOrcamentoCommand.RaiseCanExecuteChanged();
             AcceptSuggestionCommand.RaiseCanExecuteChanged();
             BeginEditQuantityCommand.RaiseCanExecuteChanged();
+            BeginEditPriceCommand.RaiseCanExecuteChanged();
+            BeginEditDiscountCommand.RaiseCanExecuteChanged();
+            DiscountMoneyModeCommand.RaiseCanExecuteChanged();
+            DiscountPercentModeCommand.RaiseCanExecuteChanged();
             StartPaymentCommand.RaiseCanExecuteChanged();
             RaisePropertyChanged(nameof(CashMovementButtonsVisibility));
         }
@@ -615,6 +884,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public string CupomFiscalLabel => EmitirCupomFiscal ? "Cupom fiscal: LIGADO" : "Cupom fiscal: DESLIGADO";
+    public string CupomFiscalSeletorVisibility => _exibirSeletorCupomFiscal ? "Visible" : "Collapsed";
     public string CpfConsumidorVisibility => EmitirCupomFiscal ? "Visible" : "Collapsed";
     public string NfceEnvioVisivel => _nfceEnvioEmAndamento ? "Visible" : "Collapsed";
 
@@ -1122,6 +1392,8 @@ public sealed class MainViewModel : ObservableObject
     private async Task LogoutAsync()
     {
         await _authService.LogoutAsync();
+        await LiberarOrcamentosAsync();
+        _formaSugeridaId = null;
         IsAuthenticated = false;
         IsCashOpen = false;
         CanManageCatalog = false;
@@ -1584,6 +1856,8 @@ public sealed class MainViewModel : ObservableObject
     {
         var exibicao = await _configuracaoService.ObterExibicaoVendaAsync();
         AplicarExibicaoVenda(exibicao.BlocosProdutos, exibicao.Categorias, recarregarProdutos: false);
+        var precoDesconto = await _configuracaoService.ObterPrecoDescontoItemAsync();
+        AplicarPrecoDesconto(precoDesconto.Preco, precoDesconto.Desconto);
     }
 
     /// <summary>
@@ -1805,25 +2079,110 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        var existing = Cart.FirstOrDefault(c => c.ProductId == product.Id);
+        var existing = Cart.FirstOrDefault(c =>
+            c.ProductId == product.Id &&
+            c.UnitPrice == product.SalePrice &&
+            !c.DescontoPercentual &&
+            c.DiscountAmount == 0);
         if (existing is not null)
         {
             existing.Quantity += 1;
         }
         else
         {
-            Cart.Add(new CartLineViewModel
+            var linha = new CartLineViewModel
             {
                 ProductId = product.Id,
                 ProductName = product.Name,
                 ProductSku = product.Sku,
                 UnitPrice = product.SalePrice,
                 Quantity = 1
-            });
+            };
+            MarcarLinha(linha);
+            Cart.Add(linha);
         }
 
         RefreshCartTotals();
         StatusMessage = $"{product.Name} adicionado.";
+    }
+
+    private async Task AbrirOrcamentosAsync()
+    {
+        try
+        {
+            var endereco = await _configuracaoService.ObterEnderecoHubAsync();
+            var lista = await _orcamentosHub.AbertosAsync(endereco);
+            OrcamentosAbertos.Clear();
+            foreach (var item in lista)
+                OrcamentosAbertos.Add(new OrcamentoLinha(item));
+            OrcamentosVisiveis = true;
+            StatusMessage = lista.Count == 0 ? "Nenhum orçamento aberto no hub." : $"{lista.Count} orçamento(s) no hub.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+        }
+    }
+
+    private async Task ImportarOrcamentoAsync(OrcamentoLinha? linha)
+    {
+        if (linha is null)
+            return;
+        if (!IsCashOpen)
+        {
+            StatusMessage = "Abra o caixa antes de assumir o orçamento.";
+            return;
+        }
+
+        try
+        {
+            var endereco = await _configuracaoService.ObterEnderecoHubAsync();
+            await _orcamentosHub.AssumirAsync(endereco, linha.Origem.Id);
+            _filaOrcamentos.AnotarAssumido(linha.Origem.Id);
+            if (linha.Origem.FormaPagamentoId is Guid forma && forma != Guid.Empty)
+                _formaSugeridaId = forma;
+            foreach (var item in linha.Origem.Itens)
+            {
+                var existente = Cart.FirstOrDefault(c =>
+                    c.ProductId == item.ProductId &&
+                    c.UnitPrice == item.UnitPrice &&
+                    !c.DescontoPercentual &&
+                    c.DiscountAmount == item.DiscountAmount);
+                if (existente is not null)
+                {
+                    existente.Quantity += item.Quantity;
+                    existente.DefinirValor(existente.DiscountAmount + item.DiscountAmount);
+                }
+                else
+                {
+                    var nova = new CartLineViewModel
+                    {
+                        ProductId = item.ProductId,
+                        ProductName = item.ProductName,
+                        ProductSku = item.ProductSku,
+                        Quantity = item.Quantity,
+                        UnitPrice = item.UnitPrice,
+                        DiscountAmount = item.DiscountAmount
+                    };
+                    MarcarLinha(nova);
+                    Cart.Add(nova);
+                }
+            }
+
+            if (linha.Origem.ClienteId is Guid cliente && cliente != Guid.Empty)
+                DefinirPessoa(true, cliente, linha.Origem.ClienteNome ?? string.Empty);
+            if (linha.Origem.VendedorId is Guid vendedor && vendedor != Guid.Empty)
+                DefinirPessoa(false, vendedor, linha.Origem.VendedorNome ?? string.Empty);
+
+            OrcamentosAbertos.Remove(linha);
+            RefreshCartTotals();
+            OrcamentosVisiveis = false;
+            StatusMessage = "Orçamento assumido. Conclua a venda no caixa.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+        }
     }
 
     /// <summary>
@@ -1857,8 +2216,11 @@ public sealed class MainViewModel : ObservableObject
         if (item is null || !IsCashOpen)
             return;
 
-        foreach (var other in Cart.Where(line => !ReferenceEquals(line, item) && line.IsEditingQuantity).ToList())
-            CommitQuantity(other);
+        if (item.IsEditingPrice)
+            CommitPrice(item);
+        if (item.IsEditingDiscount)
+            CommitDiscount(item);
+        EncerrarEdicoes(item);
 
         if (!Cart.Contains(item))
             return;
@@ -1917,6 +2279,171 @@ public sealed class MainViewModel : ObservableObject
         item.QuantityText = item.QuantityLabel;
     }
 
+    private void BeginEditPrice(CartLineViewModel? item)
+    {
+        if (item is null || !IsCashOpen || !item.PodeEditarPreco)
+            return;
+
+        if (item.IsEditingDiscount)
+            CommitDiscount(item);
+        EncerrarEdicoes(item);
+        if (!Cart.Contains(item))
+            return;
+
+        item.BeginPriceEdit();
+    }
+
+    private void CommitPrice(CartLineViewModel? item)
+    {
+        if (item is null || !item.IsEditingPrice)
+            return;
+
+        item.IsEditingPrice = false;
+        if (!TryParseMoney(item.PriceText, out var preco) || preco < 0)
+        {
+            StatusMessage = "Preço inválido.";
+            return;
+        }
+
+        item.UnitPrice = decimal.Round(preco, 2);
+        RefreshCartTotals();
+    }
+
+    private void CancelPriceEdit(CartLineViewModel? item)
+    {
+        if (item is null)
+            return;
+
+        item.IsEditingPrice = false;
+        item.PriceText = MascaraMonetaria.Formatar(item.UnitPrice);
+    }
+
+    private void BeginEditDiscount(CartLineViewModel? item)
+    {
+        if (item is null || !IsCashOpen || !item.PodeEditarDesconto)
+            return;
+
+        if (item.IsEditingPrice)
+            CommitPrice(item);
+        EncerrarEdicoes(item);
+        if (!Cart.Contains(item))
+            return;
+
+        item.BeginDiscountEdit();
+    }
+
+    private void CommitDiscount(CartLineViewModel? item)
+    {
+        if (item is null || !item.IsEditingDiscount)
+            return;
+
+        item.IsEditingDiscount = false;
+        if (item.DescontoPercentual)
+        {
+            if (!TryParsePercent(item.DiscountText, out var percentual) || percentual < 0)
+            {
+                StatusMessage = "Percentual inválido.";
+                return;
+            }
+
+            if (percentual > 100)
+            {
+                percentual = 100;
+                StatusMessage = "Desconto limitado a 100%.";
+            }
+
+            item.AplicarPercentualInformado(percentual);
+            RefreshCartTotals();
+            return;
+        }
+
+        if (!TryParseMoney(item.DiscountText, out var desconto) || desconto < 0)
+        {
+            StatusMessage = "Desconto inválido.";
+            return;
+        }
+
+        var maximo = decimal.Round(item.Quantity * item.UnitPrice, 2);
+        if (desconto > maximo)
+        {
+            desconto = maximo;
+            StatusMessage = "Desconto limitado ao valor da linha.";
+        }
+
+        item.DefinirValor(decimal.Round(desconto, 2));
+        RefreshCartTotals();
+    }
+
+    private void CancelDiscountEdit(CartLineViewModel? item)
+    {
+        if (item is null)
+            return;
+
+        item.IsEditingDiscount = false;
+        item.DiscountText = item.DescontoPercentual
+            ? item.PercentualDesconto.ToString("0.##", CultureInfo.CurrentCulture)
+            : MascaraMonetaria.Formatar(item.DiscountAmount);
+    }
+
+    private void DefinirModoDesconto(CartLineViewModel? item, bool percentual)
+    {
+        if (item is null || !IsCashOpen || !item.PodeEditarDesconto)
+            return;
+
+        if (item.IsEditingDiscount && item.DescontoPercentual != percentual)
+            CommitDiscount(item);
+        if (!Cart.Contains(item))
+            return;
+
+        item.DefinirModoPercentual(percentual);
+        if (!item.IsEditingDiscount)
+            item.BeginDiscountEdit();
+    }
+
+    private static bool TryParsePercent(string? text, out decimal value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        var texto = text.Trim().TrimEnd('%').Trim();
+        return decimal.TryParse(texto, NumberStyles.Number, CultureInfo.CurrentCulture, out value)
+            || decimal.TryParse(texto, NumberStyles.Number, CultureInfo.InvariantCulture, out value);
+    }
+
+    private void EncerrarEdicoes(CartLineViewModel atual)
+    {
+        foreach (var outra in Cart.ToList())
+        {
+            if (outra.IsEditingQuantity)
+                CommitQuantity(outra);
+            if (outra.IsEditingPrice && !ReferenceEquals(outra, atual))
+                CommitPrice(outra);
+            if (outra.IsEditingDiscount && !ReferenceEquals(outra, atual))
+                CommitDiscount(outra);
+        }
+    }
+
+    private void AplicarPrecoDesconto(bool preco, bool desconto)
+    {
+        _permitirPrecoItem = preco;
+        _permitirDescontoItem = desconto;
+        foreach (var linha in Cart)
+        {
+            if (!preco)
+                linha.IsEditingPrice = false;
+            if (!desconto)
+                linha.IsEditingDiscount = false;
+            MarcarLinha(linha);
+        }
+    }
+
+    private void MarcarLinha(CartLineViewModel linha)
+    {
+        linha.PodeEditarPreco = _permitirPrecoItem && _saleService.CurrentUserCanChangeItemPrice;
+        linha.PodeEditarDesconto = _permitirDescontoItem && _saleService.CurrentUserCanDiscountItem;
+    }
+
     /// <summary>
     /// Remove o item do carrinho e atualiza os totais.
     /// </summary>
@@ -1930,17 +2457,50 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Esvazia o carrinho, o desconto e as parcelas e fecha o painel de pagamento.
+    /// Esvazia o carrinho e devolve ao hub as cotações que ainda não viraram venda.
     /// </summary>
-    private void ClearCart()
+    private async Task ClearCartAsync()
     {
+        await LiberarOrcamentosAsync();
         Cart.Clear();
         DiscountAmount = 0;
         SurchargeAmount = 0;
         PaymentLines.Clear();
+        _formaSugeridaId = null;
         RefreshCartTotals();
         ClosePaymentMethodPanel();
         PaymentPanelVisibility = "Collapsed";
+    }
+
+    /// <summary>
+    /// Na abertura, devolve cotação que ficou assumida porque o caixa fechou sem vender e tenta o que o hub não recebeu.
+    /// </summary>
+    public async Task RetomarOrcamentosAsync()
+    {
+        _filaOrcamentos.PrepararLiberacao();
+        await ProcessarFilaOrcamentosAsync();
+    }
+
+    /// <summary>
+    /// Devolve as cotações deste carrinho. Usado ao limpar, sair ou fechar a janela.
+    /// </summary>
+    public Task LiberarOrcamentosAsync()
+    {
+        _filaOrcamentos.PrepararLiberacao();
+        return ProcessarFilaOrcamentosAsync();
+    }
+
+    private async Task ProcessarFilaOrcamentosAsync()
+    {
+        try
+        {
+            var endereco = await _configuracaoService.ObterEnderecoHubAsync();
+            await _filaOrcamentos.ProcessarAsync(_orcamentosHub, endereco);
+        }
+        catch (Exception)
+        {
+            // A fila fica no disco e a próxima abertura tenta de novo.
+        }
     }
 
     /// <summary>
@@ -1964,15 +2524,49 @@ public sealed class MainViewModel : ObservableObject
         CpfConsumidor = string.Empty;
         try
         {
-            EmitirCupomFiscal = _nfceService.EmitirPorPadraoAsync().GetAwaiter().GetResult();
+            var seletor = _configuracaoService.ObterSeletorCupomFiscalAsync().GetAwaiter().GetResult();
+            _exibirSeletorCupomFiscal = seletor.Exibir;
+            EmitirCupomFiscal = seletor.Exibir
+                ? _nfceService.EmitirPorPadraoAsync().GetAwaiter().GetResult()
+                : seletor.Ligado;
         }
         catch (Exception)
         {
+            _exibirSeletorCupomFiscal = true;
             EmitirCupomFiscal = false;
         }
 
+        RaisePropertyChanged(nameof(CupomFiscalSeletorVisibility));
+
         ClosePaymentMethodPanel();
         PaymentPanelVisibility = "Visible";
+        if (_formaSugeridaId is Guid sugerida)
+        {
+            if (PaymentMethods.Count == 0)
+            {
+                try
+                {
+                    LoadPaymentMethodsAsync().GetAwaiter().GetResult();
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            var method = PaymentMethods.FirstOrDefault(item => item.Id == sugerida);
+            if (method is not null && PayableTotal > 0)
+            {
+                PaymentLines.Add(new PaymentLineViewModel
+                {
+                    FormaPagamentoId = method.Id,
+                    MethodLabel = method.Descricao,
+                    CalculaTroco = method.CalculaTroco,
+                    Amount = PayableTotal,
+                    AmountReceived = method.CalculaTroco ? PayableTotal : null
+                });
+            }
+        }
+
         RaisePaymentFacts();
     }
 
@@ -2212,18 +2806,21 @@ public sealed class MainViewModel : ObservableObject
         }
 
         var emitirCupom = EmitirCupomFiscal;
+        IReadOnlyList<Guid> assumidos = [];
         if (emitirCupom)
             DefinirEnvioNfce(true, "Preparando a NFC-e");
 
         try
         {
+            assumidos = _filaOrcamentos.PrepararEfetivacao();
             var cart = Cart.Select(c => new CartItemDto(
                 c.ProductId,
                 c.ProductName,
                 c.ProductSku,
                 c.Quantity,
                 c.UnitPrice,
-                c.Subtotal)).ToList();
+                c.Subtotal,
+                c.DiscountAmount)).ToList();
 
             var descontoUsuario = DiscountAmount > 0 && !_saleService.CurrentUserCanApplyDiscount ? DiscountAuthorizerUsername : null;
             var descontoPin = DiscountAmount > 0 && !_saleService.CurrentUserCanApplyDiscount ? DiscountAuthorizerPin : null;
@@ -2258,6 +2855,8 @@ public sealed class MainViewModel : ObservableObject
                 $"Ticket {sale.TicketNumber} · {sale.Total:C}" +
                 (sale.ChangeAmount > 0 ? $" · Troco {sale.ChangeAmount:C}" : string.Empty);
 
+            _formaSugeridaId = null;
+            await ProcessarFilaOrcamentosAsync();
             Cart.Clear();
             PaymentLines.Clear();
             DiscountAmount = 0;
@@ -2284,12 +2883,14 @@ public sealed class MainViewModel : ObservableObject
         }
         catch (DomainException ex)
         {
+            _filaOrcamentos.DevolverAssumidos(assumidos);
             DefinirEnvioNfce(false);
             StatusMessage = ex.Message;
             MessageBox.Show(ex.Message, "AcaiPos", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (Exception ex)
         {
+            _filaOrcamentos.DevolverAssumidos(assumidos);
             DefinirEnvioNfce(false);
             StatusMessage = ex.Message;
             MessageBox.Show(ex.Message, "AcaiPos", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -2369,6 +2970,8 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private void RefreshCartTotals()
     {
+        if (_discountAmount > CartTotal)
+            DiscountAmount = CartTotal;
         RaisePropertyChanged(nameof(CartTotal));
         RaisePropertyChanged(nameof(CartTotalLabel));
         RaisePropertyChanged(nameof(CartCountLabel));

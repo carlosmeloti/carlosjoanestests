@@ -232,6 +232,7 @@ public sealed class SincronizadorCatalogo
                     atual.Update(atual.Name, atual.Sku, recebido.CategoryIds, atual.SalePrice, atual.Barcode, atual.CostPrice, atual.UnitOfMeasure, false);
                 db.Add(atual);
                 atual.AplicarTrilhaCentral(quando, recebido.DeletedAt);
+                atual.AplicarSaldoRecebido(recebido.StockQuantity + await DeltasNaoAceitosAsync(db, atual.Id, cancellationToken));
                 continue;
             }
 
@@ -259,9 +260,29 @@ public sealed class SincronizadorCatalogo
                 recebido.CClassTrib,
                 atualizarDadosFiscais: true);
             atual.AplicarTrilhaCentral(trilha, recebido.DeletedAt);
+            atual.AplicarSaldoRecebido(recebido.StockQuantity + await DeltasNaoAceitosAsync(db, atual.Id, cancellationToken));
             if (!precoLocalVence)
                 await EncerrarPrecoPendenteAsync(db, atual.Id, cancellationToken);
         }
+    }
+
+    private static async Task<decimal> DeltasNaoAceitosAsync(
+        PosDbContext db,
+        Guid produtoId,
+        CancellationToken cancellationToken)
+    {
+        var ids = await db.SyncOperations
+            .Where(item => item.AggregateType == SyncAggregateType.StockMovement && item.Status != SyncStatus.Synced)
+            .Select(item => item.AggregateId)
+            .ToListAsync(cancellationToken);
+        if (ids.Count == 0)
+            return 0;
+
+        var quantidades = await db.StockMovements
+            .Where(item => item.ProductId == produtoId && item.DeletedAt == null && ids.Contains(item.Id))
+            .Select(item => item.Quantity)
+            .ToListAsync(cancellationToken);
+        return quantidades.Sum();
     }
 
     private static async Task<bool> PrecoLocalMaisRecenteAsync(

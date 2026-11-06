@@ -66,7 +66,7 @@ public sealed class LoteService : ILoteService
 
                 foreach (var movimento in lote.MovimentacoesEstoque)
                 {
-                    await UpsertEstoqueAsync(movimento, cancellationToken);
+                    await UpsertEstoqueAsync(storeId, movimento, cancellationToken);
                     aceitos.Add(new ItemAceito(nameof(SyncAggregateType.StockMovement), movimento.Id));
                 }
             }, cancellationToken);
@@ -247,7 +247,7 @@ public sealed class LoteService : ILoteService
             movimento.DeletedAt);
     }
 
-    private async Task UpsertEstoqueAsync(MovimentoEstoqueLote movimento, CancellationToken cancellationToken)
+    private async Task UpsertEstoqueAsync(Guid storeId, MovimentoEstoqueLote movimento, CancellationToken cancellationToken)
     {
         var agora = DateTime.UtcNow;
         var existente = await _lotes.ObterEstoqueAsync(movimento.Id, cancellationToken);
@@ -267,6 +267,8 @@ public sealed class LoteService : ILoteService
                 movimento.CreatedAt ?? agora,
                 movimento.UpdatedAt ?? agora,
                 movimento.DeletedAt));
+            if (movimento.DeletedAt is null)
+                await SomarDeltaDoProdutoAsync(storeId, movimento.ProductId, movimento.Quantity, cancellationToken);
             return;
         }
 
@@ -283,6 +285,21 @@ public sealed class LoteService : ILoteService
             movimento.CreatedAt ?? existente.CreatedAt,
             movimento.UpdatedAt ?? agora,
             movimento.DeletedAt);
+    }
+
+    private async Task SomarDeltaDoProdutoAsync(
+        Guid storeId,
+        Guid productId,
+        decimal delta,
+        CancellationToken cancellationToken)
+    {
+        if (delta == 0 || productId == Guid.Empty)
+            return;
+
+        var produto = await _db.Products.FirstOrDefaultAsync(
+            item => item.Id == productId && EF.Property<Guid>(item, "LojaId") == storeId,
+            cancellationToken);
+        produto?.AplicarDeltaEspelho(delta);
     }
 
     private static string? Validar(LoteRequest lote, Guid terminalId, Guid storeId)

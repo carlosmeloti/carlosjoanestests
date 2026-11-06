@@ -335,6 +335,33 @@ public class Sale : AuditableEntity
         return item;
     }
 
+    public SaleItem AdicionarLinha(Product product, decimal quantity, decimal unitPrice, decimal discountAmount)
+    {
+        EnsureOpen();
+        if (!product.IsActive || product.IsDeleted)
+            throw new DomainException("Produto inativo não pode ser vendido.");
+        if (quantity <= 0)
+            throw new DomainException("Quantidade deve ser maior que zero.");
+
+        unitPrice = decimal.Round(unitPrice, 2);
+        discountAmount = decimal.Round(discountAmount, 2);
+        var existing = _items.FirstOrDefault(item =>
+            item.ProductId == product.Id &&
+            item.UnitPrice == unitPrice &&
+            item.DiscountAmount == discountAmount);
+        if (existing is not null)
+        {
+            existing.Acrescentar(quantity, discountAmount);
+            RecalculateTotals();
+            return existing;
+        }
+
+        var item = SaleItem.CriarComercial(Id, product, quantity, unitPrice, discountAmount);
+        _items.Add(item);
+        RecalculateTotals();
+        return item;
+    }
+
     public void UpdateItemQuantity(Guid saleItemId, decimal quantity)
     {
         EnsureOpen();

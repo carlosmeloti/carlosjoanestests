@@ -136,61 +136,17 @@ public class Product : AuditableEntity
         string? ibsCbsCst = null,
         string? cClassTrib = null)
     {
-        var ncmLimpo = Digitos(ncm);
-        if (ncmLimpo.Length > 0 && ncmLimpo.Length != 8)
-            throw new DomainException("NCM deve ter 8 dígitos.");
-
-        var cfopLimpo = Digitos(string.IsNullOrWhiteSpace(cfop) ? "5102" : cfop);
-        if (cfopLimpo.Length != 4)
-            throw new DomainException("CFOP deve ter 4 dígitos.");
-
-        if (origem is < 0 or > 8)
-            throw new DomainException("Origem da mercadoria deve estar entre 0 e 8.");
-
-        var csosnLimpo = Digitos(string.IsNullOrWhiteSpace(csosn) ? "102" : csosn);
-        if (csosnLimpo.Length != 3)
-            throw new DomainException("CSOSN deve ter 3 dígitos.");
-
-        var cestLimpo = Digitos(cest);
-        if (cestLimpo.Length > 0 && cestLimpo.Length != 7)
-            throw new DomainException("CEST deve ter 7 dígitos.");
-
-        Ncm = ncmLimpo;
-        Cfop = cfopLimpo;
-        Origem = origem;
-        Csosn = csosnLimpo;
-        Cest = cestLimpo.Length == 0 ? null : cestLimpo;
-        PisCst = NormalizarCst(pisCst, "49");
-        CofinsCst = NormalizarCst(cofinsCst, "49");
-        IbsCbsCst = NormalizarCodigo(ibsCbsCst, "000", 3, "CST do IBS/CBS");
-        CClassTrib = NormalizarCodigo(cClassTrib, "000001", 6, "cClassTrib");
+        var dados = DadosFiscaisProduto.Normalizar(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib);
+        Ncm = dados.Ncm;
+        Cfop = dados.Cfop;
+        Origem = dados.Origem;
+        Csosn = dados.Csosn;
+        Cest = dados.Cest;
+        PisCst = dados.PisCst;
+        CofinsCst = dados.CofinsCst;
+        IbsCbsCst = dados.IbsCbsCst;
+        CClassTrib = dados.CClassTrib;
     }
-
-    private static string NormalizarCodigo(string? valor, string padrao, int tamanho, string nome)
-    {
-        if (string.IsNullOrWhiteSpace(valor))
-            valor = padrao;
-
-        var digitos = Digitos(valor);
-        if (digitos.Length != tamanho)
-            throw new DomainException($"{nome} deve ter {tamanho} dígitos.");
-
-        return digitos;
-    }
-
-    private static string NormalizarCst(string? valor, string padrao)
-    {
-        var digitos = Digitos(string.IsNullOrWhiteSpace(valor) ? padrao : valor);
-        if (digitos.Length == 1)
-            digitos = "0" + digitos;
-        if (digitos.Length != 2)
-            throw new DomainException("CST de PIS/COFINS deve ter 2 dígitos.");
-
-        return digitos;
-    }
-
-    private static string Digitos(string? texto)
-        => new((texto ?? string.Empty).Where(char.IsDigit).ToArray());
 
     public void SetCategories(IEnumerable<Guid> categoryIds)
     {
@@ -226,5 +182,22 @@ public class Product : AuditableEntity
 
         StockQuantity = newQuantity;
         MarkUpdated();
+    }
+
+    /// <summary>
+    /// Soma o delta de um movimento aceito na nuvem, mesmo que o saldo fique negativo, e atualiza a data do produto.
+    /// </summary>
+    public void AplicarDeltaEspelho(decimal quantityDelta)
+    {
+        StockQuantity += quantityDelta;
+        MarkUpdated();
+    }
+
+    /// <summary>
+    /// Grava o saldo vindo da descida sem alterar a trilha do catálogo.
+    /// </summary>
+    public void AplicarSaldoRecebido(decimal quantidade)
+    {
+        StockQuantity = quantidade;
     }
 }
