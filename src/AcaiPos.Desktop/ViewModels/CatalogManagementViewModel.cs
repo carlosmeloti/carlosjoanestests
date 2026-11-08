@@ -3,6 +3,7 @@ using AcaiPos.Application.Models;
 using AcaiPos.Application.Services;
 using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
+using AcaiPos.Domain.Enums;
 
 namespace AcaiPos.Desktop.ViewModels;
 
@@ -54,6 +55,13 @@ public sealed class CatalogManagementViewModel : ObservableObject
     private string _productIbsCbsCst = "000";
     private string _productCClassTrib = "000001";
     private DadosFiscaisProduto _padraoFiscal = DadosFiscaisProduto.Padrao;
+    private string _ajusteVisivel = "Collapsed";
+    private bool _entradaSelecionada = true;
+    private bool _zeragemLigada;
+    private string _ajusteMotivo = string.Empty;
+    private string _ajusteObservacao = string.Empty;
+    private decimal _ajusteQuantidade;
+    private string _ajusteMensagem = string.Empty;
 
     /// <summary>
     /// Liga os comandos de abas, busca e edição de categorias e produtos.
@@ -89,12 +97,19 @@ public sealed class CatalogManagementViewModel : ObservableObject
         EditProductCommand = new RelayCommand(p => BeginEditProduct(p as ProductManageDto));
         SaveProductCommand = new RelayCommand(async _ => await SaveProductAsync());
         DeactivateProductCommand = new RelayCommand(async p => await DeactivateProductAsync(p as ProductManageDto));
+        AbrirAjusteCommand = new RelayCommand(_ => AbrirAjuste(), _ => _editingProductId is not null);
+        FecharAjusteCommand = new RelayCommand(_ => FecharAjuste());
+        DefinirEntradaCommand = new RelayCommand(_ => EntradaSelecionada = true);
+        DefinirSaidaCommand = new RelayCommand(_ => EntradaSelecionada = false);
+        LigarZeragemCommand = new RelayCommand(_ => ZeragemLigada = true);
+        DesligarZeragemCommand = new RelayCommand(_ => ZeragemLigada = false);
+        ConfirmarAjusteCommand = new RelayCommand(async _ => await ConfirmarAjusteAsync());
     }
 
     public bool CadastroMestreTravado { get; private set; }
     public bool CadastroMestreLivre => !CadastroMestreTravado;
     public string AvisoCadastro => CadastroMestreTravado
-        ? "Cadastro mestre na central. Neste terminal só o preço de venda e o estoque podem mudar."
+        ? "Cadastro mestre na central. Neste terminal só o preço de venda muda no formulário. O estoque é ajustado à parte."
         : string.Empty;
 
     public ObservableCollection<CategoryManageDto> ManagedCategories { get; } = [];
@@ -126,6 +141,57 @@ public sealed class CatalogManagementViewModel : ObservableObject
     public RelayCommand EditProductCommand { get; }
     public RelayCommand SaveProductCommand { get; }
     public RelayCommand DeactivateProductCommand { get; }
+    public RelayCommand AbrirAjusteCommand { get; }
+    public RelayCommand FecharAjusteCommand { get; }
+    public RelayCommand DefinirEntradaCommand { get; }
+    public RelayCommand DefinirSaidaCommand { get; }
+    public RelayCommand LigarZeragemCommand { get; }
+    public RelayCommand DesligarZeragemCommand { get; }
+    public RelayCommand ConfirmarAjusteCommand { get; }
+
+    public bool PodeAjustarEstoque => _editingProductId is not null;
+
+    public string AjusteVisivel
+    {
+        get => _ajusteVisivel;
+        private set => SetProperty(ref _ajusteVisivel, value);
+    }
+
+    public bool EntradaSelecionada
+    {
+        get => _entradaSelecionada;
+        private set => SetProperty(ref _entradaSelecionada, value);
+    }
+
+    public bool ZeragemLigada
+    {
+        get => _zeragemLigada;
+        private set => SetProperty(ref _zeragemLigada, value);
+    }
+
+    public string AjusteMotivo
+    {
+        get => _ajusteMotivo;
+        set => SetProperty(ref _ajusteMotivo, value);
+    }
+
+    public string AjusteObservacao
+    {
+        get => _ajusteObservacao;
+        set => SetProperty(ref _ajusteObservacao, value);
+    }
+
+    public decimal AjusteQuantidade
+    {
+        get => _ajusteQuantidade;
+        set => SetProperty(ref _ajusteQuantidade, value);
+    }
+
+    public string AjusteMensagem
+    {
+        get => _ajusteMensagem;
+        private set => SetProperty(ref _ajusteMensagem, value);
+    }
 
     /// <summary>
     /// De onde veio a lista de produtos exibida na grade.
@@ -598,7 +664,10 @@ public sealed class CatalogManagementViewModel : ObservableObject
         ProductUnit = "UN";
         ProductIsActive = true;
         AplicarCamposFiscais(_padraoFiscal);
+        FecharAjuste();
         RaisePropertyChanged(nameof(ProductEditorTitle));
+        RaisePropertyChanged(nameof(PodeAjustarEstoque));
+        AbrirAjusteCommand.RaiseCanExecuteChanged();
         EditorMessage = "Preencha os dados do produto.";
     }
 
@@ -611,6 +680,9 @@ public sealed class CatalogManagementViewModel : ObservableObject
             return;
 
         _editingProductId = product.Id;
+        FecharAjuste();
+        RaisePropertyChanged(nameof(PodeAjustarEstoque));
+        AbrirAjusteCommand.RaiseCanExecuteChanged();
         ProductName = product.Name;
         ProductSku = product.Sku;
         ProductBarcode = product.Barcode ?? string.Empty;
@@ -711,6 +783,62 @@ public sealed class CatalogManagementViewModel : ObservableObject
     /// <summary>
     /// Remonta as categorias do produto. Inativas só aparecem se já estiverem ligadas a ele.
     /// </summary>
+    private void AbrirAjuste()
+    {
+        if (_editingProductId is null)
+        {
+            AjusteMensagem = "Grave o produto antes de ajustar o estoque.";
+            return;
+        }
+
+        EntradaSelecionada = true;
+        ZeragemLigada = false;
+        AjusteMotivo = string.Empty;
+        AjusteObservacao = string.Empty;
+        AjusteQuantidade = 0;
+        AjusteMensagem = string.Empty;
+        AjusteVisivel = "Visible";
+    }
+
+    private void FecharAjuste() => AjusteVisivel = "Collapsed";
+
+    private async Task ConfirmarAjusteAsync()
+    {
+        if (_editingProductId is not Guid produtoId)
+        {
+            AjusteMensagem = "Grave o produto antes de ajustar o estoque.";
+            return;
+        }
+
+        try
+        {
+            var saldos = await _catalogService.AjustarEstoqueAsync(new AjusteEstoquePedido(
+                EntradaSelecionada ? StockMovementType.Entry : StockMovementType.Exit,
+                AjusteMotivo,
+                AjusteObservacao,
+                ZeragemLigada,
+                [new AjusteEstoqueLinha(produtoId, AjusteQuantidade)]));
+
+            if (saldos.TryGetValue(produtoId, out var saldo))
+                ProductStock = saldo;
+
+            await LoadProductsAsync();
+            FecharAjuste();
+            EditorMessage = "Estoque ajustado.";
+            _notify?.Invoke(EditorMessage);
+            if (_onCatalogChanged is not null)
+                await _onCatalogChanged();
+        }
+        catch (DomainException ex)
+        {
+            AjusteMensagem = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            AjusteMensagem = $"Erro: {ex.Message}";
+        }
+    }
+
     private void RebuildProductCategoryOptions(IReadOnlyCollection<Guid>? selectedIds = null)
     {
         var selected = selectedIds?.ToHashSet() ?? [];

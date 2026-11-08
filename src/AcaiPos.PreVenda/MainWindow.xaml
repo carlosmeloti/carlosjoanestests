@@ -137,6 +137,22 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
+                            <Button Command="{Binding GoToOrdersCommand}" ToolTip="Pedidos" Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE7C3;" Style="{StaticResource NavIcon}"/>
+                                    <TextBlock Text="Pedidos" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="{Binding NavLabelVisibility}"/>
+                                </StackPanel>
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource NavRailItemButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOrdersScreen}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                             <Button Command="{Binding GoToSettingsCommand}" ToolTip="Configurações" Margin="0,8,0,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE713;" Style="{StaticResource NavIcon}"/>
@@ -599,6 +615,488 @@
                         </Border>
                     </Grid>
 
+                    <Grid x:Name="TelaPedidos" Grid.Row="1" Margin="16" Visibility="{Binding OrdersScreenVisibility}"
+                          IsVisibleChanged="TelaPedidos_OnIsVisibleChanged">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.ColumnSpan="2" Text="Pedidos" Style="{StaticResource TitleText}" FontSize="28"/>
+                        <UniformGrid Grid.Row="1" Grid.ColumnSpan="2" Columns="5" Margin="0,12,0,0">
+                            <Border Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="1" CornerRadius="16" Padding="14" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding NovosPedidos}" FontSize="28" Foreground="{StaticResource BrushWarning}"/>
+                                    <TextBlock Text="Novos pedidos" Foreground="{StaticResource BrushTextPrimary}"/>
+                                    <TextBlock Text="Aguardando confirmação" Style="{StaticResource MutedText}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="1" CornerRadius="16" Padding="14" Margin="4,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding PreparandoPedidos}" FontSize="28" Foreground="{StaticResource BrushAccent}"/>
+                                    <TextBlock Text="Preparando" Foreground="{StaticResource BrushTextPrimary}"/>
+                                    <TextBlock Text="Em preparação" Style="{StaticResource MutedText}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="1" CornerRadius="16" Padding="14" Margin="4,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding ProntosPedidos}" FontSize="28" Foreground="{StaticResource BrushAccent}"/>
+                                    <TextBlock Text="Prontos" Foreground="{StaticResource BrushTextPrimary}"/>
+                                    <TextBlock Text="Prontos para entrega" Style="{StaticResource MutedText}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="1" CornerRadius="16" Padding="14" Margin="4,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding EntreguesPedidos}" FontSize="28" Foreground="{StaticResource BrushSuccess}"/>
+                                    <TextBlock Text="Entregues hoje" Foreground="{StaticResource BrushTextPrimary}"/>
+                                    <TextBlock Text="Finalizados no dia" Style="{StaticResource MutedText}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource BrushBgPanel}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="1" CornerRadius="16" Padding="14" Margin="8,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding FaturamentoPedidos}" FontSize="28" Foreground="{StaticResource BrushSuccess}"/>
+                                    <TextBlock Text="Faturamento hoje" Foreground="{StaticResource BrushTextPrimary}"/>
+                                    <TextBlock Text="Total de vendas" Style="{StaticResource MutedText}"/>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                        <Grid Grid.Row="2" Margin="0,12,12,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="360"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="BuscaPedido" Grid.Column="0" Margin="0,0,8,0" Height="44" VerticalAlignment="Center"
+                                     Padding="12,8" Style="{StaticResource FieldTextBox}" Tag="Número, cliente ou endereço"
+                                     Text="{Binding PedidoBusca, UpdateSourceTrigger=PropertyChanged}"
+                                     PreviewKeyDown="BuscaPedido_OnPreviewKeyDown"/>
+                            <ComboBox Grid.Column="1" Margin="0,0,8,0" Style="{StaticResource FieldComboBox}" ItemsSource="{Binding CanaisPedido}" SelectedItem="{Binding FiltroCanalPedido}"/>
+                            <ComboBox Grid.Column="2" Margin="0,0,8,0" Style="{StaticResource FieldComboBox}" ItemsSource="{Binding StatusPedidoFiltro}" SelectedItem="{Binding FiltroStatusPedido}"/>
+                            <Grid Grid.Column="3" Margin="0,0,8,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="De" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource BrushTextMuted}"/>
+                                <DatePicker Grid.Column="1" Style="{StaticResource FieldDatePicker}" SelectedDate="{Binding PedidoDe}"/>
+                                <TextBlock Grid.Column="2" Text="Até" VerticalAlignment="Center" Margin="8,0,6,0" Foreground="{StaticResource BrushTextMuted}"/>
+                                <DatePicker Grid.Column="3" Style="{StaticResource FieldDatePicker}" SelectedDate="{Binding PedidoAte}"/>
+                            </Grid>
+                            <Button Grid.Column="4" Content="Atualizar" Style="{StaticResource TouchButton}" Height="44" MinWidth="120" Padding="16,0" VerticalAlignment="Center" Command="{Binding AtualizarPedidosCommand}"/>
+                            <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                <RadioButton Content="Grade" GroupName="ModoPedidosPreVenda" Style="{StaticResource SettingsRadio}" IsChecked="{Binding ExibirPedidosEmGrade}"/>
+                                <RadioButton Content="Blocos" GroupName="ModoPedidosPreVenda" Style="{StaticResource SettingsRadio}" Margin="8,4,0,0" IsChecked="{Binding ExibirPedidosEmBlocos}"/>
+                            </StackPanel>
+                        </Grid>
+                        <Border Grid.Row="3" Margin="0,0,12,8" Background="{StaticResource BrushBgPanel}" CornerRadius="16" Padding="12,8">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Bottom" Text="{Binding LegendaTrilha}" Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding TrilhaCancelada}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource BrushWarning}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ItemsControl ItemsSource="{Binding TrilhaPedido}" HorizontalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="112"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="52"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <Border Grid.Row="0" Width="{Binding Tamanho}" Height="{Binding Tamanho}" CornerRadius="26" HorizontalAlignment="Center" VerticalAlignment="Center" BorderThickness="2">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="Transparent"/>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource BrushStroke}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding EhRealcado}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource BrushAccent}"/>
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding Icone}" FontFamily="Segoe MDL2 Assets" FontSize="{Binding Fonte}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource BrushTextMuted}"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding EhRealcado}" Value="True">
+                                                                        <Setter Property="Foreground" Value="White"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                                <TextBlock Grid.Row="1" Text="{Binding Rotulo}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="4,6,4,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource BrushTextMuted}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding EhAtual}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource BrushTextPrimary}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <Border Grid.Row="0" Grid.Column="1" Width="28" Height="3" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{StaticResource BrushStroke}"/>
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding TemTraco}" Value="False">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding TracoAceso}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource BrushAccent}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+                        </Border>
+                        <Border Grid.Row="4" Margin="0,0,12,0" Background="{StaticResource BrushBgPanel}" CornerRadius="16" Padding="8">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Bottom" Text="{Binding FaixaPedidos}" Style="{StaticResource MutedText}" Margin="8,8,8,4"/>
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,8,4">
+                                    <Button Content="Anterior" Style="{StaticResource GhostTouchButton}" Height="40" Margin="0,0,8,0" Command="{Binding PaginaPedidoAnteriorCommand}"/>
+                                    <Button Content="Próxima" Style="{StaticResource GhostTouchButton}" Height="40" Command="{Binding PaginaPedidoProximaCommand}"/>
+                                </StackPanel>
+                                <Grid>
+                                    <ListBox x:Name="GradePedidos" ItemsSource="{Binding PedidosGrade}" SelectedIndex="{Binding IndiceGradePedido}"
+                                             Background="Transparent" BorderThickness="0" Padding="0"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                             ScrollViewer.CanContentScroll="False"
+                                             KeyboardNavigation.TabNavigation="Continue"
+                                             Visibility="{Binding ExibirPedidosEmBlocos, Converter={StaticResource InverseBoolToVis}}"
+                                             PreviewKeyDown="ListaPedidos_OnPreviewKeyDown">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Padding" Value="0"/>
+                                                <Setter Property="Margin" Value="0,0,0,6"/>
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="Marca" Background="Transparent" BorderBrush="Transparent" BorderThickness="2" CornerRadius="12" Padding="0">
+                                                                <ContentPresenter/>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="Marca" Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Padding="10,8" CornerRadius="10">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{StaticResource BrushBgElevated}"/>
+                                                            <Setter Property="BorderThickness" Value="4,0,0,0"/>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource BrushStroke}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding EhRecebido}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushWarning}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding EhPreparo}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding EhPronto}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushSuccess}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding EhCancelado}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushWarning}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="150"/>
+                                                            <ColumnDefinition Width="110"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="130"/>
+                                                            <ColumnDefinition Width="160"/>
+                                                            <ColumnDefinition Width="140"/>
+                                                            <ColumnDefinition Width="90"/>
+                                                            <ColumnDefinition Width="46"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Numero}" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                            <TextBlock Text="{Binding Quando}" Style="{StaticResource MutedText}" FontSize="12"/>
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Canal}" VerticalAlignment="Center" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                        <StackPanel Grid.Column="2">
+                                                            <TextBlock Text="{Binding Cliente}" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                            <TextBlock Text="{Binding Telefone}" Style="{StaticResource MutedText}" FontSize="12"/>
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="3" Text="{Binding Status}" VerticalAlignment="Center" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                        <TextBlock Grid.Column="4" Text="{Binding PagamentoLinha}" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                        <TextBlock Grid.Column="5" Text="{Binding Entrega}" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                        <TextBlock Grid.Column="6" Text="{Binding Total}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                        <Button Grid.Column="7" ToolTip="Editar pedido" Style="{StaticResource GhostTouchButton}"
+                                                                Height="40" Width="40" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                Command="{Binding DataContext.DetalhePedidoCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                                CommandParameter="{Binding}">
+                                                            <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                                                       Foreground="{StaticResource BrushTextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <ListBox x:Name="BlocosPedidos" ItemsSource="{Binding PedidosGrade}" SelectedIndex="{Binding IndiceGradePedido}"
+                                             Background="Transparent" BorderThickness="0" Padding="0"
+                                             VirtualizingPanel.IsVirtualizing="False"
+                                             ScrollViewer.CanContentScroll="False"
+                                             KeyboardNavigation.TabNavigation="Continue"
+                                             Visibility="{Binding ExibirPedidosEmBlocos, Converter={StaticResource BoolToVis}}"
+                                             PreviewKeyDown="ListaPedidos_OnPreviewKeyDown"
+                                             PreviewMouseLeftButtonDown="BlocosPedidos_OnPreviewMouseLeftButtonDown">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="4"/>
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Padding" Value="4"/>
+                                                <Setter Property="Margin" Value="4"/>
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="Marca" Background="{StaticResource BrushBgTile}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="0" CornerRadius="14" Padding="0">
+                                                                <ContentPresenter/>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="Marca" Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                                    <Setter TargetName="Marca" Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border MinHeight="120" Padding="18,14" Background="Transparent" BorderThickness="4,0,0,0" CornerRadius="12">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="BorderBrush" Value="{StaticResource BrushStroke}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding EhRecebido}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushWarning}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding EhPreparo}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding EhPronto}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushSuccess}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding EhCancelado}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushWarning}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Numero}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" TextAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Cliente}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                        <TextBlock Text="{Binding Status}" Style="{StaticResource MutedText}" TextAlignment="Center" Margin="0,4,0,0"/>
+                                                        <TextBlock Text="{Binding Total}" FontFamily="{StaticResource FontDisplay}" FontSize="20" Foreground="{StaticResource BrushAccent}" TextAlignment="Center" Margin="0,8,0,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                        <Border Grid.Row="2" Grid.RowSpan="3" Grid.Column="1" Width="260" Padding="12"
+                                Background="{StaticResource BrushBgPanel}" CornerRadius="16"
+                                Visibility="{Binding FiltrosPedidoVisiveis, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Filtros avançados" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    <Button Grid.Column="1" ToolTip="Recolher filtros" Style="{StaticResource GhostTouchButton}"
+                                            Width="36" Height="36" Padding="0" Margin="8,0,0,0"
+                                            Command="{Binding RecolherFiltrosPedidoCommand}">
+                                        <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                                   Foreground="{StaticResource BrushTextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Button>
+                                    <Button Grid.Column="2" Content="Limpar" Style="{StaticResource GhostTouchButton}" Height="36" Padding="10,0" Margin="6,0,0,0" FontSize="14"
+                                            Command="{Binding LimparFiltrosPedidoCommand}"/>
+                                </Grid>
+                                <Border DockPanel.Dock="Bottom" Background="{StaticResource BrushBgElevated}" CornerRadius="12" Padding="12" Margin="0,12,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Resumo do período" FontWeight="SemiBold" Margin="0,0,0,8" Foreground="{StaticResource BrushTextPrimary}"/>
+                                        <TextBlock Style="{StaticResource MutedText}" Text="Total de pedidos"/>
+                                        <TextBlock Text="{Binding TotalPeriodoPedidos}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}"/>
+                                        <TextBlock Style="{StaticResource MutedText}" Text="Ticket médio" Margin="0,8,0,0"/>
+                                        <TextBlock Text="{Binding TicketMedioPedidos}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}"/>
+                                        <TextBlock Style="{StaticResource MutedText}" Text="Taxa de aceitação" Margin="0,8,0,0"/>
+                                        <TextBlock Text="{Binding TaxaAceitacaoPedidos}" FontSize="20" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}"/>
+                                    </StackPanel>
+                                </Border>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="Período" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+                                        <ComboBox Style="{StaticResource FieldComboBox}" Margin="0,0,0,10" ItemsSource="{Binding PeriodosPedido}" SelectedItem="{Binding PeriodoPedido}"/>
+                                        <TextBlock Text="Horário" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+                                        <ComboBox Style="{StaticResource FieldComboBox}" Margin="0,0,0,10" ItemsSource="{Binding HorariosPedido}" SelectedItem="{Binding HorarioPedido}"/>
+                                        <TextBlock Text="Plataforma" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+                                        <ComboBox Style="{StaticResource FieldComboBox}" Margin="0,0,0,10" ItemsSource="{Binding CanaisPedido}" SelectedItem="{Binding FiltroCanalPedido}"/>
+                                        <TextBlock Text="Status" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+                                        <ComboBox Style="{StaticResource FieldComboBox}" Margin="0,0,0,10" ItemsSource="{Binding StatusPedidoFiltro}" SelectedItem="{Binding FiltroStatusPedido}"/>
+                                        <TextBlock Text="Tipo de entrega" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+                                        <ComboBox Style="{StaticResource FieldComboBox}" Margin="0,0,0,10" ItemsSource="{Binding TiposPedido}" SelectedItem="{Binding TipoPedidoFiltro}"/>
+                                        <TextBlock Text="Pagamento" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+                                        <ComboBox Style="{StaticResource FieldComboBox}" ItemsSource="{Binding PagamentosPedido}" SelectedItem="{Binding PagamentoPedidoFiltro}"/>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                        <Button Grid.Row="2" Grid.Column="1" ToolTip="Filtros avançados" VerticalAlignment="Top" HorizontalAlignment="Right"
+                                Style="{StaticResource GhostTouchButton}" Width="36" Height="36" Padding="0" Margin="8,0,0,8"
+                                Visibility="{Binding FiltrosPedidoVisiveis, Converter={StaticResource InverseBoolToVis}}"
+                                Command="{Binding RecolherFiltrosPedidoCommand}">
+                            <TextBlock Text="&#xE71C;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                       Foreground="{StaticResource BrushTextPrimary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Button>
+                        <Border Grid.RowSpan="5" Grid.ColumnSpan="2" Panel.ZIndex="2" Background="#CC0F1419" Visibility="{Binding DetalhePedidoVisivel, Converter={StaticResource BoolToVis}}">
+                            <Border Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="24" Width="800" MaxHeight="640"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel DataContext="{Binding PedidoSelecionado}">
+                                        <TextBlock Text="{Binding Numero}" Style="{StaticResource TitleText}" FontSize="26" Margin="0,0,0,12"/>
+                                        <TextBlock Text="{Binding Cliente}" Foreground="{StaticResource BrushTextPrimary}"/>
+                                        <TextBlock Text="{Binding Telefone}" Style="{StaticResource MutedText}"/>
+                                        <TextBlock Text="{Binding Endereco}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource BrushTextPrimary}"/>
+                                        <TextBlock Text="{Binding Observacao}" TextWrapping="Wrap" Style="{StaticResource MutedText}" Margin="0,4,0,8"/>
+                                        <TextBlock Text="{Binding ItensTexto}" TextWrapping="Wrap" Foreground="{StaticResource BrushTextPrimary}"/>
+                                        <TextBlock Text="{Binding PagamentoLinha}" Margin="0,8,0,12" FontWeight="SemiBold" Foreground="{StaticResource BrushAccent}"/>
+                                        <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                            <ItemsControl ItemsSource="{Binding DestinosPedido}" Margin="0,0,0,8"
+                                                          Visibility="{Binding TemDestinosPedido, Converter={StaticResource BoolToVis}}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <UniformGrid Rows="1"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <ToggleButton Content="{Binding Rotulo}" IsChecked="{Binding Pressionado, Mode=TwoWay}"
+                                                                      FontSize="13" MinHeight="52" Margin="2" Padding="6,4"
+                                                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                                            <ToggleButton.Style>
+                                                                <Style TargetType="ToggleButton">
+                                                                    <Setter Property="Background" Value="{StaticResource BrushBgTile}"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource BrushTextPrimary}"/>
+                                                                    <Setter Property="BorderThickness" Value="0"/>
+                                                                    <Setter Property="Cursor" Value="Hand"/>
+                                                                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                                                    <Setter Property="Template">
+                                                                        <Setter.Value>
+                                                                            <ControlTemplate TargetType="ToggleButton">
+                                                                                <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="14" Padding="{TemplateBinding Padding}">
+                                                                                    <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" TextAlignment="Center"
+                                                                                               FontSize="{TemplateBinding FontSize}" Foreground="{TemplateBinding Foreground}"
+                                                                                               VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                                                                </Border>
+                                                                                <ControlTemplate.Triggers>
+                                                                                    <Trigger Property="IsChecked" Value="True">
+                                                                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource BrushAccent}"/>
+                                                                                        <Setter Property="Foreground" Value="White"/>
+                                                                                    </Trigger>
+                                                                                    <Trigger Property="IsPressed" Value="True">
+                                                                                        <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+                                                                                    </Trigger>
+                                                                                </ControlTemplate.Triggers>
+                                                                            </ControlTemplate>
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                </Style>
+                                                            </ToggleButton.Style>
+                                                        </ToggleButton>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Button Content="Confirmar" Style="{StaticResource PrimaryTouchButton}" Height="48" Margin="0,0,0,12" Padding="16,0"
+                                                    Command="{Binding IrPedidoCommand}"
+                                                    Visibility="{Binding TemProximoPedido, Converter={StaticResource BoolToVis}}"/>
+                                            <TextBlock Text="Motivo do cancelamento" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+                                            <TextBox Style="{StaticResource FieldTextBox}" Text="{Binding MotivoPedido, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+                                            <TextBlock Text="Forma de pagamento" Style="{StaticResource MutedText}" Margin="0,0,0,4"/>
+                                            <ComboBox Style="{StaticResource FieldComboBox}" Margin="0,0,0,8" ItemsSource="{Binding Formas}" DisplayMemberPath="Descricao" SelectedItem="{Binding FormaDoPedido}"/>
+                                            <Button Content="Informar forma" Style="{StaticResource TouchButton}" Height="44" Margin="0,0,0,12" Padding="16,0" Command="{Binding InformarFormaPedidoCommand}"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Button Content="Fechar" Style="{StaticResource GhostTouchButton}" Height="48" Padding="16,0" VerticalContentAlignment="Center" Command="{Binding FecharDetalhePedidoCommand}"/>
+                                                <Button Grid.Column="1" Content="Cancelar pedido" Style="{StaticResource TouchButton}" Height="48" Margin="8,0,0,0" Padding="16,0" VerticalContentAlignment="Center" Command="{Binding CancelarPedidoCommand}"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                        </Border>
+                    </Grid>
+
                     <ScrollViewer Grid.Row="1" Margin="16" Visibility="{Binding SettingsScreenVisibility}">
                         <StackPanel MaxWidth="720" HorizontalAlignment="Left">
                             <TextBlock Text="Configurações" Style="{StaticResource TitleText}" FontSize="28" Margin="0,0,0,16"/>
@@ -654,9 +1152,36 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Button Content="Cancelar" Style="{StaticResource GhostTouchButton}" Height="64" Command="{Binding CancelarFechamentoCommand}"/>
                         <Button Grid.Column="1" Content="Gravar" Style="{StaticResource PrimaryTouchButton}" Height="64" Margin="12,0,0,0" Command="{Binding GravarCommand}"/>
+                        <Button Grid.Column="2" Content="Gravar pedido" Style="{StaticResource TouchButton}" Height="64" Margin="12,0,0,0" Command="{Binding GravarPedidoCommand}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <Border Panel.ZIndex="32" Background="#CC0F1419" Visibility="{Binding PedidoPainelAberto, Converter={StaticResource BoolToVis}}">
+            <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="28" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="Gravar pedido" Style="{StaticResource TitleText}" FontSize="28"/>
+                    <TextBlock Text="O pedido nasce recebido. A forma fica pendente até o PDV efetivar a venda." Style="{StaticResource MutedText}" Margin="0,8,0,16" TextWrapping="Wrap"/>
+                    <RadioButton Content="Entrega" GroupName="TipoPedidoPreVenda" Style="{StaticResource SettingsRadio}" IsChecked="{Binding PedidoEntrega}"/>
+                    <RadioButton Content="Retirada" GroupName="TipoPedidoPreVenda" Style="{StaticResource SettingsRadio}" IsChecked="{Binding PedidoRetirada}"/>
+                    <TextBlock Text="Endereço" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                    <TextBox Text="{Binding PedidoEndereco, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                    <TextBlock Text="Telefone" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                    <TextBox Text="{Binding PedidoTelefone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                    <TextBlock Text="Observação" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                    <TextBox Text="{Binding PedidoObservacao, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                    <Grid Margin="0,20,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Content="Voltar" Style="{StaticResource GhostTouchButton}" Height="56" Command="{Binding CancelarPainelPedidoCommand}"/>
+                        <Button Grid.Column="1" Content="Gravar pedido" Style="{StaticResource PrimaryTouchButton}" Height="56" Margin="12,0,0,0" Command="{Binding ConfirmarPedidoPreVendaCommand}"/>
                     </Grid>
                 </StackPanel>
             </Border>

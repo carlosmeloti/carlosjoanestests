@@ -32,6 +32,8 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     public DbSet<InscricaoTerminal> InscricoesTerminais => Set<InscricaoTerminal>();
     public DbSet<Cliente> Clientes => Set<Cliente>();
     public DbSet<Vendedor> Vendedores => Set<Vendedor>();
+    public DbSet<Pedido> Pedidos => Set<Pedido>();
+    public DbSet<PedidoItem> PedidoItens => Set<PedidoItem>();
 
     IQueryable<User> IPosDbContext.Users => Users;
     IQueryable<Store> IPosDbContext.Stores => Stores;
@@ -55,6 +57,8 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     IQueryable<InscricaoTerminal> IPosDbContext.InscricoesTerminais => InscricoesTerminais;
     IQueryable<Cliente> IPosDbContext.Clientes => Clientes;
     IQueryable<Vendedor> IPosDbContext.Vendedores => Vendedores;
+    IQueryable<Pedido> IPosDbContext.Pedidos => Pedidos;
+    IQueryable<PedidoItem> IPosDbContext.PedidoItens => PedidoItens;
 
     public void LoadProductCategories(Product product)
         => Entry(product).Collection(p => p.Categories).Load();

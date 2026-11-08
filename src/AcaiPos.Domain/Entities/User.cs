@@ -11,6 +11,7 @@ public class User : AuditableEntity
     public string PinHash { get; private set; } = string.Empty;
     public UserRole Role { get; private set; }
     public bool IsActive { get; private set; } = true;
+    public bool PedidosEmBlocos { get; private set; }
     public string? Permissoes { get; private set; }
 
     private User()
@@ -77,6 +78,8 @@ public class User : AuditableEntity
         Username = username.Trim().ToLowerInvariant();
         MarkUpdated();
     }
+
+    public void DefinirPedidosEmBlocos(bool blocos) => PedidosEmBlocos = blocos;
 
     public void DeslocarLogin()
     {

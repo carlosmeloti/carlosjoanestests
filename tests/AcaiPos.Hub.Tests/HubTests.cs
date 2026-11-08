@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AcaiPos.Application.Sync;
+using AcaiPos.Domain.Enums;
 using AcaiPos.Hub.Persistence;
 using AcaiPos.Hub.Security;
 using Microsoft.AspNetCore.Hosting;
@@ -220,6 +221,65 @@ public class HubTests : IDisposable
         var fora = await client.GetFromJsonAsync<List<OrcamentoRemoto>>($"/api/orcamentos?de={amanha}&ate={amanha}");
         Assert.NotNull(fora);
         Assert.Empty(fora);
+    }
+
+    [Fact]
+    public async Task Pedido_Da_PreVenda_Nasce_Pendente_E_Recusa_Atualizacao_Velha()
+    {
+        var lojaId = Guid.NewGuid();
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HubDbContext>();
+            db.Cursores.Add(new CursorDescida { Id = 1, LojaId = lojaId });
+            await db.SaveChangesAsync();
+        }
+
+        var client = _factory.CreateClient();
+        var pedido = new PedidoRemoto
+        {
+            Canal = CanalPedido.PreVenda,
+            Numero = "P1",
+            TipoEntrega = TipoEntregaPedido.Retirada,
+            Pagamento = SituacaoPagamentoPedido.Pendente,
+            FormaPagamentoDescricao = "PIX",
+            Itens =
+            [
+                new PedidoItemRemoto
+                {
+                    ProductId = Guid.NewGuid(),
+                    ProductName = "Açaí",
+                    ProductSku = "ACAI",
+                    Quantity = 1,
+                    UnitPrice = 18m
+                }
+            ]
+        };
+
+        var gravado = await client.PostAsJsonAsync("/api/pedidos", pedido, JsonLote.Opcoes);
+        Assert.Equal(HttpStatusCode.OK, gravado.StatusCode);
+        var corpo = await gravado.Content.ReadFromJsonAsync<PedidoRemoto>(JsonLote.Opcoes);
+        Assert.NotNull(corpo);
+        Assert.Equal(StatusPedido.Recebido, corpo.Status);
+        Assert.Equal(SituacaoPagamentoPedido.Pendente, corpo.Pagamento);
+        Assert.Equal("PIX", corpo.FormaPagamentoDescricao);
+        Assert.Null(corpo.SaleId);
+
+        var hoje = DateTime.Today.ToString("yyyy-MM-dd");
+        var lista = await client.GetFromJsonAsync<List<PedidoRemoto>>($"/api/pedidos?de={hoje}&ate={hoje}", JsonLote.Opcoes);
+        Assert.Contains(lista!, item => item.Id == corpo.Id);
+
+        await Task.Delay(700);
+        var avanco = await client.PostAsJsonAsync(
+            $"/api/pedidos/{corpo.Id}/avancar",
+            new AtualizacaoPedido { UpdatedAt = corpo.UpdatedAt },
+            JsonLote.Opcoes);
+        Assert.Equal(HttpStatusCode.OK, avanco.StatusCode);
+
+        var antigo = await client.PostAsJsonAsync(
+            $"/api/pedidos/{corpo.Id}/avancar",
+            new AtualizacaoPedido { UpdatedAt = corpo.UpdatedAt },
+            JsonLote.Opcoes);
+        Assert.Equal(HttpStatusCode.Conflict, antigo.StatusCode);
     }
 }
 

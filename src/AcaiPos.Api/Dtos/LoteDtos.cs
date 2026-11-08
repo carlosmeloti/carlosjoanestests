@@ -109,6 +109,9 @@ public sealed class MovimentoEstoqueLote
     public decimal PreviousQuantity { get; set; }
     public decimal ResultingQuantity { get; set; }
     public string Reason { get; set; } = string.Empty;
+    public string? Observacao { get; set; }
+    public Guid? OperacaoId { get; set; }
+    public Guid? MovimentoManualId { get; set; }
     public DateTime? OccurredAt { get; set; }
     public DateTime? CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }

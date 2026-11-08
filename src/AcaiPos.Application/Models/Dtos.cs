@@ -52,6 +52,15 @@ public sealed record SaveCategoryRequest(
     bool IsActive,
     bool IsDefault);
 
+public sealed record AjusteEstoqueLinha(Guid ProdutoId, decimal Quantidade);
+
+public sealed record AjusteEstoquePedido(
+    StockMovementType Tipo,
+    string Motivo,
+    string? Observacao,
+    bool ZerarNegativos,
+    IReadOnlyList<AjusteEstoqueLinha> Linhas);
+
 public sealed record SaveProductRequest(
     string Name,
     string Sku,

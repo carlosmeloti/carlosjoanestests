@@ -7,6 +7,7 @@ public sealed class AjustesLocais
 {
     public string Endereco { get; set; } = "http://localhost:5080";
     public bool ExibirBlocosProdutos { get; set; } = true;
+    public bool ExibirPedidosEmBlocos { get; set; }
     public bool ExibirListaCompleta { get; set; } = true;
     public bool ExibirCategorias { get; set; } = true;
     public bool ExibirPessoasEmLinhas { get; set; }

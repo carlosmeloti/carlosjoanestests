@@ -69,6 +69,7 @@ public partial class App : System.Windows.Application
                     services.AddSingleton<ITicketPrinter, SpoolerTicketPrinter>();
                     services.AddSingleton<ICashMovementPrinter, CashMovementPrinter>();
                     services.AddSingleton<OrcamentosHub>();
+                    services.AddSingleton<PedidosQuadro>();
                     services.AddSingleton<FilaOrcamentoCaixa>();
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<MainWindow>();

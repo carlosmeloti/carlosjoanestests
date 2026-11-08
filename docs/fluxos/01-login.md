@@ -8,7 +8,7 @@
 | Ator | Qualquer `User` ativo e não excluído (`UserRole.Operator`, `Manager` ou `Administrator`) |
 | Tela | Grade de login em `MainWindow` (`LoginVisibility`) |
 | Pré-condição | Aplicativo aberto e `MainViewModel.IsAuthenticated == false`. A grade de login aparece mesmo sem usuário ou terminal no banco; a ausência deles é desvio, não trava a tela. O banco local é `%LocalAppData%\AcaiPos\acai-pos.db`. |
-| Resultado de sucesso | `CurrentSession` autenticada, auditoria `LOGIN` gravada, workspace visível na tela `Sale`, catálogo e formas de pagamento carregados. |
+| Resultado de sucesso | `CurrentSession` autenticada, auditoria `LOGIN` gravada, workspace visível na tela `Dashboard` para `Manager` e `Administrator` e na tela `Sale` para os demais papéis, catálogo e formas de pagamento carregados. |
 
 Este documento descreve o PDV em `src/AcaiPos.Desktop`. O login de `src/AcaiPos.Management` não entra aqui: `LoginViewModel.Enter` só exige campos preenchidos e abre a tela principal, sem `AuthService`.
 
@@ -99,7 +99,7 @@ flowchart TD
 10. Grava a sessão: `SetUser`, `SetTerminal`, `SetCashRegister`.
 11. `AuditService.LogAsync("LOGIN", nameof(user), user.Id, "Usuário {username} autenticado.")` e `SaveChangesAsync`.
 12. Devolve `LoginResultDto`.
-13. A view model publica o workspace, define papel, operador, terminal e a mensagem de caixa, e chama `LoadCatalogAsync`.
+13. A view model publica o workspace, define papel, operador, terminal e a mensagem de caixa, e chama `LoadCatalogAsync`. Gerente e administrador seguem para `Dashboard` e carregam o painel do terminal; operador e operador avançado permanecem em `Sale`. Falha ao ler o painel não desfaz o login: a mensagem vai para `StatusMessage`.
 
 `LoginResultDto`: `UserId`, `Name`, `Username`, `Role`, `TerminalId`, `TerminalCode`, `StoreId`, `StoreName`, `HasOpenCashRegister`.
 
@@ -157,6 +157,8 @@ Método: `MainViewModel.LoginAsync`, depois do retorno do serviço.
 | `IsCashOpen` | `LoginResultDto.HasOpenCashRegister` |
 | `CanManageCatalog` | `true` se `Role` é `Manager` ou `Administrator` |
 | `CanManageUsers` | `true` só se `Role` é `Administrator` |
+| `CanViewDashboard` | `true` se `Role` é `Manager` ou `Administrator` |
+| `DashboardButtonVisibility` | `"Visible"` quando `CanViewDashboard`. Operador e operador avançado não veem o item Painel. |
 | `CatalogButtonVisibility` | `"Visible"` quando `CanManageCatalog` |
 | `UsersButtonVisibility` | `"Visible"` quando `CanManageUsers` |
 | `AdminSectionVisibility` | `"Visible"` quando qualquer um dos dois é `true` |
@@ -164,17 +166,18 @@ Método: `MainViewModel.LoginAsync`, depois do retorno do serviço.
 | `TerminalLabel` | `"{StoreName} · {TerminalCode}"` |
 | `Pin` | `""` |
 | `Username` | permanece |
-| `CurrentScreen` | `"Sale"` (o setter também zera `ShowCashMenu`) |
+| `CurrentScreen` | `"Dashboard"` se `Role` é `Manager` ou `Administrator`; `"Sale"` nos demais. O setter também zera `ShowCashMenu`. |
 | `ShowCashOpenPanel` | `false` nos dois casos. O painel só abre depois, pelo item **Abrir caixa** da barra lateral (`OpenCashCommand`). |
 | `StatusMessage` | Caixa aberto: `Caixa já estava aberto. Pronto para vender.` Caixa fechado: `Login ok. Caixa fechado. A abertura é opcional; vendas exigem caixa aberto.` |
 
 Papel e o que a navegação passa a permitir (`CanExecute` exige `IsAuthenticated`; catálogo e usuários exigem também a flag):
 
-| `UserRole` | Venda, Histórico, Caixa | Catálogo | Usuários |
-| --- | --- | --- | --- |
-| `Operator` (0) | sim | não | não |
-| `Manager` (1) | sim | sim | não |
-| `Administrator` (2) | sim | sim | sim |
+| `UserRole` | Painel | Venda, Histórico, Caixa | Catálogo | Usuários |
+| --- | --- | --- | --- | --- |
+| `Operator` (0) | não | sim | não | não |
+| `AdvancedOperator` (3) | não | sim | não | não |
+| `Manager` (1) | sim, tela inicial | sim | sim | não |
+| `Administrator` (2) | sim, tela inicial | sim | sim | sim |
 
 Seed, só quando a tabela de usuários ainda está vazia (`Infrastructure/DependencyInjection.cs`, `SeedAsync`): `admin`, `gerente` e `operador`, todos com PIN `1234`, mais a loja `LOJA-01` / `Açaí Prime Centro` e o terminal `PDV-01`.
 
@@ -192,4 +195,4 @@ Seed, só quando a tabela de usuários ainda está vazia (`Infrastructure/Depend
 
 **`SaveChangesAsync` falha depois de `SetUser`.** A `CurrentSession` já está autenticada e o `AuditEntry` pode estar só na memória do contexto. A exceção sobe para o `catch` genérico da view model, que ainda não executou `IsAuthenticated = true`. A tela continua no login, `LoginCommand` segue habilitado e `StatusMessage` fica `Erro ao entrar: ...`. Serviços que leem `ICurrentSession.IsAuthenticated` enxergam um operador logado enquanto a grade de login ainda está na frente.
 
-**`LoadCatalogAsync` falha.** Nesse ponto `IsAuthenticated` já é `true`, o PIN já foi limpo, `CurrentScreen` já é `"Sale"` e `ShowCashOpenPanel` permanece `false`. O workspace aparece e `StatusMessage` vira `Erro ao entrar: ...`. `Categories` pode ter ficado pela metade: o método limpa a coleção e adiciona `"Todos"` antes de consultar o banco.
+**`LoadCatalogAsync` falha.** Nesse ponto `IsAuthenticated` já é `true`, o PIN já foi limpo, `CurrentScreen` já é `"Dashboard"` ou `"Sale"` conforme o papel e `ShowCashOpenPanel` permanece `false`. O painel ainda não foi consultado. O workspace aparece e `StatusMessage` vira `Erro ao entrar: ...`. `Categories` pode ter ficado pela metade: o método limpa a coleção e adiciona `"Todos"` antes de consultar o banco.

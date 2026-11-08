@@ -23,6 +23,8 @@ public class Configuracao : AuditableEntity
 
     public string EnderecoHub { get; private set; } = string.Empty;
 
+    public bool ModoDelivery { get; private set; }
+
     public string NcmPadrao { get; private set; } = string.Empty;
 
     public string CfopPadrao { get; private set; } = "5102";
@@ -40,6 +42,12 @@ public class Configuracao : AuditableEntity
     public string IbsCbsCstPadrao { get; private set; } = "000";
 
     public string CClassTribPadrao { get; private set; } = "000001";
+
+    public void DefinirModoDelivery(bool ligado)
+    {
+        ModoDelivery = ligado;
+        MarkUpdated();
+    }
 
     public void DefinirEnderecoHub(string? endereco)
     {

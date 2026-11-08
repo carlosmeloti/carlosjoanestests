@@ -4,16 +4,19 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Threading;
 using AcaiPos.Application.Formatting;
 using AcaiPos.Application.Sync;
 using AcaiPos.Desktop.Behaviors;
 using AcaiPos.Desktop.Printing;
 using AcaiPos.Domain.Autorizacao;
 using AcaiPos.Domain.Common;
+using AcaiPos.Domain.Entities;
+using AcaiPos.Domain.Enums;
 
 namespace AcaiPos.PreVenda;
 
-public sealed class PreVendaViewModel : ObservableObject
+public sealed partial class PreVendaViewModel : ObservableObject
 {
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly AjustesLocais _ajustes;
@@ -64,6 +67,7 @@ public sealed class PreVendaViewModel : ObservableObject
         ClearPinCommand = new RelayCommand(_ => Pin = string.Empty);
         GoToSaleCommand = new RelayCommand(_ => Tela = "Sale");
         GoToQuotesCommand = new RelayCommand(async _ => await AbrirCotacoesAsync());
+        GoToOrdersCommand = new RelayCommand(async _ => await AbrirPedidosAsync());
         GoToSettingsCommand = new RelayCommand(_ => Tela = "Settings");
         ToggleNavCommand = new RelayCommand(_ => NavRecolhida = !NavRecolhida);
         SelectCategoryCommand = new RelayCommand(p => SelecionarCategoria(p is Guid id ? id : Guid.Empty));
@@ -102,6 +106,19 @@ public sealed class PreVendaViewModel : ObservableObject
             }
         });
         GravarCommand = new RelayCommand(async _ => await GravarAsync());
+        GravarPedidoCommand = new RelayCommand(_ => AbrirPainelPedido(), _ => Cart.Count > 0);
+        CancelarPainelPedidoCommand = new RelayCommand(_ => PedidoPainelAberto = false);
+        ConfirmarPedidoPreVendaCommand = new RelayCommand(async _ => await GravarPedidoAsync());
+        AtualizarPedidosCommand = new RelayCommand(async _ => await CarregarPedidosAsync());
+        PaginaPedidoAnteriorCommand = new RelayCommand(_ => MudarPaginaPedido(-1), _ => _paginaPedido > 0);
+        PaginaPedidoProximaCommand = new RelayCommand(_ => MudarPaginaPedido(1), _ => (_paginaPedido + 1) * 20 < _pedidosFiltrados.Count);
+        IrPedidoCommand = new RelayCommand(async _ => await IrPedidoAsync(), _ => PodeConfirmarDestinoPedido());
+        CancelarPedidoCommand = new RelayCommand(async _ => await CancelarPedidoAsync(), _ => PodeCancelarPedido());
+        RecolherFiltrosPedidoCommand = new RelayCommand(_ => FiltrosPedidoVisiveis = !FiltrosPedidoVisiveis);
+        LimparFiltrosPedidoCommand = new RelayCommand(_ => LimparFiltrosPedido());
+        FecharDetalhePedidoCommand = new RelayCommand(_ => PedidoSelecionado = null);
+        DetalhePedidoCommand = new RelayCommand(p => AbrirDetalhePedido(p as LinhaPedidoPreVenda));
+        InformarFormaPedidoCommand = new RelayCommand(async _ => await InformarFormaPedidoAsync(), _ => PedidoSelecionado is not null);
         CancelarFechamentoCommand = new RelayCommand(_ => FechamentoAberto = false);
         ImprimirCommand = new RelayCommand(_ => Imprimir(CupomTexto));
         FecharCupomCommand = new RelayCommand(_ => CupomAberto = false);
@@ -113,6 +130,12 @@ public sealed class PreVendaViewModel : ObservableObject
             CupomTexto = OrcamentoTexto.Montar(CotacaoSelecionada.Origem);
             CupomAberto = true;
         }, _ => CotacaoSelecionada is not null);
+        _pedidosRelogio.Tick += async (_, _) =>
+        {
+            if (Tela == "Orders")
+                await CarregarPedidosAsync();
+        };
+        AtualizarTrilha();
     }
 
     public PessoaPainel Pessoas { get; }
@@ -130,6 +153,7 @@ public sealed class PreVendaViewModel : ObservableObject
     public RelayCommand ClearPinCommand { get; }
     public RelayCommand GoToSaleCommand { get; }
     public RelayCommand GoToQuotesCommand { get; }
+    public RelayCommand GoToOrdersCommand { get; }
     public RelayCommand GoToSettingsCommand { get; }
     public RelayCommand ToggleNavCommand { get; }
     public RelayCommand SelectCategoryCommand { get; }
@@ -158,6 +182,19 @@ public sealed class PreVendaViewModel : ObservableObject
     public RelayCommand FinalizarCommand { get; }
     public RelayCommand SelectFormaCommand { get; }
     public RelayCommand GravarCommand { get; }
+    public RelayCommand GravarPedidoCommand { get; }
+    public RelayCommand CancelarPainelPedidoCommand { get; }
+    public RelayCommand ConfirmarPedidoPreVendaCommand { get; }
+    public RelayCommand AtualizarPedidosCommand { get; }
+    public RelayCommand PaginaPedidoAnteriorCommand { get; }
+    public RelayCommand PaginaPedidoProximaCommand { get; }
+    public RelayCommand IrPedidoCommand { get; }
+    public RelayCommand RecolherFiltrosPedidoCommand { get; }
+    public RelayCommand LimparFiltrosPedidoCommand { get; }
+    public RelayCommand FecharDetalhePedidoCommand { get; }
+    public RelayCommand DetalhePedidoCommand { get; }
+    public RelayCommand CancelarPedidoCommand { get; }
+    public RelayCommand InformarFormaPedidoCommand { get; }
     public RelayCommand CancelarFechamentoCommand { get; }
     public RelayCommand ImprimirCommand { get; }
     public RelayCommand FecharCupomCommand { get; }
@@ -182,9 +219,11 @@ public sealed class PreVendaViewModel : ObservableObject
     public string WorkspaceVisibility => IsAuthenticated ? "Visible" : "Collapsed";
     public bool IsSaleScreen => Tela == "Sale";
     public bool IsQuotesScreen => Tela == "Quotes";
+    public bool IsOrdersScreen => Tela == "Orders";
     public bool IsSettingsScreen => Tela == "Settings";
     public string SaleScreenVisibility => IsSaleScreen ? "Visible" : "Collapsed";
     public string QuotesScreenVisibility => IsQuotesScreen ? "Visible" : "Collapsed";
+    public string OrdersScreenVisibility => IsOrdersScreen ? "Visible" : "Collapsed";
     public string SettingsScreenVisibility => IsSettingsScreen ? "Visible" : "Collapsed";
     public double NavRailWidth => NavRecolhida ? 84 : 240;
     public string NavLabelVisibility => NavRecolhida ? "Collapsed" : "Visible";
@@ -236,10 +275,16 @@ public sealed class PreVendaViewModel : ObservableObject
                 return;
             RaisePropertyChanged(nameof(IsSaleScreen));
             RaisePropertyChanged(nameof(IsQuotesScreen));
+            RaisePropertyChanged(nameof(IsOrdersScreen));
             RaisePropertyChanged(nameof(IsSettingsScreen));
             RaisePropertyChanged(nameof(SaleScreenVisibility));
             RaisePropertyChanged(nameof(QuotesScreenVisibility));
+            RaisePropertyChanged(nameof(OrdersScreenVisibility));
             RaisePropertyChanged(nameof(SettingsScreenVisibility));
+            if (value == "Orders")
+                _pedidosRelogio.Start();
+            else
+                _pedidosRelogio.Stop();
         }
     }
 
@@ -986,6 +1031,7 @@ public sealed class PreVendaViewModel : ObservableObject
                 RaisePropertyChanged(nameof(FormaSelecionadaTexto));
         ClearCartCommand.RaiseCanExecuteChanged();
         FinalizarCommand.RaiseCanExecuteChanged();
+        GravarPedidoCommand.RaiseCanExecuteChanged();
     }
 
     private void AtualizarCarrinho()
@@ -994,6 +1040,7 @@ public sealed class PreVendaViewModel : ObservableObject
         RaisePropertyChanged(nameof(CartTotalLabel));
         ClearCartCommand.RaiseCanExecuteChanged();
         FinalizarCommand.RaiseCanExecuteChanged();
+        GravarPedidoCommand.RaiseCanExecuteChanged();
     }
 
     private void AbrirFechamento()

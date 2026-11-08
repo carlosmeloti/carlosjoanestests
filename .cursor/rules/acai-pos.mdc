@@ -22,8 +22,9 @@ PDV offline-first. A venda nasce e conclui no SQLite do caixa. A rede só desce 
 - `Stores.Id` do SQLite não é a loja da central. A loja remota é `InscricoesTerminais.LojaId`, a claim `store_id` do token.
 - Operador (`User`), comprador (`Cliente`) e atendente (`Vendedor`) são papéis separados. A venda guarda nome e id de cliente e vendedor sem chave estrangeira.
 - `Sale` não é orçamento. `Sale.Create` exige caixa, terminal, loja, operador e ticket. Orçamento é `Orcamento`.
+- Pedido não é venda nem orçamento. A venda do pedido nasce só quando o PDV conclui o pagamento. A pré-venda informa a forma e não conclui venda. O fluxo está em `docs/fluxos/03-pedidos.md`.
 - Schema local: `EnsureCreated` e um método `Migrate*` novo em `Infrastructure/DependencyInjection.cs`. Não há pasta `Migrations` do EF no caixa.
-- Delivery (iFood e outros) ainda é visão em `docs/integracoes/delivery-visao-geral.md`. Não implemente adaptador a partir desse doc.
+- Delivery (iFood e outros) ainda não tem adaptador. A visão em `docs/integracoes/delivery-visao-geral.md` não autoriza adaptador, webhook nem de-para de cardápio. Status e pagamento seguem `docs/fluxos/03-pedidos.md`.
 
 ## O que ler
 

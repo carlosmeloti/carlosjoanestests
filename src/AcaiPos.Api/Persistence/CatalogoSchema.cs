@@ -41,6 +41,14 @@ public static class CatalogoSchema
             await GarantirPessoasAsync(connection, sqlite, cancellationToken);
             await GarantirIdentidadeAsync(connection, sqlite, cancellationToken);
             await GarantirGatilhosUpdatedAtAsync(connection, sqlite, cancellationToken);
+            if (await ExisteAsync(connection, sqlite, "StockMovements", cancellationToken))
+            {
+                var texto = sqlite ? "TEXT NULL" : "varchar(250) NULL";
+                var identificador = sqlite ? "TEXT NULL" : "char(36) NULL";
+                await ColunaAsync(connection, sqlite, "StockMovements", "Observacao", texto, cancellationToken);
+                await ColunaAsync(connection, sqlite, "StockMovements", "OperacaoId", identificador, cancellationToken);
+                await ColunaAsync(connection, sqlite, "StockMovements", "MovimentoManualId", identificador, cancellationToken);
+            }
         }
         finally
         {

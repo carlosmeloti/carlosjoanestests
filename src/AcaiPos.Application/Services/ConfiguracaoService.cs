@@ -108,6 +108,19 @@ public sealed class ConfiguracaoService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    public Task<bool> ObterModoDeliveryAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(config?.ModoDelivery ?? false);
+    }
+
+    public async Task DefinirModoDeliveryAsync(bool ligado, CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirModoDelivery(ligado);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     public Task<string> ObterEnderecoHubAsync()
     {
         var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);

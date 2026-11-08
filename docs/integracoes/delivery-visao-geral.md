@@ -3,12 +3,12 @@
 | Campo | Valor |
 | --- | --- |
 | Id | `integracao.delivery` |
-| Status | Visão de arquitetura. Este documento não implementa adaptador, tabela nem tela. |
+| Status | Visão de arquitetura. Status, pagamento e tela de pedidos estão em [docs/fluxos/03-pedidos.md](../fluxos/03-pedidos.md). Este documento não implementa adaptador. |
 | Plataformas | iFood, Rappi, 99Food e outras que entrarem pelo mesmo contrato |
 | Núcleo atual | `Sale`, `Payment`, `CashRegister` e `SaleService` em `src/AcaiPos.Domain` e `src/AcaiPos.Application` |
 | Spec | `POS_FUNCTIONAL_SPEC.md` §3.6, §14, §16, §29, §30–§32 |
 
-O operador vê uma grade só. Cada linha é um pedido, venha do iFood, da Rappi, do 99Food ou de uma plataforma futura. As ações da grade são as mesmas: aceitar, cancelar e finalizar. Aceitar abre uma venda do PDV. Finalizar conclui essa venda, baixa estoque e imprime o ticket. O pagamento que o cliente já fez na plataforma entra na venda e fica de fora do dinheiro físico do caixa.
+O operador vê uma grade só. Cada linha é um pedido, venha da loja, da pré-venda, do iFood, da Rappi, do 99Food ou de uma plataforma futura. O status de entrega anda sozinho: aceitar, preparar, finalizar e cancelar não abrem nem concluem venda. Pago só existe depois que o PDV conclui a `Sale`. A pré-venda pode informar a forma, e o quadro mostra essa forma como Pendente até o caixa efetivar. O detalhe desse fluxo está em [docs/fluxos/03-pedidos.md](../fluxos/03-pedidos.md). Adaptador, webhook e de-para de cardápio continuam fora.
 
 O vocabulário interno segue o [Open Delivery](https://www.opendelivery.com.br/): pedido, evento, item e pagamento. Cada plataforma continua falando a própria API. O adaptador traduz.
 
@@ -28,7 +28,7 @@ O domínio que essa visão reaproveita:
 | `SaleOrigin` | `Pos`, `IFood`, `Marketplace`, `Other`. | iFood usa `IFood`. Rappi, 99Food e as seguintes usam `Marketplace`. O nome da plataforma fica no pedido. |
 | Fechamento | `CashRegisterService.CloseAsync` soma pagamentos `Confirmed` de vendas `Completed`. `SumCashDrawerSales` só inclui forma com `CalculaTroco`. | Pré-pago e cartão na entrega usam forma sem troco. Dinheiro na entrega usa a forma que calcula troco. |
 
-A venda de balcão permanece nesse fluxo. O pedido de delivery é outro agregado até o aceite, porque o ciclo recebido → aceito → finalizado → cancelado não cabe em `SaleStatus`.
+A venda de balcão permanece nesse fluxo. O pedido é outro agregado: o ciclo recebido → aceito → finalizado → cancelado não cabe em `SaleStatus` e não cria a venda. No fluxo vigente a `Sale` só nasce quando o PDV efetiva o pagamento. As seções abaixo descrevem o adaptador futuro; elas não mudam o que `docs/fluxos/03-pedidos.md` já faz.
 
 ## Três caminhos
 

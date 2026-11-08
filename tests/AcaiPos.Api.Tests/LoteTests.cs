@@ -130,6 +130,119 @@ public class LoteTests : IClassFixture<ApiFactory>
         Assert.Equal(2, await db.StockMovements.CountAsync(item => item.ProductId == produtoId));
     }
 
+    [Fact]
+    public async Task Zeragem_E_Entrada_Somam_Os_Dois_Deltas_Uma_Unica_Vez()
+    {
+        var client = _factory.CreateClient();
+        var acesso = await InscreverETokenAsync(client, "LOJA-AJUSTE", "Loja Ajuste", "PDV-AJUSTE", "Terminal Ajuste");
+        var categoriaId = Guid.NewGuid();
+        var produtoId = Guid.NewGuid();
+        Autenticar(client, acesso.Token);
+        var semeadura = await client.PostAsJsonAsync("/api/catalogo/semeadura", new
+        {
+            Categorias = new[] { new { Id = categoriaId, Name = "Bowls", IsActive = true } },
+            Produtos = new[]
+            {
+                new
+                {
+                    Id = produtoId,
+                    Name = "Açaí",
+                    Sku = "ACAI-AJUSTE",
+                    CategoryIds = new[] { categoriaId },
+                    SalePrice = 10m,
+                    StockQuantity = 0m,
+                    UnitOfMeasure = "UN",
+                    IsActive = true,
+                    Ncm = "20079990",
+                    Cfop = "5102",
+                    Csosn = "102"
+                }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, semeadura.StatusCode);
+
+        var operacaoId = Guid.NewGuid();
+        var zeragemId = Guid.NewGuid();
+        var manualId = Guid.NewGuid();
+        var lote = new
+        {
+            MovimentacoesEstoque = new object[]
+            {
+                new
+                {
+                    Id = zeragemId,
+                    ProductId = produtoId,
+                    Type = "Adjustment",
+                    Quantity = 5m,
+                    PreviousQuantity = 0m,
+                    ResultingQuantity = 5m,
+                    Reason = "Zeragem de saldo negativo",
+                    OperacaoId = operacaoId,
+                    MovimentoManualId = manualId
+                },
+                new
+                {
+                    Id = manualId,
+                    ProductId = produtoId,
+                    Type = "Entry",
+                    Quantity = 2m,
+                    PreviousQuantity = 5m,
+                    ResultingQuantity = 7m,
+                    Reason = "Compra",
+                    Observacao = "Nota 12",
+                    OperacaoId = operacaoId
+                }
+            }
+        };
+        var resposta = await client.PostAsJsonAsync("/api/lotes", lote);
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+
+        var repetido = await client.PostAsJsonAsync("/api/lotes", new
+        {
+            MovimentacoesEstoque = new object[]
+            {
+                new
+                {
+                    Id = zeragemId,
+                    ProductId = produtoId,
+                    Type = "Adjustment",
+                    Quantity = 100m,
+                    PreviousQuantity = 0m,
+                    ResultingQuantity = 100m,
+                    Reason = "Zeragem de saldo negativo",
+                    OperacaoId = operacaoId,
+                    MovimentoManualId = manualId
+                },
+                new
+                {
+                    Id = manualId,
+                    ProductId = produtoId,
+                    Type = "Entry",
+                    Quantity = 100m,
+                    PreviousQuantity = 100m,
+                    ResultingQuantity = 200m,
+                    Reason = "Compra",
+                    Observacao = "Nota 12",
+                    OperacaoId = operacaoId
+                }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, repetido.StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
+        var produto = await db.Products.SingleAsync(item => item.Id == produtoId);
+        Assert.Equal(7m, produto.StockQuantity);
+        var zeragem = await db.StockMovements.SingleAsync(item => item.Id == zeragemId);
+        var manual = await db.StockMovements.SingleAsync(item => item.Id == manualId);
+        Assert.Equal(manualId, zeragem.MovimentoManualId);
+        Assert.Equal(operacaoId, zeragem.OperacaoId);
+        Assert.Equal(operacaoId, manual.OperacaoId);
+        Assert.Equal("Nota 12", manual.Observacao);
+        Assert.Equal(100m, zeragem.Quantity);
+        Assert.Equal(100m, manual.Quantity);
+    }
+
     private static object Movimento(Guid id, Guid produtoId, decimal quantidade) => new
     {
         Id = id,

@@ -370,8 +370,6 @@ public sealed class CatalogService
 
         EnsureCategoriesAssignable(categoryIds, product.CategoryIds.ToHashSet());
 
-        var stockDelta = request.StockQuantity - product.StockQuantity;
-
         product.Update(
             request.Name,
             request.Sku,
@@ -392,23 +390,105 @@ public sealed class CatalogService
             request.CClassTrib,
             atualizarDadosFiscais: true);
 
-        if (stockDelta != 0)
-        {
-            var movement = Domain.Entities.StockMovement.Create(
-                product,
-                StockMovementType.Adjustment,
-                stockDelta,
-                "Ajuste manual no cadastro",
-                operatorId: _session.CurrentUser!.Id);
-            _db.Add(movement);
-            SyncOutbox.Enqueue(_db, SyncAggregateType.StockMovement, movement.Id, SyncOperationKind.Upsert);
-        }
-
         await _audit.LogAsync("PRODUCT_UPDATE", "Product", product.Id, $"{product.Sku} — {product.Name}", cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
         var described = DescribeCategories(categoryIds);
         return MapManageProduct(product, described.Ids, described.Names);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, decimal>> AjustarEstoqueAsync(
+        AjusteEstoquePedido pedido,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCanManage();
+        if (pedido.Tipo is not (StockMovementType.Entry or StockMovementType.Exit))
+            throw new DomainException("Informe entrada ou saída.");
+
+        var motivo = (pedido.Motivo ?? string.Empty).Trim();
+        if (motivo.Length == 0)
+            throw new DomainException("Informe o motivo.");
+        if (motivo.Length > 30)
+            throw new DomainException("Motivo aceita até 30 caracteres.");
+
+        var observacao = string.IsNullOrWhiteSpace(pedido.Observacao) ? null : pedido.Observacao.Trim();
+        if (observacao is { Length: > 250 })
+            throw new DomainException("Detalhes aceitam até 250 caracteres.");
+
+        if (pedido.Linhas is null || pedido.Linhas.Count == 0)
+            throw new DomainException("Informe ao menos um produto.");
+
+        var linhas = pedido.Linhas
+            .Select(linha => (linha.ProdutoId, Quantidade: decimal.Round(linha.Quantidade, 3)))
+            .ToList();
+        if (linhas.Any(linha => linha.ProdutoId == Guid.Empty || linha.Quantidade <= 0))
+            throw new DomainException("Informe a quantidade de cada produto.");
+        if (linhas.Select(linha => linha.ProdutoId).Distinct().Count() != linhas.Count)
+            throw new DomainException("Produto repetido na operação.");
+
+        var produtos = new List<Domain.Entities.Product>();
+        foreach (var linha in linhas)
+        {
+            var produto = _db.Products.FirstOrDefault(item => item.Id == linha.ProdutoId && item.DeletedAt == null)
+                ?? throw new DomainException("Produto não encontrado.");
+            produtos.Add(produto);
+        }
+
+        for (var i = 0; i < linhas.Count; i++)
+        {
+            var saldo = produtos[i].StockQuantity;
+            if (pedido.ZerarNegativos && saldo < 0)
+                saldo = 0;
+
+            var delta = pedido.Tipo == StockMovementType.Entry ? linhas[i].Quantidade : -linhas[i].Quantidade;
+            if (saldo + delta < 0)
+                throw new DomainException($"Estoque insuficiente para {produtos[i].Name}.");
+        }
+
+        var operacaoId = Guid.NewGuid();
+        var operadorId = _session.CurrentUser!.Id;
+        var saldos = new Dictionary<Guid, decimal>();
+        for (var i = 0; i < linhas.Count; i++)
+        {
+            var produto = produtos[i];
+            Domain.Entities.StockMovement? zeragem = null;
+            if (pedido.ZerarNegativos && produto.StockQuantity < 0)
+            {
+                var deltaZeragem = -produto.StockQuantity;
+                zeragem = Domain.Entities.StockMovement.Create(
+                    produto,
+                    StockMovementType.Adjustment,
+                    deltaZeragem,
+                    Domain.Entities.StockMovement.MotivoZeragem,
+                    operatorId: operadorId,
+                    operacaoId: operacaoId);
+            }
+
+            var deltaManual = pedido.Tipo == StockMovementType.Entry ? linhas[i].Quantidade : -linhas[i].Quantidade;
+            var manual = Domain.Entities.StockMovement.Create(
+                produto,
+                pedido.Tipo,
+                deltaManual,
+                motivo,
+                operatorId: operadorId,
+                observacao: observacao,
+                operacaoId: operacaoId);
+
+            if (zeragem is not null)
+            {
+                zeragem.LigarMovimentoManual(manual.Id);
+                _db.Add(zeragem);
+                SyncOutbox.Enqueue(_db, SyncAggregateType.StockMovement, zeragem.Id, SyncOperationKind.Upsert);
+            }
+
+            _db.Add(manual);
+            SyncOutbox.Enqueue(_db, SyncAggregateType.StockMovement, manual.Id, SyncOperationKind.Upsert);
+            saldos[produto.Id] = produto.StockQuantity;
+        }
+
+        await _audit.LogAsync("STOCK_ADJUST", "StockMovement", operacaoId, motivo, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+        return saldos;
     }
 
     public async Task DeactivateProductAsync(Guid productId, CancellationToken cancellationToken = default)
@@ -551,25 +631,12 @@ public sealed class CatalogService
     {
         var categoryIds = product.CategoryIds.ToList();
         if (!MesmoCadastroMestre(product, request, categoryIds))
-            throw new DomainException("O cadastro desta loja está na central. Altere o preço de venda ou o estoque.");
+            throw new DomainException("O cadastro desta loja está na central. Altere o preço de venda.");
 
         if (request.SalePrice != product.SalePrice)
         {
             product.DefinirPrecoVenda(request.SalePrice);
             SyncOutbox.Enqueue(_db, SyncAggregateType.ProductPrice, product.Id, SyncOperationKind.Upsert);
-        }
-
-        var stockDelta = request.StockQuantity - product.StockQuantity;
-        if (stockDelta != 0)
-        {
-            var movement = Domain.Entities.StockMovement.Create(
-                product,
-                StockMovementType.Adjustment,
-                stockDelta,
-                "Ajuste manual no cadastro",
-                operatorId: _session.CurrentUser!.Id);
-            _db.Add(movement);
-            SyncOutbox.Enqueue(_db, SyncAggregateType.StockMovement, movement.Id, SyncOperationKind.Upsert);
         }
 
         await _audit.LogAsync("PRODUCT_UPDATE", "Product", product.Id, $"{product.Sku} — {product.Name}", cancellationToken);
@@ -1680,6 +1747,22 @@ public sealed class UserService
 
     public bool CurrentUserCanManageUsers => _session.CurrentUser?.CanManageUsers == true;
 
+    public async Task DefinirPedidosEmBlocosAsync(bool blocos, CancellationToken cancellationToken = default)
+    {
+        var id = _session.CurrentUser?.Id ?? Guid.Empty;
+        if (id == Guid.Empty)
+            return;
+
+        var usuario = _db.Users.FirstOrDefault(item => item.Id == id);
+        if (usuario is null || usuario.PedidosEmBlocos == blocos)
+            return;
+
+        usuario.DefinirPedidosEmBlocos(blocos);
+        if (!ReferenceEquals(usuario, _session.CurrentUser))
+            _session.CurrentUser!.DefinirPedidosEmBlocos(blocos);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     public bool CadastroCentral => _db.InscricoesTerminais.FirstOrDefault()?.Completa == true;
 
     public void Recarregar() => _db.RecarregarUsuarios();
@@ -1799,6 +1882,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<PessoaService>();
         services.AddSingleton<CashRegisterService>();
         services.AddSingleton<SaleService>();
+        services.AddSingleton<DashboardService>();
+        services.AddSingleton<PedidoLocalService>();
         services.AddSingleton<NfceService>();
         services.AddSingleton<ConfiguracaoService>();
         services.AddSingleton<InscricaoTerminalService>();

@@ -10,8 +10,13 @@ namespace AcaiPos.Hub.Controllers;
 public sealed class HubController : ControllerBase
 {
     private readonly OrcamentoService _orcamentos;
+    private readonly PedidoService _pedidos;
 
-    public HubController(OrcamentoService orcamentos) => _orcamentos = orcamentos;
+    public HubController(OrcamentoService orcamentos, PedidoService pedidos)
+    {
+        _orcamentos = orcamentos;
+        _pedidos = pedidos;
+    }
 
     [HttpGet("catalogo")]
     public async Task<CatalogoHub> Catalogo(CancellationToken cancellationToken)
@@ -123,11 +128,97 @@ public sealed class HubController : ControllerBase
         }
     }
 
+    [HttpGet("pedidos")]
+    public async Task<List<PedidoRemoto>> Pedidos(
+        [FromQuery] DateTime? de,
+        [FromQuery] DateTime? ate,
+        CancellationToken cancellationToken)
+        => await _pedidos.ListarAsync(de, ate, cancellationToken);
+
+    [HttpPost("pedidos")]
+    public async Task<IActionResult> GravarPedido(PedidoRemoto pedido, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _pedidos.GravarAsync(pedido, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return StatusOrcamento(ex);
+        }
+    }
+
+    [HttpPost("pedidos/{id:guid}/avancar")]
+    public async Task<IActionResult> AvancarPedido(Guid id, AtualizacaoPedido corpo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _pedidos.AvancarAsync(id, corpo.UpdatedAt, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return StatusOrcamento(ex);
+        }
+    }
+
+    [HttpPost("pedidos/{id:guid}/ir")]
+    public async Task<IActionResult> IrPedido(Guid id, DestinoPedido corpo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _pedidos.IrParaAsync(id, corpo.UpdatedAt, corpo.Status, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return StatusOrcamento(ex);
+        }
+    }
+
+    [HttpPost("pedidos/{id:guid}/cancelar")]
+    public async Task<IActionResult> CancelarPedido(Guid id, CancelamentoPedido corpo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _pedidos.CancelarAsync(id, corpo.UpdatedAt, corpo.Motivo, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return StatusOrcamento(ex);
+        }
+    }
+
+    [HttpPost("pedidos/{id:guid}/forma")]
+    public async Task<IActionResult> InformarFormaPedido(Guid id, FormaPedido corpo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _pedidos.InformarFormaAsync(id, corpo, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return StatusOrcamento(ex);
+        }
+    }
+
+    [HttpPost("pedidos/{id:guid}/pago")]
+    public async Task<IActionResult> PagoPedido(Guid id, PagamentoPedido corpo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _pedidos.EfetivarAsync(id, corpo, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return StatusOrcamento(ex);
+        }
+    }
+
     private ObjectResult StatusOrcamento(DomainException ex)
     {
         var status = ex.Message.Contains("não encontrado", StringComparison.OrdinalIgnoreCase)
             ? StatusCodes.Status404NotFound
-            : ex.Message.Contains("já", StringComparison.OrdinalIgnoreCase)
+            : ex.Message.Contains("atualizado em outra tela", StringComparison.OrdinalIgnoreCase)
+                || ex.Message.Contains("já", StringComparison.OrdinalIgnoreCase)
                 || ex.Message.Contains("não está", StringComparison.OrdinalIgnoreCase)
                 || ex.Message.Contains("ainda não", StringComparison.OrdinalIgnoreCase)
                 ? StatusCodes.Status409Conflict

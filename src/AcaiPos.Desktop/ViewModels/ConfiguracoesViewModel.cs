@@ -15,6 +15,8 @@ public sealed class ConfiguracoesViewModel : ObservableObject
     private readonly Action<bool, bool>? _aoMudarExibicao;
     private readonly Action<bool, bool>? _aoMudarPrecoDesconto;
     private readonly Func<Task>? _aoGravarPadraoFiscal;
+    private readonly Action<bool>? _aoMudarModoDelivery;
+    private bool _modoDelivery;
     private ModoInterface _modo = ModoInterface.Touchscreen;
     private bool _exibirBlocosProdutos = true;
     private bool _exibirCategorias = true;
@@ -47,7 +49,8 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         Action<string>? notify = null,
         Action<bool, bool>? aoMudarExibicao = null,
         Action<bool, bool>? aoMudarPrecoDesconto = null,
-        Func<Task>? aoGravarPadraoFiscal = null)
+        Func<Task>? aoGravarPadraoFiscal = null,
+        Action<bool>? aoMudarModoDelivery = null)
     {
         _service = service;
         _inscricao = inscricao;
@@ -55,6 +58,7 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         _aoMudarExibicao = aoMudarExibicao;
         _aoMudarPrecoDesconto = aoMudarPrecoDesconto;
         _aoGravarPadraoFiscal = aoGravarPadraoFiscal;
+        _aoMudarModoDelivery = aoMudarModoDelivery;
         SalvarInscricaoCommand = new RelayCommand(_ => SalvarInscricaoAsync());
         SalvarHubCommand = new RelayCommand(_ => SalvarHubAsync());
         SalvarPadraoFiscalCommand = new RelayCommand(_ => SalvarPadraoFiscalAsync());
@@ -266,6 +270,18 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         }
     }
 
+    public bool ModoDelivery
+    {
+        get => _modoDelivery;
+        set
+        {
+            if (_carregando || value == _modoDelivery)
+                return;
+
+            _ = DefinirModoDeliveryAsync(value);
+        }
+    }
+
     public bool CupomFiscalDesligado
     {
         get => !_cupomFiscalLigado;
@@ -294,6 +310,7 @@ public sealed class ConfiguracoesViewModel : ObservableObject
             var seletor = await _service.ObterSeletorCupomFiscalAsync();
             _exibirSeletorCupomFiscal = seletor.Exibir;
             _cupomFiscalLigado = seletor.Ligado;
+            _modoDelivery = await _service.ObterModoDeliveryAsync();
             FloatingKeyboards.SetEnabled(_modo == ModoInterface.Touchscreen);
             RaisePropertyChanged(nameof(Touchscreen));
             RaisePropertyChanged(nameof(DispositivosPadrao));
@@ -305,6 +322,8 @@ public sealed class ConfiguracoesViewModel : ObservableObject
             RaisePropertyChanged(nameof(ExibirSeletorCupomFiscal));
             RaisePropertyChanged(nameof(CupomFiscalLigado));
             RaisePropertyChanged(nameof(CupomFiscalDesligado));
+            RaisePropertyChanged(nameof(ModoDelivery));
+            _aoMudarModoDelivery?.Invoke(_modoDelivery);
             await CarregarInscricaoAsync();
             _enderecoHub = await _service.ObterEnderecoHubAsync();
             RaisePropertyChanged(nameof(EnderecoHub));
@@ -383,6 +402,24 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         finally
         {
             _aplicando = false;
+        }
+    }
+
+    private async Task DefinirModoDeliveryAsync(bool ligado)
+    {
+        var anterior = _modoDelivery;
+        _modoDelivery = ligado;
+        RaisePropertyChanged(nameof(ModoDelivery));
+        try
+        {
+            await _service.DefinirModoDeliveryAsync(ligado);
+            _aoMudarModoDelivery?.Invoke(ligado);
+        }
+        catch (Exception ex)
+        {
+            _modoDelivery = anterior;
+            RaisePropertyChanged(nameof(ModoDelivery));
+            _notify?.Invoke(ex.Message);
         }
     }
 

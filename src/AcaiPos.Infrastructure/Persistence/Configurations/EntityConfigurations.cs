@@ -29,6 +29,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(x => x.PinHash).HasMaxLength(200).IsRequired();
         builder.Property(x => x.Role).HasConversion<int>();
         builder.Property(x => x.Permissoes).HasMaxLength(500);
+        builder.Property(x => x.PedidosEmBlocos).IsRequired();
         builder.HasIndex(x => x.Username).IsUnique();
     }
 }
@@ -230,6 +231,7 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
         builder.Property(x => x.PreviousQuantity).HasPrecision(18, 3);
         builder.Property(x => x.ResultingQuantity).HasPrecision(18, 3);
         builder.Property(x => x.Reason).HasMaxLength(250).IsRequired();
+        builder.Property(x => x.Observacao).HasMaxLength(250);
         builder.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId);
     }
 }
@@ -303,6 +305,7 @@ internal sealed class ConfiguracaoConfiguration : IEntityTypeConfiguration<Confi
         builder.Property(x => x.ExibirSeletorCupomFiscal).IsRequired();
         builder.Property(x => x.CupomFiscalLigado).IsRequired();
         builder.Property(x => x.EnderecoHub).HasMaxLength(300).IsRequired();
+        builder.Property(x => x.ModoDelivery).IsRequired();
         builder.Property(x => x.NcmPadrao).HasMaxLength(8).IsRequired();
         builder.Property(x => x.CfopPadrao).HasMaxLength(4).IsRequired();
         builder.Property(x => x.OrigemPadrao).IsRequired();
@@ -392,6 +395,59 @@ internal sealed class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
         builder.Property(x => x.Documento).HasMaxLength(14);
         builder.Property(x => x.Telefone).HasMaxLength(15);
         builder.Property(x => x.TelefoneSecundario).HasMaxLength(15);
+    }
+}
+
+internal sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
+{
+    public void Configure(EntityTypeBuilder<Pedido> builder)
+    {
+        builder.ToTable("Pedidos");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Canal).HasConversion<int>().IsRequired();
+        builder.Property(x => x.NomePlataforma).HasMaxLength(80);
+        builder.Property(x => x.IdExterno).HasMaxLength(80);
+        builder.Property(x => x.Numero).HasMaxLength(40).IsRequired();
+        builder.Property(x => x.Status).HasConversion<int>().IsRequired();
+        builder.Property(x => x.TipoEntrega).HasConversion<int>().IsRequired();
+        builder.Property(x => x.ClienteNome).HasMaxLength(120);
+        builder.Property(x => x.VendedorNome).HasMaxLength(120);
+        builder.Property(x => x.Telefone).HasMaxLength(15);
+        builder.Property(x => x.Endereco).HasMaxLength(240);
+        builder.Property(x => x.Observacao).HasMaxLength(400);
+        builder.Property(x => x.Subtotal).HasPrecision(18, 2);
+        builder.Property(x => x.Desconto).HasPrecision(18, 2);
+        builder.Property(x => x.Acrescimo).HasPrecision(18, 2);
+        builder.Property(x => x.Total).HasPrecision(18, 2);
+        builder.Property(x => x.FormaPagamentoDescricao).HasMaxLength(80);
+        builder.Property(x => x.Pagamento).HasConversion<int>().IsRequired();
+        builder.Property(x => x.Ticket).HasMaxLength(40);
+        builder.Property(x => x.MotivoCancelamento).HasMaxLength(240);
+        builder.HasIndex(x => x.CriadoEm);
+        builder.HasIndex(x => x.SaleId);
+        builder.HasMany(x => x.Itens)
+            .WithOne()
+            .HasForeignKey(x => x.PedidoId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(x => x.Itens).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class PedidoItemConfiguration : IEntityTypeConfiguration<PedidoItem>
+{
+    public void Configure(EntityTypeBuilder<PedidoItem> builder)
+    {
+        builder.ToTable("PedidoItens");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.ProductName).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.ProductSku).HasMaxLength(40).IsRequired();
+        builder.Property(x => x.Quantity).HasPrecision(18, 3);
+        builder.Property(x => x.UnitPrice).HasPrecision(18, 2);
+        builder.Property(x => x.DiscountAmount).HasPrecision(18, 2);
+        builder.Property(x => x.Observacao).HasMaxLength(240);
+        builder.HasIndex(x => x.PedidoId);
     }
 }
 

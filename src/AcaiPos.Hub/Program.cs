@@ -9,6 +9,7 @@ var banco = builder.Configuration["Hub:Banco"] ?? "hub.db";
 builder.Services.AddDbContext<HubDbContext>(options => options.UseSqlite($"Data Source={banco}"));
 builder.Services.AddHttpClient(nameof(DescidaNuvem));
 builder.Services.AddScoped<OrcamentoService>();
+builder.Services.AddScoped<PedidoService>();
 builder.Services.AddHostedService<DescidaNuvem>();
 builder.Services.AddControllers().AddJsonOptions(options =>
 {

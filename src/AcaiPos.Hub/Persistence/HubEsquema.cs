@@ -50,6 +50,53 @@ internal static class HubEsquema
                 "DeletedAt" TEXT NULL
             );
             """, cancellationToken);
+        await ExecutarAsync(connection, """
+            CREATE TABLE IF NOT EXISTS "Pedidos" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_Pedidos" PRIMARY KEY,
+                "LojaId" TEXT NOT NULL,
+                "Canal" INTEGER NOT NULL,
+                "NomePlataforma" TEXT NULL,
+                "IdExterno" TEXT NULL,
+                "Numero" TEXT NOT NULL,
+                "Status" INTEGER NOT NULL,
+                "TipoEntrega" INTEGER NOT NULL,
+                "ClienteId" TEXT NULL,
+                "ClienteNome" TEXT NULL,
+                "VendedorId" TEXT NULL,
+                "VendedorNome" TEXT NULL,
+                "Telefone" TEXT NULL,
+                "Endereco" TEXT NULL,
+                "Observacao" TEXT NULL,
+                "Subtotal" TEXT NOT NULL,
+                "Desconto" TEXT NOT NULL,
+                "Acrescimo" TEXT NOT NULL,
+                "Total" TEXT NOT NULL,
+                "FormaPagamentoId" TEXT NULL,
+                "FormaPagamentoDescricao" TEXT NULL,
+                "Pagamento" INTEGER NOT NULL,
+                "SaleId" TEXT NULL,
+                "Ticket" TEXT NULL,
+                "CashRegisterId" TEXT NULL,
+                "EnvioPendente" INTEGER NOT NULL,
+                "MotivoCancelamento" TEXT NULL,
+                "CriadoEm" TEXT NOT NULL,
+                "UpdatedAt" TEXT NOT NULL
+            );
+            """, cancellationToken);
+        await ExecutarAsync(connection, """
+            CREATE TABLE IF NOT EXISTS "PedidoItens" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_PedidoItens" PRIMARY KEY,
+                "PedidoId" TEXT NOT NULL,
+                "ProductId" TEXT NOT NULL,
+                "ProductName" TEXT NOT NULL,
+                "ProductSku" TEXT NOT NULL,
+                "Quantity" TEXT NOT NULL,
+                "UnitPrice" TEXT NOT NULL,
+                "DiscountAmount" TEXT NOT NULL,
+                "Observacao" TEXT NULL,
+                CONSTRAINT "FK_PedidoItens_Pedidos_PedidoId" FOREIGN KEY ("PedidoId") REFERENCES "Pedidos" ("Id") ON DELETE CASCADE
+            );
+            """, cancellationToken);
     }
 
     private static async Task ColunaAsync(

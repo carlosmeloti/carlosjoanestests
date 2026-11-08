@@ -379,6 +379,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly PessoaService _pessoaService;
     private readonly OrcamentosHub _orcamentosHub;
     private readonly FilaOrcamentoCaixa _filaOrcamentos;
+    private readonly PedidosQuadro _pedidosQuadro;
     private readonly ICurrentSession _session;
 
     private bool _isAuthenticated;
@@ -405,6 +406,14 @@ public sealed class MainViewModel : ObservableObject
     private Guid? _vendedorId;
     private string? _vendedorNome;
     private Guid? _formaSugeridaId;
+    private bool _modoDelivery;
+    private bool _pedidoPainelVisivel;
+    private bool _pedidoEntrega = true;
+    private bool _concluirComoPedido;
+    private string _pedidoEndereco = string.Empty;
+    private string _pedidoTelefone = string.Empty;
+    private string _pedidoObservacao = string.Empty;
+    private PedidoRemoto? _pedidoEfetivando;
     private bool _orcamentosVisiveis;
     private Guid? _selectedCategoryId;
     private decimal _openingAmount = 100m;
@@ -440,6 +449,7 @@ public sealed class MainViewModel : ObservableObject
     private string _currentScreen = "Sale";
     private bool _canManageCatalog;
     private bool _canManageUsers;
+    private bool _canViewDashboard;
     private bool _isNavCollapsed;
     private bool _emitirCupomFiscal;
     private bool _exibirSeletorCupomFiscal = true;
@@ -456,6 +466,7 @@ public sealed class MainViewModel : ObservableObject
         CatalogService catalogService,
         CashRegisterService cashRegisterService,
         SaleService saleService,
+        DashboardService dashboardService,
         TicketService ticketService,
         UserService userService,
         NfceService nfceService,
@@ -464,6 +475,7 @@ public sealed class MainViewModel : ObservableObject
         InscricaoTerminalService inscricaoService,
         OrcamentosHub orcamentosHub,
         FilaOrcamentoCaixa filaOrcamentos,
+        PedidosQuadro pedidosQuadro,
         ICurrentSession session,
         ICashMovementPrinter cashMovementPrinter,
         IAvisoCatalogo avisoCatalogo)
@@ -479,6 +491,7 @@ public sealed class MainViewModel : ObservableObject
         _pessoaService = pessoaService;
         _orcamentosHub = orcamentosHub;
         _filaOrcamentos = filaOrcamentos;
+        _pedidosQuadro = pedidosQuadro;
         _session = session;
         _avisoCatalogo = avisoCatalogo;
         _avisoCatalogo.Aplicado += AoCatalogoAplicado;
@@ -499,6 +512,11 @@ public sealed class MainViewModel : ObservableObject
             msg => StatusMessage = msg,
             async () => await LoadCatalogAsync());
 
+        Estoque = new AjusteEstoqueViewModel(
+            catalogService,
+            msg => StatusMessage = msg,
+            async () => await LoadCatalogAsync());
+
         Users = new UserManagementViewModel(
             userService,
             msg => StatusMessage = msg);
@@ -513,7 +531,8 @@ public sealed class MainViewModel : ObservableObject
             msg => StatusMessage = msg,
             (blocos, categorias) => AplicarExibicaoVenda(blocos, categorias),
             (preco, desconto) => AplicarPrecoDesconto(preco, desconto),
-            () => Catalog.AplicarPadraoFiscalSeNovoAsync());
+            () => Catalog.AplicarPadraoFiscalSeNovoAsync(),
+            DefinirModoDelivery);
 
         History = new SalesHistoryViewModel(
             saleService,
@@ -538,6 +557,18 @@ public sealed class MainViewModel : ObservableObject
             cashMovementPrinter,
             session,
             msg => StatusMessage = msg);
+
+        Dashboard = new DashboardViewModel(
+            dashboardService,
+            msg => StatusMessage = msg);
+
+        Pedidos = new PedidosViewModel(
+            pedidosQuadro,
+            saleService,
+            cashRegisterService,
+            msg => StatusMessage = msg,
+            AbrirPedidoNoPdvAsync,
+            blocos => _userService.DefinirPedidosEmBlocosAsync(blocos));
 
         LoginCommand = new RelayCommand(async _ => await LoginAsync(), _ => !IsAuthenticated);
         LogoutCommand = new RelayCommand(async _ => await LogoutAsync(), _ => IsAuthenticated);
@@ -590,6 +621,10 @@ public sealed class MainViewModel : ObservableObject
         BackToPaymentMethodsCommand = new RelayCommand(_ => BackToPaymentMethods());
         RemovePaymentLineCommand = new RelayCommand(p => RemovePaymentLine(p as PaymentLineViewModel));
         SavePaymentCommand = new RelayCommand(async _ => await CompleteSaleAsync(PaymentLines.Select(ToDraft).ToList()), _ => CanSavePayment());
+        SaveAsOrderCommand = new RelayCommand(_ => AbrirPainelPedido(), _ => CanSaveAsOrder());
+        CancelarPedidoPainelCommand = new RelayCommand(_ => PedidoPainelVisivel = false);
+        ConfirmarPedidoCommand = new RelayCommand(async _ => await ConfirmarPedidoAsync(), _ => CanSaveAsOrder());
+        GoToOrdersCommand = new RelayCommand(async _ => await NavigateToOrdersAsync(), _ => IsAuthenticated && _modoDelivery);
         AbrirClienteCommand = new RelayCommand(_ => Pessoas.AbrirCliente());
         AbrirVendedorCommand = new RelayCommand(_ => Pessoas.AbrirVendedor());
         AppendPinCommand = new RelayCommand(p => AppendPin(p?.ToString()));
@@ -599,8 +634,10 @@ public sealed class MainViewModel : ObservableObject
             if (Pin.Length > 0)
                 Pin = Pin[..^1];
         });
+        GoToDashboardCommand = new RelayCommand(async _ => await NavigateToDashboardAsync(), _ => IsAuthenticated && CanViewDashboard);
         GoToSaleCommand = new RelayCommand(async _ => await NavigateToSaleAsync(), _ => IsAuthenticated);
         GoToCatalogCommand = new RelayCommand(async _ => await NavigateToCatalogAsync(), _ => IsAuthenticated && CanManageCatalog);
+        GoToStockCommand = new RelayCommand(async _ => await NavigateToStockAsync(), _ => IsAuthenticated && CanManageCatalog);
         GoToFiscalCommand = new RelayCommand(async _ => await NavigateToFiscalAsync(), _ => IsAuthenticated && CanManageCatalog);
         GoToSettingsCommand = new RelayCommand(async _ => await NavigateToSettingsAsync(), _ => IsAuthenticated && CanManageCatalog);
         ToggleCupomFiscalCommand = new RelayCommand(_ => EmitirCupomFiscal = !EmitirCupomFiscal);
@@ -636,6 +673,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public CatalogManagementViewModel Catalog { get; }
+    public AjusteEstoqueViewModel Estoque { get; }
     public PessoaPainelViewModel Pessoas { get; }
     public string ClienteBotao => string.IsNullOrWhiteSpace(_clienteNome) ? "Cliente" : _clienteNome!;
     public string VendedorBotao => string.IsNullOrWhiteSpace(_vendedorNome) ? "Vendedor" : _vendedorNome!;
@@ -645,6 +683,8 @@ public sealed class MainViewModel : ObservableObject
     public SalesHistoryViewModel History { get; }
     public NfceGestaoViewModel NfceGestao { get; }
     public CashSessionViewModel CashSession { get; }
+    public DashboardViewModel Dashboard { get; }
+    public PedidosViewModel Pedidos { get; }
 
     public ObservableCollection<CategoryChipViewModel> Categories { get; } = [];
     public ObservableCollection<ProductDto> Products { get; } = [];
@@ -705,18 +745,24 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand BackToPaymentMethodsCommand { get; }
     public RelayCommand RemovePaymentLineCommand { get; }
     public RelayCommand SavePaymentCommand { get; }
+    public RelayCommand SaveAsOrderCommand { get; }
+    public RelayCommand CancelarPedidoPainelCommand { get; }
+    public RelayCommand ConfirmarPedidoCommand { get; }
     public RelayCommand AbrirClienteCommand { get; }
     public RelayCommand AbrirVendedorCommand { get; }
     public RelayCommand AppendPinCommand { get; }
     public RelayCommand ClearPinCommand { get; }
     public RelayCommand BackspacePinCommand { get; }
+    public RelayCommand GoToDashboardCommand { get; }
     public RelayCommand GoToSaleCommand { get; }
     public RelayCommand GoToCatalogCommand { get; }
+    public RelayCommand GoToStockCommand { get; }
     public RelayCommand GoToFiscalCommand { get; }
     public RelayCommand GoToSettingsCommand { get; }
     public RelayCommand ToggleCupomFiscalCommand { get; }
     public RelayCommand GoToUsersCommand { get; }
     public RelayCommand GoToHistoryCommand { get; }
+    public RelayCommand GoToOrdersCommand { get; }
     public RelayCommand GoToNfceCommand { get; }
     public RelayCommand GoToCashSessionCommand { get; }
     public RelayCommand OpenSupplyCommand { get; }
@@ -745,8 +791,10 @@ public sealed class MainViewModel : ObservableObject
             OpenCashCommand.RaiseCanExecuteChanged();
             ConfirmOpenCashCommand.RaiseCanExecuteChanged();
             CloseCashCommand.RaiseCanExecuteChanged();
+            GoToDashboardCommand.RaiseCanExecuteChanged();
             GoToSaleCommand.RaiseCanExecuteChanged();
             GoToCatalogCommand.RaiseCanExecuteChanged();
+            GoToStockCommand.RaiseCanExecuteChanged();
             GoToFiscalCommand.RaiseCanExecuteChanged();
             GoToSettingsCommand.RaiseCanExecuteChanged();
             GoToUsersCommand.RaiseCanExecuteChanged();
@@ -791,21 +839,29 @@ public sealed class MainViewModel : ObservableObject
     public string LoginVisibility => IsAuthenticated ? "Collapsed" : "Visible";
     public string WorkspaceVisibility => IsAuthenticated ? "Visible" : "Collapsed";
     public string CashStatusText => IsCashOpen ? "CAIXA ABERTO" : "CAIXA FECHADO";
+    public string DashboardScreenVisibility => CurrentScreen == "Dashboard" ? "Visible" : "Collapsed";
     public string SaleScreenVisibility => CurrentScreen == "Sale" ? "Visible" : "Collapsed";
     public string ProductBlocksVisibility => _exibirBlocosProdutos ? "Visible" : "Collapsed";
     public string CategoryCarouselVisibility => _exibirCategorias ? "Visible" : "Collapsed";
     public string CatalogScreenVisibility => CurrentScreen == "Catalog" ? "Visible" : "Collapsed";
+    public string StockScreenVisibility => CurrentScreen == "Stock" ? "Visible" : "Collapsed";
     public string FiscalScreenVisibility => CurrentScreen == "Fiscal" ? "Visible" : "Collapsed";
     public string SettingsScreenVisibility => CurrentScreen == "Settings" ? "Visible" : "Collapsed";
     public string UsersScreenVisibility => CurrentScreen == "Users" ? "Visible" : "Collapsed";
     public string HistoryScreenVisibility => CurrentScreen == "History" ? "Visible" : "Collapsed";
+    public string OrdersScreenVisibility => CurrentScreen == "Orders" ? "Visible" : "Collapsed";
     public string NfceScreenVisibility => CurrentScreen == "Nfce" ? "Visible" : "Collapsed";
     public string CashSessionScreenVisibility => CurrentScreen == "CashSession" ? "Visible" : "Collapsed";
+    public bool IsDashboardScreen => CurrentScreen == "Dashboard";
     public bool IsSaleScreen => CurrentScreen == "Sale";
     public bool IsHistoryScreen => CurrentScreen == "History";
+    public bool IsOrdersScreen => CurrentScreen == "Orders";
+    public bool ModoDelivery => _modoDelivery;
+    public bool GravarComoPedidoVisivel => _modoDelivery && _pedidoEfetivando is null;
     public bool IsNfceScreen => CurrentScreen == "Nfce";
     public bool IsCashSessionScreen => CurrentScreen == "CashSession";
     public bool IsCatalogScreen => CurrentScreen == "Catalog";
+    public bool IsStockScreen => CurrentScreen == "Stock";
     public bool IsFiscalScreen => CurrentScreen == "Fiscal";
     public bool IsSettingsScreen => CurrentScreen == "Settings";
     public bool IsUsersScreen => CurrentScreen == "Users";
@@ -820,20 +876,28 @@ public sealed class MainViewModel : ObservableObject
             CashSession.ClosePreview();
         if (!string.Equals(value, "Nfce", StringComparison.Ordinal))
             NfceGestao.ClosePreview();
+        if (!string.Equals(value, "Orders", StringComparison.Ordinal))
+            Pedidos.Desligar();
         SetProperty(ref _currentScreen, value);
+            RaisePropertyChanged(nameof(DashboardScreenVisibility));
             RaisePropertyChanged(nameof(SaleScreenVisibility));
             RaisePropertyChanged(nameof(CatalogScreenVisibility));
+            RaisePropertyChanged(nameof(StockScreenVisibility));
             RaisePropertyChanged(nameof(FiscalScreenVisibility));
             RaisePropertyChanged(nameof(SettingsScreenVisibility));
             RaisePropertyChanged(nameof(UsersScreenVisibility));
             RaisePropertyChanged(nameof(HistoryScreenVisibility));
+            RaisePropertyChanged(nameof(OrdersScreenVisibility));
             RaisePropertyChanged(nameof(NfceScreenVisibility));
             RaisePropertyChanged(nameof(CashSessionScreenVisibility));
+            RaisePropertyChanged(nameof(IsDashboardScreen));
             RaisePropertyChanged(nameof(IsSaleScreen));
             RaisePropertyChanged(nameof(IsHistoryScreen));
+            RaisePropertyChanged(nameof(IsOrdersScreen));
             RaisePropertyChanged(nameof(IsNfceScreen));
             RaisePropertyChanged(nameof(IsCashSessionScreen));
             RaisePropertyChanged(nameof(IsCatalogScreen));
+            RaisePropertyChanged(nameof(IsStockScreen));
             RaisePropertyChanged(nameof(IsFiscalScreen));
             RaisePropertyChanged(nameof(IsSettingsScreen));
             RaisePropertyChanged(nameof(IsUsersScreen));
@@ -847,6 +911,7 @@ public sealed class MainViewModel : ObservableObject
         {
             SetProperty(ref _canManageCatalog, value);
             GoToCatalogCommand.RaiseCanExecuteChanged();
+            GoToStockCommand.RaiseCanExecuteChanged();
             GoToFiscalCommand.RaiseCanExecuteChanged();
             GoToSettingsCommand.RaiseCanExecuteChanged();
             RaisePropertyChanged(nameof(CatalogButtonVisibility));
@@ -863,6 +928,17 @@ public sealed class MainViewModel : ObservableObject
             GoToUsersCommand.RaiseCanExecuteChanged();
             RaisePropertyChanged(nameof(UsersButtonVisibility));
             RaisePropertyChanged(nameof(AdminSectionVisibility));
+        }
+    }
+
+    public bool CanViewDashboard
+    {
+        get => _canViewDashboard;
+        set
+        {
+            SetProperty(ref _canViewDashboard, value);
+            GoToDashboardCommand.RaiseCanExecuteChanged();
+            RaisePropertyChanged(nameof(DashboardButtonVisibility));
         }
     }
 
@@ -905,6 +981,7 @@ public sealed class MainViewModel : ObservableObject
 
     public string TicketQrVisibility => TicketQrImage is null ? "Collapsed" : "Visible";
 
+    public string DashboardButtonVisibility => CanViewDashboard ? "Visible" : "Collapsed";
     public string CatalogButtonVisibility => CanManageCatalog ? "Visible" : "Collapsed";
     public string UsersButtonVisibility => CanManageUsers ? "Visible" : "Collapsed";
     public string AdminSectionVisibility => CanManageCatalog || CanManageUsers ? "Visible" : "Collapsed";
@@ -1354,7 +1431,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Autentica o operador, libera as telas conforme o papel e abre o catálogo de venda.
+    /// Autentica o operador, libera as telas conforme o papel e abre o painel ou a venda.
     /// </summary>
     private async Task LoginAsync()
     {
@@ -1365,16 +1442,24 @@ public sealed class MainViewModel : ObservableObject
             IsCashOpen = result.HasOpenCashRegister;
             CanManageCatalog = result.Role is UserRole.Manager or UserRole.Administrator;
             CanManageUsers = result.Role is UserRole.Administrator;
+            CanViewDashboard = result.Role is UserRole.Manager or UserRole.Administrator;
             OperatorName = result.Name;
             TerminalLabel = $"{result.StoreName} · {result.TerminalCode}";
             Pin = string.Empty;
-            CurrentScreen = "Sale";
+            CurrentScreen = CanViewDashboard ? "Dashboard" : "Sale";
             StatusMessage = IsCashOpen
                 ? "Caixa já estava aberto. Pronto para vender."
                 : "Login ok. Caixa fechado. A abertura é opcional; vendas exigem caixa aberto.";
             ShowCashOpenPanel = false;
+            _modoDelivery = await _configuracaoService.ObterModoDeliveryAsync();
+            RaisePropertyChanged(nameof(ModoDelivery));
+            RaisePropertyChanged(nameof(GravarComoPedidoVisivel));
+            GoToOrdersCommand.RaiseCanExecuteChanged();
+            Pedidos.AplicarPreferencia(_session.CurrentUser?.PedidosEmBlocos == true);
             await LoadCatalogAsync();
             await TransmitirContingenciasAsync();
+            if (CanViewDashboard)
+                await Dashboard.CarregarAsync();
         }
         catch (DomainException ex)
         {
@@ -1394,11 +1479,17 @@ public sealed class MainViewModel : ObservableObject
         await _authService.LogoutAsync();
         await LiberarOrcamentosAsync();
         _formaSugeridaId = null;
+        _pedidoEfetivando = null;
+        _concluirComoPedido = false;
+        RaisePropertyChanged(nameof(GravarComoPedidoVisivel));
         IsAuthenticated = false;
         IsCashOpen = false;
         CanManageCatalog = false;
         CanManageUsers = false;
+        CanViewDashboard = false;
         CurrentScreen = "Sale";
+        Dashboard.Limpar();
+        Pedidos.AplicarPreferencia(false);
         Cart.Clear();
         PaymentLines.Clear();
         DiscountAmount = 0;
@@ -1419,6 +1510,28 @@ public sealed class MainViewModel : ObservableObject
         TodayTickets.Clear();
         CashMovements.Clear();
         RefreshCartTotals();
+    }
+
+    /// <summary>
+    /// Abre o painel do terminal, se o papel for gerente ou administrador.
+    /// </summary>
+    private async Task NavigateToDashboardAsync()
+    {
+        if (!CanViewDashboard)
+        {
+            StatusMessage = "Painel disponível só para gerente e administrador.";
+            return;
+        }
+
+        CurrentScreen = "Dashboard";
+        ShowCashOpenPanel = false;
+        ShowCashClosePanel = false;
+        ShowCashMovementPanel = false;
+        ShowTicketPanel = false;
+        ShowReprintPanel = false;
+        PaymentPanelVisibility = "Collapsed";
+        if (await Dashboard.CarregarAsync())
+            StatusMessage = "Painel do caixa.";
     }
 
     /// <summary>
@@ -1449,6 +1562,23 @@ public sealed class MainViewModel : ObservableObject
         PaymentPanelVisibility = "Collapsed";
         await Catalog.LoadAsync();
         StatusMessage = "Cadastro de produtos e categorias.";
+    }
+
+    private Task NavigateToStockAsync()
+    {
+        if (!CanManageCatalog)
+        {
+            StatusMessage = "Sem permissão para gerenciar o catálogo.";
+            return Task.CompletedTask;
+        }
+
+        CurrentScreen = "Stock";
+        ShowCashOpenPanel = false;
+        ShowCashClosePanel = false;
+        ShowCashMovementPanel = false;
+        PaymentPanelVisibility = "Collapsed";
+        StatusMessage = "Ajuste de estoque.";
+        return Task.CompletedTask;
     }
 
     private async Task NavigateToFiscalAsync()
@@ -1538,6 +1668,20 @@ public sealed class MainViewModel : ObservableObject
         PaymentPanelVisibility = "Collapsed";
         await History.InitializeAsync();
         StatusMessage = "Histórico de vendas.";
+    }
+
+    private Task NavigateToOrdersAsync()
+    {
+        CurrentScreen = "Orders";
+        ShowCashOpenPanel = false;
+        ShowCashClosePanel = false;
+        ShowCashMovementPanel = false;
+        ShowTicketPanel = false;
+        ShowReprintPanel = false;
+        PaymentPanelVisibility = "Collapsed";
+        Pedidos.Ligar();
+        StatusMessage = "Pedidos do dia.";
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -2467,6 +2611,9 @@ public sealed class MainViewModel : ObservableObject
         SurchargeAmount = 0;
         PaymentLines.Clear();
         _formaSugeridaId = null;
+        _pedidoEfetivando = null;
+        _concluirComoPedido = false;
+        RaisePropertyChanged(nameof(GravarComoPedidoVisivel));
         RefreshCartTotals();
         ClosePaymentMethodPanel();
         PaymentPanelVisibility = "Collapsed";
@@ -2776,6 +2923,16 @@ public sealed class MainViewModel : ObservableObject
         && IsDiscountClearedForPayment;
 
     /// <summary>
+    /// Libera gravar como pedido sem forma, ou com as formas que já fecham o total.
+    /// </summary>
+    private bool CanSaveAsOrder() =>
+        !_nfceEnvioEmAndamento
+        && _pedidoEfetivando is null
+        && Cart.Count > 0
+        && IsDiscountClearedForPayment
+        && (PaymentLines.Count == 0 || CanSavePayment());
+
+    /// <summary>
     /// Avisa quando as formas já lançadas passam do total depois de um ajuste.
     /// </summary>
     private void NotifyAllocationDrift()
@@ -2791,6 +2948,290 @@ public sealed class MainViewModel : ObservableObject
     {
         OpenPaymentMethodCommand.RaiseCanExecuteChanged();
         SavePaymentCommand.RaiseCanExecuteChanged();
+        SaveAsOrderCommand.RaiseCanExecuteChanged();
+        ConfirmarPedidoCommand.RaiseCanExecuteChanged();
+        RaisePropertyChanged(nameof(PedidoPainelLegenda));
+    }
+
+    private void DefinirModoDelivery(bool ligado)
+    {
+        _modoDelivery = ligado;
+        RaisePropertyChanged(nameof(ModoDelivery));
+        RaisePropertyChanged(nameof(GravarComoPedidoVisivel));
+        GoToOrdersCommand.RaiseCanExecuteChanged();
+        if (!ligado && CurrentScreen == "Orders")
+            CurrentScreen = "Sale";
+    }
+
+    public bool PedidoPainelVisivel
+    {
+        get => _pedidoPainelVisivel;
+        set => SetProperty(ref _pedidoPainelVisivel, value);
+    }
+
+    public bool PedidoEntrega
+    {
+        get => _pedidoEntrega;
+        set
+        {
+            if (!SetProperty(ref _pedidoEntrega, value))
+                return;
+            RaisePropertyChanged(nameof(PedidoRetirada));
+        }
+    }
+
+    public bool PedidoRetirada
+    {
+        get => !_pedidoEntrega;
+        set
+        {
+            if (value)
+                PedidoEntrega = false;
+        }
+    }
+
+    public string PedidoEndereco
+    {
+        get => _pedidoEndereco;
+        set => SetProperty(ref _pedidoEndereco, value);
+    }
+
+    public string PedidoTelefone
+    {
+        get => _pedidoTelefone;
+        set => SetProperty(ref _pedidoTelefone, value);
+    }
+
+    public string PedidoObservacao
+    {
+        get => _pedidoObservacao;
+        set => SetProperty(ref _pedidoObservacao, value);
+    }
+
+    public string PedidoPainelLegenda => CanSavePayment()
+        ? "A venda conclui agora. O pedido nasce recebido e pago."
+        : "O pedido nasce recebido e pendente. A venda fica para quando o pagamento fechar.";
+
+    private void AbrirPainelPedido()
+    {
+        if (!CanSaveAsOrder())
+        {
+            StatusMessage = PaymentLines.Count > 0
+                ? "Complete o pagamento ou remova a forma antes de gravar o pedido."
+                : "Autorize o desconto antes de gravar o pedido.";
+            return;
+        }
+
+        PedidoEntrega = true;
+        PedidoEndereco = string.Empty;
+        PedidoTelefone = string.Empty;
+        PedidoObservacao = string.Empty;
+        RaisePropertyChanged(nameof(PedidoPainelLegenda));
+        PedidoPainelVisivel = true;
+    }
+
+    private async Task ConfirmarPedidoAsync()
+    {
+        if (PedidoEntrega && string.IsNullOrWhiteSpace(PedidoEndereco))
+        {
+            StatusMessage = "Entrega exige endereço.";
+            return;
+        }
+
+        if (CanSavePayment())
+        {
+            PedidoPainelVisivel = false;
+            _concluirComoPedido = true;
+            await CompleteSaleAsync(PaymentLines.Select(ToDraft).ToList());
+            return;
+        }
+
+        if (!CanSaveAsOrder())
+            return;
+
+        try
+        {
+            var pedidoRemoto = MontarPedidoPendente();
+            await AplicarCicloAsync(pedidoRemoto);
+            var pedido = await _pedidosQuadro.CriarAsync(pedidoRemoto);
+            PedidoPainelVisivel = false;
+            await ClearCartAsync();
+            _clienteId = null;
+            _clienteNome = null;
+            _vendedorId = null;
+            _vendedorNome = null;
+            DiscountAuthorizerPin = string.Empty;
+            CpfConsumidor = string.Empty;
+            RaisePropertyChanged(nameof(ClienteBotao));
+            RaisePropertyChanged(nameof(VendedorBotao));
+            await NavigateToOrdersAsync();
+            StatusMessage = $"Pedido {pedido.Numero} gravado. Pagamento pendente.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+        }
+    }
+
+    private PedidoRemoto MontarPedidoPendente()
+    {
+        var cart = Cart.ToList();
+        return new PedidoRemoto
+        {
+            LojaId = _session.CurrentStore?.Id ?? Guid.Empty,
+            Canal = CanalPedido.Loja,
+            TipoEntrega = PedidoEntrega ? TipoEntregaPedido.Entrega : TipoEntregaPedido.Retirada,
+            Pagamento = SituacaoPagamentoPedido.Pendente,
+            ClienteId = _clienteId,
+            ClienteNome = _clienteNome,
+            VendedorId = _vendedorId,
+            VendedorNome = _vendedorNome,
+            Telefone = string.IsNullOrWhiteSpace(PedidoTelefone) ? null : PedidoTelefone.Trim(),
+            Endereco = string.IsNullOrWhiteSpace(PedidoEndereco) ? null : PedidoEndereco.Trim(),
+            Observacao = string.IsNullOrWhiteSpace(PedidoObservacao) ? null : PedidoObservacao.Trim(),
+            Desconto = DiscountAmount + cart.Sum(item => item.DiscountAmount),
+            Acrescimo = SurchargeAmount,
+            Itens = cart.Select(item => new PedidoItemRemoto
+            {
+                ProductId = item.ProductId,
+                ProductName = item.ProductName,
+                ProductSku = item.ProductSku,
+                Quantity = item.Quantity,
+                UnitPrice = item.UnitPrice,
+                DiscountAmount = item.DiscountAmount
+            }).ToList()
+        };
+    }
+
+    private async Task<bool> RegistrarPedidoDaVendaAsync(SaleSummaryDto sale, IReadOnlyList<CartItemDto> cart)
+    {
+        var efetivar = _pedidoEfetivando;
+        var criar = _concluirComoPedido;
+        if (efetivar is null && !criar)
+            return false;
+
+        var formaId = PaymentLines.FirstOrDefault()?.FormaPagamentoId;
+        var forma = string.Join(" · ", PaymentLines.Select(item => item.MethodLabel).Distinct());
+        var caixa = _session.OpenCashRegister?.Id;
+        if (efetivar is not null)
+        {
+            await _pedidosQuadro.EfetivarAsync(efetivar, new PagamentoPedido
+            {
+                SaleId = sale.Id,
+                Ticket = sale.TicketNumber,
+                FormaPagamentoId = formaId,
+                FormaPagamentoDescricao = forma,
+                CashRegisterId = caixa
+            });
+            return true;
+        }
+
+        var loja = _session.CurrentStore?.Id ?? Guid.Empty;
+        var novo = new PedidoRemoto
+        {
+            LojaId = loja,
+            Canal = CanalPedido.Loja,
+            TipoEntrega = PedidoEntrega ? TipoEntregaPedido.Entrega : TipoEntregaPedido.Retirada,
+            Pagamento = SituacaoPagamentoPedido.Pago,
+            ClienteId = _clienteId,
+            ClienteNome = _clienteNome,
+            VendedorId = _vendedorId,
+            VendedorNome = _vendedorNome,
+            Telefone = string.IsNullOrWhiteSpace(PedidoTelefone) ? null : PedidoTelefone.Trim(),
+            Endereco = string.IsNullOrWhiteSpace(PedidoEndereco) ? null : PedidoEndereco.Trim(),
+            Observacao = string.IsNullOrWhiteSpace(PedidoObservacao) ? null : PedidoObservacao.Trim(),
+            Desconto = DiscountAmount + cart.Sum(item => item.DiscountAmount),
+            Acrescimo = SurchargeAmount,
+            FormaPagamentoId = formaId,
+            FormaPagamentoDescricao = forma,
+            SaleId = sale.Id,
+            Ticket = sale.TicketNumber,
+            CashRegisterId = caixa,
+            Itens = cart.Select(item => new PedidoItemRemoto
+            {
+                ProductId = item.ProductId,
+                ProductName = item.ProductName,
+                ProductSku = item.ProductSku,
+                Quantity = item.Quantity,
+                UnitPrice = item.UnitPrice,
+                DiscountAmount = item.DiscountAmount
+            }).ToList()
+        };
+        await AplicarCicloAsync(novo);
+        await _pedidosQuadro.CriarAsync(novo);
+        return true;
+    }
+
+    private async Task AplicarCicloAsync(PedidoRemoto pedido)
+    {
+        var caixa = _session.OpenCashRegister;
+        if (caixa is null)
+            return;
+
+        pedido.CashRegisterId = caixa.Id;
+        var sessoes = await _cashRegisterService.ListSessionsAsync();
+        var abertura = caixa.OpenedAt.ToLocalTime().Date;
+        var doDia = sessoes
+            .Where(item => item.OpenedAt.ToLocalTime().Date == abertura)
+            .OrderBy(item => item.OpenedAt)
+            .ToList();
+        var posicao = 0;
+        for (var i = 0; i < doDia.Count; i++)
+        {
+            if (doDia[i].Id == caixa.Id)
+            {
+                posicao = i + 1;
+                break;
+            }
+        }
+
+        pedido.IndiceCiclo = posicao == 0 ? 1 : posicao;
+        pedido.DiaCiclo = Math.Max(1, (DateTime.Today - abertura).Days + 1);
+    }
+
+    private async Task AbrirPedidoNoPdvAsync(PedidoRemoto pedido)
+    {
+        if (!IsCashOpen)
+        {
+            StatusMessage = "Abra o caixa antes de efetivar o pedido.";
+            ShowCashOpenPanel = true;
+            return;
+        }
+
+        Cart.Clear();
+        foreach (var item in pedido.Itens)
+        {
+            var linha = new CartLineViewModel
+            {
+                ProductId = item.ProductId,
+                ProductName = item.ProductName,
+                ProductSku = item.ProductSku,
+                UnitPrice = item.UnitPrice,
+                Quantity = item.Quantity,
+                DiscountAmount = item.DiscountAmount
+            };
+            MarcarLinha(linha);
+            Cart.Add(linha);
+        }
+
+        _clienteId = pedido.ClienteId;
+        _clienteNome = pedido.ClienteNome;
+        _vendedorId = pedido.VendedorId;
+        _vendedorNome = pedido.VendedorNome;
+        RaisePropertyChanged(nameof(ClienteBotao));
+        RaisePropertyChanged(nameof(VendedorBotao));
+        var descontoItens = pedido.Itens.Sum(item => item.DiscountAmount);
+        DiscountAmount = Math.Max(0, pedido.Desconto - descontoItens);
+        SurchargeAmount = pedido.Acrescimo;
+        _formaSugeridaId = pedido.FormaPagamentoId;
+        _pedidoEfetivando = pedido;
+        RaisePropertyChanged(nameof(GravarComoPedidoVisivel));
+        SaveAsOrderCommand.RaiseCanExecuteChanged();
+        RefreshCartTotals();
+        CurrentScreen = "Sale";
+        StartPayment();
+        StatusMessage = $"Pedido {pedido.Numero} na efetivação.";
+        await Task.CompletedTask;
     }
 
     /// <summary>
@@ -2855,7 +3296,20 @@ public sealed class MainViewModel : ObservableObject
                 $"Ticket {sale.TicketNumber} · {sale.Total:C}" +
                 (sale.ChangeAmount > 0 ? $" · Troco {sale.ChangeAmount:C}" : string.Empty);
 
+            var pedidoCriado = false;
+            try
+            {
+                pedidoCriado = await RegistrarPedidoDaVendaAsync(sale, cart);
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Venda concluída. O pedido não entrou no quadro: {ex.Message}";
+            }
+
             _formaSugeridaId = null;
+            _pedidoEfetivando = null;
+            _concluirComoPedido = false;
+            RaisePropertyChanged(nameof(GravarComoPedidoVisivel));
             await ProcessarFilaOrcamentosAsync();
             Cart.Clear();
             PaymentLines.Clear();
@@ -2875,6 +3329,8 @@ public sealed class MainViewModel : ObservableObject
             StatusMessage = $"Venda concluída: {LastTicketInfo}";
             await ReloadProductsNowAsync();
             await ShowTicketAsync(sale.Id, isReprint: false);
+            if (pedidoCriado)
+                await NavigateToOrdersAsync();
             if (emitirCupom)
             {
                 NfceEnvioMensagem = "Imprimindo o cupom";
@@ -2883,6 +3339,7 @@ public sealed class MainViewModel : ObservableObject
         }
         catch (DomainException ex)
         {
+            _concluirComoPedido = false;
             _filaOrcamentos.DevolverAssumidos(assumidos);
             DefinirEnvioNfce(false);
             StatusMessage = ex.Message;
@@ -2890,6 +3347,7 @@ public sealed class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            _concluirComoPedido = false;
             _filaOrcamentos.DevolverAssumidos(assumidos);
             DefinirEnvioNfce(false);
             StatusMessage = ex.Message;
@@ -2908,6 +3366,8 @@ public sealed class MainViewModel : ObservableObject
             NfceEnvioMensagem = mensagem;
         RaisePropertyChanged(nameof(NfceEnvioVisivel));
         SavePaymentCommand.RaiseCanExecuteChanged();
+        SaveAsOrderCommand.RaiseCanExecuteChanged();
+        ConfirmarPedidoCommand.RaiseCanExecuteChanged();
     }
 
     /// <summary>

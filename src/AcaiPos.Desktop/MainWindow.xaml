@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AcaiPos.Desktop.ViewModels"
+        xmlns:views="clr-namespace:AcaiPos.Desktop.Views"
         xmlns:behaviors="clr-namespace:AcaiPos.Desktop.Behaviors"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="ONE PDV"
@@ -142,6 +143,22 @@
                         <StackPanel>
                             <TextBlock Text="OPERAÇÃO" Style="{StaticResource MutedText}" FontSize="12" FontWeight="SemiBold" Margin="8,8,0,4"
                                        Visibility="{Binding NavLabelVisibility}"/>
+                            <Button Command="{Binding GoToDashboardCommand}" ToolTip="Painel" Visibility="{Binding DashboardButtonVisibility}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE9D2;" Style="{StaticResource NavIcon}"/>
+                                    <TextBlock Text="Painel" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="{Binding NavLabelVisibility}"/>
+                                </StackPanel>
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource NavRailItemButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDashboardScreen}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                             <Button Command="{Binding GoToSaleCommand}" ToolTip="Venda">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE719;" Style="{StaticResource NavIcon}"/>
@@ -151,6 +168,23 @@
                                     <Style TargetType="Button" BasedOn="{StaticResource NavRailItemButton}">
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsSaleScreen}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button Command="{Binding GoToOrdersCommand}" ToolTip="Pedidos"
+                                    Visibility="{Binding ModoDelivery, Converter={StaticResource BoolToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE7B8;" Style="{StaticResource NavIcon}"/>
+                                    <TextBlock Text="Pedidos" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="{Binding NavLabelVisibility}"/>
+                                </StackPanel>
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource NavRailItemButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOrdersScreen}" Value="True">
                                                 <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
                                                 <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
                                             </DataTrigger>
@@ -249,6 +283,22 @@
                                         <Style TargetType="Button" BasedOn="{StaticResource NavRailItemButton}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsCatalogScreen}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Command="{Binding GoToStockCommand}" Visibility="{Binding CatalogButtonVisibility}" ToolTip="Estoque">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE7BF;" Style="{StaticResource NavIcon}"/>
+                                        <TextBlock Text="Estoque" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="{Binding NavLabelVisibility}"/>
+                                    </StackPanel>
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource NavRailItemButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsStockScreen}" Value="True">
                                                     <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
                                                     <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
                                                 </DataTrigger>
@@ -794,6 +844,12 @@
                 </Border>
             </Grid>
 
+            <views:DashboardView Grid.Row="1" DataContext="{Binding Dashboard}"
+                                 Visibility="{Binding DataContext.DashboardScreenVisibility, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"/>
+
+            <views:PedidosView Grid.Row="1" DataContext="{Binding Pedidos}"
+                               Visibility="{Binding DataContext.OrdersScreenVisibility, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"/>
+
             <!-- Catalog management -->
             <Grid Grid.Row="1" Margin="16" Visibility="{Binding DataContext.CatalogScreenVisibility, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" DataContext="{Binding Catalog}">
                 <Grid.Resources>
@@ -973,9 +1029,11 @@
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="4" Margin="6,0,0,0">
                                                     <TextBlock Text="Estoque" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                                    <TextBox Text="{Binding ProductStock, UpdateSourceTrigger=LostFocus, StringFormat=0.###}" Style="{StaticResource ProductFieldTextBox}"
-                                                             behaviors:NumericKeypad.IsEnabled="True"
-                                                             behaviors:EntradaDecimal.IsEnabled="True"/>
+                                                    <TextBox Text="{Binding ProductStock, Mode=OneWay, StringFormat=0.###}" Style="{StaticResource ProductFieldTextBox}" IsReadOnly="True"/>
+                                                    <Button Content="Ajustar estoque" Margin="0,6,0,0"
+                                                            Style="{StaticResource ProductCompactGhostButton}"
+                                                            IsEnabled="{Binding PodeAjustarEstoque}"
+                                                            Command="{Binding AbrirAjusteCommand}"/>
                                                 </StackPanel>
                                             </Grid>
                                         </StackPanel>
@@ -1244,6 +1302,279 @@
                         </ScrollViewer>
                     </Border>
                 </Grid>
+
+                <Border Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="20" Background="#CC0F1419" Visibility="{Binding AjusteVisivel}">
+                    <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="24" Width="560"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="Ajustar estoque" Style="{StaticResource TitleText}" FontSize="24" VerticalAlignment="Center"/>
+                                <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                        Style="{StaticResource GhostTouchButton}" Padding="14,8" Margin="0"
+                                        Command="{Binding FecharAjusteCommand}"/>
+                            </Grid>
+                            <TextBlock Text="{Binding ProductName}" Style="{StaticResource MutedText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            <TextBlock Margin="0,4,0,0" Style="{StaticResource MutedText}">
+                                <Run Text="Saldo atual: "/>
+                                <Run Text="{Binding ProductStock, Mode=OneWay, StringFormat=0.###}"/>
+                            </TextBlock>
+
+                            <TextBlock Text="Quantidade" Style="{StaticResource MutedText}" Margin="0,14,0,6"/>
+                            <TextBox Text="{Binding AjusteQuantidade, UpdateSourceTrigger=LostFocus, StringFormat=0.###}" Style="{StaticResource ProductFieldTextBox}"
+                                     behaviors:NumericKeypad.IsEnabled="True"
+                                     behaviors:EntradaDecimal.IsEnabled="True"/>
+
+                            <TextBlock Text="Tipo" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Entrada" MinWidth="120" Command="{Binding DefinirEntradaCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ProductCompactGhostButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding EntradaSelecionada}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="Saída" MinWidth="120" Command="{Binding DefinirSaidaCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ProductCompactGhostButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding EntradaSelecionada}" Value="False">
+                                                    <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+
+                            <TextBlock Text="Zerar saldos negativos antes da operação" Style="{StaticResource MutedText}" Margin="0,12,0,6" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Ligado" MinWidth="120" Command="{Binding LigarZeragemCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ProductCompactGhostButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ZeragemLigada}" Value="True">
+                                                    <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Content="Desligado" MinWidth="120" Command="{Binding DesligarZeragemCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ProductCompactGhostButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ZeragemLigada}" Value="False">
+                                                    <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                    <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+
+                            <TextBlock Text="Motivo" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                            <TextBox Text="{Binding AjusteMotivo, UpdateSourceTrigger=PropertyChanged}" MaxLength="30" Style="{StaticResource ProductFieldTextBox}"
+                                     behaviors:AlphaKeypad.IsEnabled="True"/>
+                            <TextBlock Text="Detalhes / observações" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                            <TextBox Text="{Binding AjusteObservacao, UpdateSourceTrigger=PropertyChanged}" MaxLength="250"
+                                     Style="{StaticResource FieldTextBox}" Height="64" Padding="10,6" FontSize="13"
+                                     TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top"
+                                     behaviors:AlphaKeypad.IsEnabled="True"/>
+                            <TextBlock Text="{Binding AjusteMensagem}" Style="{StaticResource MutedText}" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                            <Button Content="CONFIRMAR AJUSTE" Style="{StaticResource ProductCompactPrimaryButton}" HorizontalAlignment="Stretch" Margin="0,12,0,0"
+                                    Command="{Binding ConfirmarAjusteCommand}"/>
+                        </StackPanel>
+                    </Border>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="16" DataContext="{Binding Estoque}"
+                  Visibility="{Binding DataContext.StockScreenVisibility, RelativeSource={RelativeSource AncestorType={x:Type Window}}}">
+                <Grid.Resources>
+                    <Style x:Key="EstoqueCampo" TargetType="TextBox" BasedOn="{StaticResource FieldTextBox}">
+                        <Setter Property="Height" Value="36"/>
+                        <Setter Property="MinHeight" Value="36"/>
+                        <Setter Property="Padding" Value="10,0"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    </Style>
+                </Grid.Resources>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,10">
+                    <TextBlock Text="Ajuste de estoque" Style="{StaticResource TitleText}" FontSize="24"/>
+                    <TextBlock Text="{Binding Mensagem}" Style="{StaticResource MutedText}" HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="340"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Background="{StaticResource BrushBgPanel}" CornerRadius="16" Padding="12" Margin="0,0,12,0">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Content="Buscar" Style="{StaticResource GhostTouchButton}" Height="36" MinHeight="36" Padding="12,0" Margin="8,0,0,0"
+                                        Command="{Binding BuscarCommand}"/>
+                                <TextBox Text="{Binding Busca, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EstoqueCampo}"
+                                         behaviors:AlphaKeypad.IsEnabled="True"/>
+                            </DockPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Resultados}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                                                    <TextBlock Style="{StaticResource MutedText}" FontSize="12">
+                                                        <Run Text="{Binding Sku, Mode=OneWay}"/>
+                                                        <Run Text=" · "/>
+                                                        <Run Text="{Binding StockQuantity, Mode=OneWay, StringFormat=0.###}"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Content="Incluir" Style="{StaticResource GhostTouchButton}" Height="34" MinHeight="34" Padding="10,0" Margin="8,0,0,0"
+                                                        Command="{Binding DataContext.AdicionarCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="{StaticResource BrushBgPanel}" CornerRadius="16" Padding="14">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                <TextBlock Text="Tipo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Entrada" MinWidth="120" Height="36" Command="{Binding DefinirEntradaCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                                                <Setter Property="Height" Value="36"/>
+                                                <Setter Property="MinHeight" Value="36"/>
+                                                <Setter Property="Padding" Value="12,0"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding EntradaSelecionada}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="Saída" MinWidth="120" Margin="8,0,0,0" Command="{Binding DefinirSaidaCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                                                <Setter Property="Height" Value="36"/>
+                                                <Setter Property="MinHeight" Value="36"/>
+                                                <Setter Property="Padding" Value="12,0"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding EntradaSelecionada}" Value="False">
+                                                        <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                                <TextBlock Text="Zerar saldos negativos antes da operação" Style="{StaticResource MutedText}" Margin="0,10,0,6"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Ligado" MinWidth="120" Command="{Binding LigarZeragemCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                                                <Setter Property="Height" Value="36"/>
+                                                <Setter Property="MinHeight" Value="36"/>
+                                                <Setter Property="Padding" Value="12,0"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ZeragemLigada}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="Desligado" MinWidth="120" Margin="8,0,0,0" Command="{Binding DesligarZeragemCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                                                <Setter Property="Height" Value="36"/>
+                                                <Setter Property="MinHeight" Value="36"/>
+                                                <Setter Property="Padding" Value="12,0"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ZeragemLigada}" Value="False">
+                                                        <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                        <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="Motivo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                        <TextBox Text="{Binding Motivo, UpdateSourceTrigger=PropertyChanged}" MaxLength="30" Style="{StaticResource EstoqueCampo}"
+                                                 behaviors:AlphaKeypad.IsEnabled="True"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Detalhes / observações" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                        <TextBox Text="{Binding Observacao, UpdateSourceTrigger=PropertyChanged}" MaxLength="250"
+                                                 Style="{StaticResource FieldTextBox}" Height="36" Padding="10,6" FontSize="13"
+                                                 behaviors:AlphaKeypad.IsEnabled="True"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Button Content="CONFIRMAR OPERAÇÃO" Style="{StaticResource PrimaryTouchButton}" Height="44" MinHeight="44" Margin="0,12,0,0"
+                                        Command="{Binding ConfirmarCommand}"/>
+                            </StackPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Linhas}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="140"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Nome}" TextWrapping="Wrap"/>
+                                                    <TextBlock Style="{StaticResource MutedText}" FontSize="12">
+                                                        <Run Text="Saldo "/>
+                                                        <Run Text="{Binding SaldoTexto}"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <TextBox Grid.Column="1" Text="{Binding QuantidadeTexto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EstoqueCampo}"
+                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                         behaviors:EntradaDecimal.IsEnabled="True"/>
+                                                <Button Grid.Column="2" Content="Tirar" Margin="8,0,0,0" Style="{StaticResource GhostTouchButton}" Height="36" MinHeight="36" Padding="8,0"
+                                                        Command="{Binding DataContext.RemoverCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Grid>
             </Grid>
 
             <!-- Fiscal configuration -->
@@ -1461,6 +1792,17 @@
                                     <CheckBox Content="Desconto do item" Style="{StaticResource FieldCheckBox}"
                                               IsChecked="{Binding PermitirDescontoItem, Mode=TwoWay}"/>
                                     <TextBlock Text="Desmarque para esconder o desconto da linha. Ligado, ainda depende da permissão do operador."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,0"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander Style="{StaticResource SettingsSection}" IsExpanded="True">
+                                <Expander.Header>
+                                    <TextBlock Text="Pedidos" FontSize="18" FontWeight="SemiBold"/>
+                                </Expander.Header>
+                                <StackPanel>
+                                    <CheckBox Content="Modo delivery" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding ModoDelivery, Mode=TwoWay}"/>
+                                    <TextBlock Text="Mostra Pedidos e o botão Gravar como Pedido na efetivação."
                                                Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,0"/>
                                 </StackPanel>
                             </Expander>
@@ -2634,8 +2976,38 @@
                                     Command="{Binding OpenPaymentMethodCommand}"/>
                             <Button Content="Gravar" Style="{StaticResource PrimaryTouchButton}" Height="64" Margin="0,8,0,0"
                                     Command="{Binding SavePaymentCommand}"/>
+                            <Button Content="Gravar como Pedido" Style="{StaticResource TouchButton}" Height="64" Margin="0,8,0,0"
+                                    Command="{Binding SaveAsOrderCommand}"
+                                    Visibility="{Binding GravarComoPedidoVisivel, Converter={StaticResource BoolToVis}}"/>
                         </StackPanel>
                     </ScrollViewer>
+                </Border>
+            </Border>
+
+            <Border Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="45" Background="#CC0F1419"
+                    Visibility="{Binding PedidoPainelVisivel, Converter={StaticResource BoolToVis}}">
+                <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="28" Width="520"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel>
+                        <TextBlock Text="Gravar como pedido" Style="{StaticResource TitleText}" FontSize="28"/>
+                        <TextBlock Text="{Binding PedidoPainelLegenda}" Style="{StaticResource MutedText}" Margin="0,8,0,16" TextWrapping="Wrap"/>
+                        <RadioButton Content="Entrega" GroupName="TipoPedido" Style="{StaticResource SettingsRadio}" IsChecked="{Binding PedidoEntrega}"/>
+                        <RadioButton Content="Retirada" GroupName="TipoPedido" Style="{StaticResource SettingsRadio}" IsChecked="{Binding PedidoRetirada}"/>
+                        <TextBlock Text="Endereço" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                        <TextBox Text="{Binding PedidoEndereco, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                        <TextBlock Text="Telefone" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                        <TextBox Text="{Binding PedidoTelefone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                        <TextBlock Text="Observação" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                        <TextBox Text="{Binding PedidoObservacao, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                        <Grid Margin="0,20,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Content="Voltar" Style="{StaticResource GhostTouchButton}" Height="56" Command="{Binding CancelarPedidoPainelCommand}"/>
+                            <Button Grid.Column="1" Content="Gravar pedido" Style="{StaticResource PrimaryTouchButton}" Height="56" Command="{Binding ConfirmarPedidoCommand}"/>
+                        </Grid>
+                    </StackPanel>
                 </Border>
             </Border>
 

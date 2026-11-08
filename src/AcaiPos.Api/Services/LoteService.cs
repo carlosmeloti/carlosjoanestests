@@ -266,7 +266,10 @@ public sealed class LoteService : ILoteService
                 movimento.OccurredAt ?? agora,
                 movimento.CreatedAt ?? agora,
                 movimento.UpdatedAt ?? agora,
-                movimento.DeletedAt));
+                movimento.DeletedAt,
+                movimento.Observacao,
+                movimento.OperacaoId,
+                movimento.MovimentoManualId));
             if (movimento.DeletedAt is null)
                 await SomarDeltaDoProdutoAsync(storeId, movimento.ProductId, movimento.Quantity, cancellationToken);
             return;
@@ -284,7 +287,10 @@ public sealed class LoteService : ILoteService
             movimento.OccurredAt ?? agora,
             movimento.CreatedAt ?? existente.CreatedAt,
             movimento.UpdatedAt ?? agora,
-            movimento.DeletedAt);
+            movimento.DeletedAt,
+            movimento.Observacao,
+            movimento.OperacaoId,
+            movimento.MovimentoManualId);
     }
 
     private async Task SomarDeltaDoProdutoAsync(

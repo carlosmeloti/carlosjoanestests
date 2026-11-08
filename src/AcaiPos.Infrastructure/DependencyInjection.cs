@@ -48,6 +48,8 @@ public static class DependencyInjection
         await MigrateInscricaoTerminalAsync(db);
         await MigratePessoasAsync(db);
         await MigrateUsuariosAsync(db);
+        await MigratePedidosAsync(db);
+        await MigrateEstoqueManualAsync(db);
         await SeedAsync(db, hasher);
     }
 
@@ -107,6 +109,29 @@ public static class DependencyInjection
             await ExecuteNonQueryAsync(
                 connection,
                 """ALTER TABLE "Sales" ADD COLUMN "SurchargeAmount" TEXT NOT NULL DEFAULT '0.0';""");
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+    }
+
+    private static async Task MigrateEstoqueManualAsync(PosDbContext db)
+    {
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync();
+
+        try
+        {
+            if (!await HasColumnAsync(connection, "StockMovements", "Observacao"))
+                await ExecuteNonQueryAsync(connection, """ALTER TABLE "StockMovements" ADD COLUMN "Observacao" TEXT NULL;""");
+            if (!await HasColumnAsync(connection, "StockMovements", "OperacaoId"))
+                await ExecuteNonQueryAsync(connection, """ALTER TABLE "StockMovements" ADD COLUMN "OperacaoId" TEXT NULL;""");
+            if (!await HasColumnAsync(connection, "StockMovements", "MovimentoManualId"))
+                await ExecuteNonQueryAsync(connection, """ALTER TABLE "StockMovements" ADD COLUMN "MovimentoManualId" TEXT NULL;""");
         }
         finally
         {
@@ -737,6 +762,7 @@ public static class DependencyInjection
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirSeletorCupomFiscal", "INTEGER NOT NULL DEFAULT 1");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "CupomFiscalLigado", "INTEGER NOT NULL DEFAULT 0");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "EnderecoHub", "TEXT NOT NULL DEFAULT ''");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "ModoDelivery", "INTEGER NOT NULL DEFAULT 0");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "NcmPadrao", "TEXT NOT NULL DEFAULT ''");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "CfopPadrao", "TEXT NOT NULL DEFAULT '5102'");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "OrigemPadrao", "INTEGER NOT NULL DEFAULT 0");
@@ -881,6 +907,85 @@ public static class DependencyInjection
         try
         {
             await AddColumnIfMissingAsync(connection, "Users", "Permissoes", "TEXT NULL");
+            await AddColumnIfMissingAsync(connection, "Users", "PedidosEmBlocos", "INTEGER NOT NULL DEFAULT 0");
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+    }
+
+    private static async Task MigratePedidosAsync(PosDbContext db)
+    {
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync();
+
+        try
+        {
+            if (!await HasTableAsync(connection, "Pedidos"))
+            {
+                await ExecuteNonQueryAsync(
+                    connection,
+                    """
+                    CREATE TABLE "Pedidos" (
+                        "Id" TEXT NOT NULL CONSTRAINT "PK_Pedidos" PRIMARY KEY,
+                        "LojaId" TEXT NOT NULL,
+                        "Canal" INTEGER NOT NULL,
+                        "NomePlataforma" TEXT NULL,
+                        "IdExterno" TEXT NULL,
+                        "Numero" TEXT NOT NULL,
+                        "Status" INTEGER NOT NULL,
+                        "TipoEntrega" INTEGER NOT NULL,
+                        "ClienteId" TEXT NULL,
+                        "ClienteNome" TEXT NULL,
+                        "VendedorId" TEXT NULL,
+                        "VendedorNome" TEXT NULL,
+                        "Telefone" TEXT NULL,
+                        "Endereco" TEXT NULL,
+                        "Observacao" TEXT NULL,
+                        "Subtotal" TEXT NOT NULL,
+                        "Desconto" TEXT NOT NULL,
+                        "Acrescimo" TEXT NOT NULL,
+                        "Total" TEXT NOT NULL,
+                        "FormaPagamentoId" TEXT NULL,
+                        "FormaPagamentoDescricao" TEXT NULL,
+                        "Pagamento" INTEGER NOT NULL,
+                        "SaleId" TEXT NULL,
+                        "Ticket" TEXT NULL,
+                        "CashRegisterId" TEXT NULL,
+                        "EnvioPendente" INTEGER NOT NULL,
+                        "MotivoCancelamento" TEXT NULL,
+                        "CriadoEm" TEXT NOT NULL,
+                        "UpdatedAt" TEXT NOT NULL
+                    );
+                    """);
+                await ExecuteNonQueryAsync(connection, """CREATE INDEX "IX_Pedidos_CriadoEm" ON "Pedidos" ("CriadoEm");""");
+                await ExecuteNonQueryAsync(connection, """CREATE INDEX "IX_Pedidos_SaleId" ON "Pedidos" ("SaleId");""");
+            }
+
+            if (!await HasTableAsync(connection, "PedidoItens"))
+            {
+                await ExecuteNonQueryAsync(
+                    connection,
+                    """
+                    CREATE TABLE "PedidoItens" (
+                        "Id" TEXT NOT NULL CONSTRAINT "PK_PedidoItens" PRIMARY KEY,
+                        "PedidoId" TEXT NOT NULL,
+                        "ProductId" TEXT NOT NULL,
+                        "ProductName" TEXT NOT NULL,
+                        "ProductSku" TEXT NOT NULL,
+                        "Quantity" TEXT NOT NULL,
+                        "UnitPrice" TEXT NOT NULL,
+                        "DiscountAmount" TEXT NOT NULL,
+                        "Observacao" TEXT NULL,
+                        CONSTRAINT "FK_PedidoItens_Pedidos_PedidoId" FOREIGN KEY ("PedidoId") REFERENCES "Pedidos" ("Id") ON DELETE CASCADE
+                    );
+                    """);
+                await ExecuteNonQueryAsync(connection, """CREATE INDEX "IX_PedidoItens_PedidoId" ON "PedidoItens" ("PedidoId");""");
+            }
         }
         finally
         {

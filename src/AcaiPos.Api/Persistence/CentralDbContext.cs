@@ -134,6 +134,7 @@ public sealed class CentralDbContext : DbContext
             builder.Property(x => x.PreviousQuantity).HasPrecision(18, 3);
             builder.Property(x => x.ResultingQuantity).HasPrecision(18, 3);
             builder.Property(x => x.Reason).HasMaxLength(250).IsRequired();
+            builder.Property(x => x.Observacao).HasMaxLength(250);
             builder.Property(x => x.Type).HasConversion<int>();
             builder.Property(x => x.SyncStatus).HasConversion<int>();
             builder.Ignore(x => x.Product);

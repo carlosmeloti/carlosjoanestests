@@ -30,6 +30,8 @@ public interface IPosDbContext
     IQueryable<InscricaoTerminal> InscricoesTerminais { get; }
     IQueryable<Cliente> Clientes { get; }
     IQueryable<Vendedor> Vendedores { get; }
+    IQueryable<Pedido> Pedidos { get; }
+    IQueryable<PedidoItem> PedidoItens { get; }
 
     void Add<T>(T entity) where T : class;
     void Remove<T>(T entity) where T : class;

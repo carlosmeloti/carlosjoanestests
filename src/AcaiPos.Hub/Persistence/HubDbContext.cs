@@ -17,6 +17,8 @@ public sealed class HubDbContext : DbContext
     public DbSet<CursorDescida> Cursores => Set<CursorDescida>();
     public DbSet<Orcamento> Orcamentos => Set<Orcamento>();
     public DbSet<OrcamentoItem> ItensOrcamento => Set<OrcamentoItem>();
+    public DbSet<Pedido> Pedidos => Set<Pedido>();
+    public DbSet<PedidoItem> ItensPedido => Set<PedidoItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -85,6 +87,46 @@ public sealed class HubDbContext : DbContext
                 .HasForeignKey(x => x.OrcamentoId)
                 .OnDelete(DeleteBehavior.Cascade);
             builder.Navigation(x => x.Itens).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<Pedido>(builder =>
+        {
+            builder.ToTable("Pedidos");
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Canal).HasConversion<int>();
+            builder.Property(x => x.Status).HasConversion<int>();
+            builder.Property(x => x.TipoEntrega).HasConversion<int>();
+            builder.Property(x => x.Pagamento).HasConversion<int>();
+            builder.Property(x => x.Numero).HasMaxLength(40).IsRequired();
+            builder.Property(x => x.NomePlataforma).HasMaxLength(80);
+            builder.Property(x => x.ClienteNome).HasMaxLength(120);
+            builder.Property(x => x.VendedorNome).HasMaxLength(120);
+            builder.Property(x => x.Telefone).HasMaxLength(15);
+            builder.Property(x => x.Endereco).HasMaxLength(240);
+            builder.Property(x => x.Observacao).HasMaxLength(400);
+            builder.Property(x => x.FormaPagamentoDescricao).HasMaxLength(80);
+            builder.Property(x => x.Subtotal).HasPrecision(18, 2);
+            builder.Property(x => x.Desconto).HasPrecision(18, 2);
+            builder.Property(x => x.Acrescimo).HasPrecision(18, 2);
+            builder.Property(x => x.Total).HasPrecision(18, 2);
+            builder.HasMany(x => x.Itens)
+                .WithOne()
+                .HasForeignKey(x => x.PedidoId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Navigation(x => x.Itens).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<PedidoItem>(builder =>
+        {
+            builder.ToTable("PedidoItens");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.ProductName).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.ProductSku).HasMaxLength(40).IsRequired();
+            builder.Property(x => x.Quantity).HasPrecision(18, 3);
+            builder.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            builder.Property(x => x.DiscountAmount).HasPrecision(18, 2);
+            builder.Property(x => x.Observacao).HasMaxLength(240);
         });
 
         modelBuilder.Entity<OrcamentoItem>(builder =>
