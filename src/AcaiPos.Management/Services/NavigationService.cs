@@ -13,13 +13,73 @@ public sealed class NavigationService : INavigationService
     public void ShowMain()
     {
         var sessao = _services.GetRequiredService<SessaoAtual>();
-        Janela().Page = new MainPage(new MainViewModel(sessao));
+        var api = _services.GetRequiredService<ApiGestao>();
+        Janela().Page = new MainPage(new MainViewModel(sessao, api));
     }
 
     public void ShowUsuarios()
     {
         var usuarios = _services.GetRequiredService<UsuariosViewModel>();
         Janela().Page = new UsuariosPage(usuarios);
+    }
+
+    public void ShowClientes()
+    {
+        var clientes = _services.GetRequiredService<ClientesViewModel>();
+        Janela().Page = new ClientesPage(clientes);
+    }
+
+    public void ShowProdutos()
+    {
+        var produtos = _services.GetRequiredService<ProdutosViewModel>();
+        Janela().Page = new ProdutosPage(produtos);
+    }
+
+    public void ShowFornecedores()
+    {
+        var fornecedores = _services.GetRequiredService<FornecedoresViewModel>();
+        Janela().Page = new FornecedoresPage(fornecedores);
+    }
+
+    public void ShowFidelidade()
+    {
+        var fidelidade = _services.GetRequiredService<FidelidadeViewModel>();
+        Janela().Page = new FidelidadePage(fidelidade);
+    }
+
+    public void ShowFiscal()
+    {
+        var fiscal = _services.GetRequiredService<FiscalViewModel>();
+        Janela().Page = new FiscalPage(fiscal);
+    }
+
+    public void ShowEtiquetas()
+    {
+        var etiquetas = _services.GetRequiredService<EtiquetasViewModel>();
+        Janela().Page = new EtiquetasPage(etiquetas);
+    }
+
+    public void ShowImpressaoEtiquetas()
+    {
+        var impressao = _services.GetRequiredService<ImpressaoEtiquetaViewModel>();
+        Janela().Page = new ImpressaoEtiquetaPage(impressao);
+    }
+
+    public void ShowNotas(NotaFiscalViewModel? nota = null)
+    {
+        nota ??= _services.GetRequiredService<NotaFiscalViewModel>();
+        Janela().Page = new NotaFiscalPage(nota);
+    }
+
+    public void ShowItemNota(NotaFiscalViewModel nota, ItemNotaLinha linha)
+    {
+        var item = new ItemNotaViewModel(
+            nota,
+            linha,
+            _services.GetRequiredService<ApiGestao>(),
+            _services.GetRequiredService<SessaoAtual>(),
+            this);
+        Janela().Page = new ItemNotaPage(item);
     }
 
     private static Window Janela()

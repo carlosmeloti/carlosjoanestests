@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Windows.Media.Imaging;
 using AcaiPos.Application.Services;
+using AcaiPos.Desktop.Imagens;
 using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
 using Microsoft.Win32;
@@ -15,10 +17,108 @@ public sealed class PessoaCartaoViewModel
     public string? Documento { get; init; }
     public string? Telefone { get; init; }
     public string? TelefoneSecundario { get; init; }
+    public decimal Comissao { get; init; }
     public byte[]? FotoBytes { get; init; }
     public BitmapImage? Foto { get; init; }
     public string Inicial { get; init; } = "?";
     public string Contato { get; init; } = string.Empty;
+    public IReadOnlyList<EnderecoClienteDto> Enderecos { get; init; } = [];
+}
+
+public sealed class EnderecoClienteLinha : ObservableObject
+{
+    private readonly Action<EnderecoClienteLinha> _marcarEntrega;
+    private string _apelido = string.Empty;
+    private string _logradouro = string.Empty;
+    private string _numero = string.Empty;
+    private string _complemento = string.Empty;
+    private string _bairro = string.Empty;
+    private string _cidade = string.Empty;
+    private string _uf = string.Empty;
+    private string _cep = string.Empty;
+    private bool _entrega;
+
+    private readonly Action<string>? _avisar;
+
+    public EnderecoClienteLinha(Action<EnderecoClienteLinha> marcarEntrega, EnderecoClienteDto? origem = null, Action<string>? avisar = null)
+    {
+        _marcarEntrega = marcarEntrega;
+        _avisar = avisar;
+        BuscarCepCommand = new RelayCommand(async _ => await BuscarCepAsync());
+        if (origem is not null)
+        {
+            Id = origem.Id;
+            _apelido = origem.Apelido ?? string.Empty;
+            _logradouro = origem.Logradouro;
+            _numero = origem.Numero;
+            _complemento = origem.Complemento ?? string.Empty;
+            _bairro = origem.Bairro;
+            _cidade = origem.Cidade;
+            _uf = origem.Uf;
+            _cep = origem.Cep;
+            Ibge = origem.Ibge;
+            _entrega = origem.Entrega;
+        }
+
+        TiposEndereco = string.IsNullOrWhiteSpace(_apelido) || TiposPadrao.Contains(_apelido)
+            ? TiposPadrao
+            : [..TiposPadrao, _apelido];
+    }
+
+    private static readonly string[] TiposPadrao = ["Casa", "Trabalho", "Evento"];
+
+    public Guid Id { get; } = Guid.NewGuid();
+    public RelayCommand BuscarCepCommand { get; }
+    public IReadOnlyList<string> TiposEndereco { get; }
+
+    private async Task BuscarCepAsync()
+    {
+        try
+        {
+            var endereco = await new ConectividadeService().PesquisaEnderecoPorCep(Cep);
+            if (endereco is null)
+            {
+                _avisar?.Invoke("CEP não encontrado.");
+                return;
+            }
+
+            endereco.Aplicar(
+                valor => Logradouro = valor,
+                valor => Complemento = valor,
+                valor => Bairro = valor,
+                valor => Cidade = valor,
+                valor => Uf = valor);
+            Ibge = endereco.Ibge;
+            _avisar?.Invoke("Endereço localizado.");
+        }
+        catch (Exception ex)
+        {
+            _avisar?.Invoke(ex is DomainException dominio ? dominio.Message : "Não foi possível consultar o CEP.");
+        }
+    }
+
+    public string Apelido { get => _apelido; set => SetProperty(ref _apelido, value); }
+    public string Logradouro { get => _logradouro; set => SetProperty(ref _logradouro, value); }
+    public string Numero { get => _numero; set => SetProperty(ref _numero, value); }
+    public string Complemento { get => _complemento; set => SetProperty(ref _complemento, value); }
+    public string Bairro { get => _bairro; set => SetProperty(ref _bairro, value); }
+    public string Cidade { get => _cidade; set => SetProperty(ref _cidade, value); }
+    public string Uf { get => _uf; set => SetProperty(ref _uf, value); }
+    public string Cep { get => _cep; set => SetProperty(ref _cep, value); }
+    public string? Ibge { get; private set; }
+
+    public bool Entrega
+    {
+        get => _entrega;
+        set
+        {
+            if (!SetProperty(ref _entrega, value) || !value)
+                return;
+            _marcarEntrega(this);
+        }
+    }
+
+    public void LimparEntrega() => SetProperty(ref _entrega, false);
 }
 
 public sealed class PessoaPainelViewModel : ObservableObject
@@ -39,12 +139,14 @@ public sealed class PessoaPainelViewModel : ObservableObject
     private string _documento = string.Empty;
     private string _telefone = string.Empty;
     private string _telefoneSecundario = string.Empty;
+    private string _comissaoTexto = "0";
     private byte[]? _foto;
     private BitmapImage? _fotoAtual;
     private Guid? _editandoId;
     private int _pagina;
     private bool _temProxima;
     private bool _carregandoBusca;
+    private bool _listarTodos;
 
     public PessoaPainelViewModel(
         PessoaService pessoas,
@@ -60,6 +162,7 @@ public sealed class PessoaPainelViewModel : ObservableObject
         _limpar = limpar;
         Itens = [];
         BuscarCommand = new RelayCommand(async _ => await BuscarAsync());
+        TodosCommand = new RelayCommand(async _ => await ListarTodosAsync());
         NovoCommand = new RelayCommand(_ => AbrirFormulario(null));
         EditarCommand = new RelayCommand(p => AbrirFormulario(p as PessoaCartaoViewModel));
         EscolherCommand = new RelayCommand(p => Escolher(p as PessoaCartaoViewModel));
@@ -70,10 +173,20 @@ public sealed class PessoaPainelViewModel : ObservableObject
         AnteriorCommand = new RelayCommand(async _ => await MudarPaginaAsync(-1), _ => _pagina > 0);
         ProximoCommand = new RelayCommand(async _ => await MudarPaginaAsync(1), _ => _temProxima);
         CancelarEdicaoCommand = new RelayCommand(async _ => await VoltarListaAsync());
+        IncluirEnderecoCommand = new RelayCommand(_ => Enderecos.Add(new EnderecoClienteLinha(MarcarEntrega, avisar: _avisar)));
+        RemoverEnderecoCommand = new RelayCommand(p =>
+        {
+            if (p is EnderecoClienteLinha linha)
+                Enderecos.Remove(linha);
+        });
     }
 
     public ObservableCollection<PessoaCartaoViewModel> Itens { get; }
+    public ObservableCollection<EnderecoClienteLinha> Enderecos { get; } = [];
+    public RelayCommand IncluirEnderecoCommand { get; }
+    public RelayCommand RemoverEnderecoCommand { get; }
     public RelayCommand BuscarCommand { get; }
+    public RelayCommand TodosCommand { get; }
     public RelayCommand NovoCommand { get; }
     public RelayCommand EditarCommand { get; }
     public RelayCommand EscolherCommand { get; }
@@ -117,6 +230,7 @@ public sealed class PessoaPainelViewModel : ObservableObject
             if (!SetProperty(ref _busca, value) || _carregandoBusca)
                 return;
 
+            _listarTodos = false;
             _pagina = 0;
             _ = CarregarAsync();
         }
@@ -146,6 +260,14 @@ public sealed class PessoaPainelViewModel : ObservableObject
         set => SetProperty(ref _telefoneSecundario, value);
     }
 
+    public string ComissaoTexto
+    {
+        get => _comissaoTexto;
+        set => SetProperty(ref _comissaoTexto, value);
+    }
+
+    public bool EhVendedor => !_ehCliente;
+
     public BitmapImage? FotoAtual
     {
         get => _fotoAtual;
@@ -154,8 +276,8 @@ public sealed class PessoaPainelViewModel : ObservableObject
 
     public string PaginaTexto => $"Página {_pagina + 1}";
     public string TextoLimpar => _ehCliente ? "Sem cliente" : "Sem vendedor";
-    public string AvisoLista => _ehCliente && string.IsNullOrWhiteSpace(_busca)
-        ? "Busque por nome, documento ou telefone."
+    public string AvisoLista => _ehCliente && !_listarTodos && string.IsNullOrWhiteSpace(_busca)
+        ? "Digite o nome ou o telefone."
         : Itens.Count == 0 ? "Nenhuma pessoa encontrada." : string.Empty;
 
     public void AbrirCliente() => Abrir(true);
@@ -176,12 +298,14 @@ public sealed class PessoaPainelViewModel : ObservableObject
         Editando = false;
         EmLinhas = _linhas();
         _pagina = 0;
+        _listarTodos = false;
         _carregandoBusca = true;
         Busca = string.Empty;
         _carregandoBusca = false;
         Aberto = true;
         RaisePropertyChanged(nameof(TextoLimpar));
         RaisePropertyChanged(nameof(AvisoLista));
+        RaisePropertyChanged(nameof(EhVendedor));
         _ = CarregarAsync();
     }
 
@@ -193,7 +317,21 @@ public sealed class PessoaPainelViewModel : ObservableObject
 
     private async Task BuscarAsync()
     {
+        _listarTodos = false;
         _pagina = 0;
+        await CarregarAsync();
+    }
+
+    private async Task ListarTodosAsync()
+    {
+        if (!_ehCliente)
+            return;
+
+        _listarTodos = true;
+        _pagina = 0;
+        _carregandoBusca = true;
+        Busca = string.Empty;
+        _carregandoBusca = false;
         await CarregarAsync();
     }
 
@@ -209,7 +347,7 @@ public sealed class PessoaPainelViewModel : ObservableObject
         {
             EmLinhas = _linhas();
             var pagina = _ehCliente
-                ? await _pessoas.BuscarClientesAsync(Busca, _pagina)
+                ? await _pessoas.BuscarClientesAsync(Busca, _pagina, _listarTodos)
                 : await _pessoas.ListarVendedoresAsync(Busca, _pagina);
             Itens.Clear();
             foreach (var item in pagina.Itens)
@@ -234,8 +372,16 @@ public sealed class PessoaPainelViewModel : ObservableObject
         Documento = cartao?.Documento ?? string.Empty;
         Telefone = cartao?.Telefone ?? string.Empty;
         TelefoneSecundario = cartao?.TelefoneSecundario ?? string.Empty;
+        ComissaoTexto = (cartao?.Comissao ?? 0m).ToString("0.##", CultureInfo.GetCultureInfo("pt-BR"));
         _foto = cartao?.FotoBytes;
         FotoAtual = cartao?.Foto;
+        Enderecos.Clear();
+        if (_ehCliente)
+        {
+            foreach (var endereco in cartao?.Enderecos ?? [])
+                Enderecos.Add(new EnderecoClienteLinha(MarcarEntrega, endereco, _avisar));
+        }
+
         Editando = true;
     }
 
@@ -250,8 +396,8 @@ public sealed class PessoaPainelViewModel : ObservableObject
         try
         {
             var salva = _ehCliente
-                ? await _pessoas.SalvarClienteAsync(_editandoId, Nome, Documento, Telefone, TelefoneSecundario, _foto)
-                : await _pessoas.SalvarVendedorAsync(_editandoId, Nome, Documento, Telefone, TelefoneSecundario, _foto);
+                ? await _pessoas.SalvarClienteAsync(_editandoId, Nome, Documento, Telefone, TelefoneSecundario, _foto, EnderecosParaGravar())
+                : await _pessoas.SalvarVendedorAsync(_editandoId, Nome, Documento, Telefone, TelefoneSecundario, _foto, LerComissao(ComissaoTexto));
             _avisar(_ehCliente ? "Cliente gravado." : "Vendedor gravado.");
             Editando = false;
             _pagina = 0;
@@ -275,15 +421,16 @@ public sealed class PessoaPainelViewModel : ObservableObject
         if (dialogo.ShowDialog() != true)
             return;
 
-        var bytes = File.ReadAllBytes(dialogo.FileName);
-        if (bytes.Length > PessoaRegras.FotoMaxima)
+        try
         {
-            _avisar("A foto deve ter no máximo 256 KB.");
-            return;
+            var bytes = RedutorDeImagem.CaberNaFicha(File.ReadAllBytes(dialogo.FileName));
+            _foto = bytes;
+            FotoAtual = CriarImagem(bytes);
         }
-
-        _foto = bytes;
-        FotoAtual = CriarImagem(bytes);
+        catch (Exception ex) when (ex is DomainException or IOException or UnauthorizedAccessException)
+        {
+            _avisar(ex is DomainException dominio ? dominio.Message : "Não foi possível ler a imagem.");
+        }
     }
 
     private void Escolher(PessoaCartaoViewModel? cartao)
@@ -312,11 +459,50 @@ public sealed class PessoaPainelViewModel : ObservableObject
             Documento = pessoa.Documento,
             Telefone = pessoa.Telefone,
             TelefoneSecundario = pessoa.TelefoneSecundario,
+            Comissao = pessoa.Comissao,
             FotoBytes = pessoa.Foto,
             Foto = CriarImagem(pessoa.Foto),
             Inicial = inicial,
-            Contato = contato
+            Contato = contato,
+            Enderecos = pessoa.Enderecos ?? []
         };
+    }
+
+    private List<EnderecoClienteDto> EnderecosParaGravar()
+        => Enderecos
+            .Where(item => !string.IsNullOrWhiteSpace(item.Logradouro))
+            .Select(item => new EnderecoClienteDto(
+                item.Id,
+                item.Apelido,
+                item.Logradouro,
+                item.Numero,
+                item.Complemento,
+                item.Bairro,
+                item.Cidade,
+                item.Uf,
+                item.Cep,
+                item.Entrega,
+                item.Ibge))
+            .ToList();
+
+    private void MarcarEntrega(EnderecoClienteLinha escolhido)
+    {
+        foreach (var endereco in Enderecos)
+        {
+            if (!ReferenceEquals(endereco, escolhido))
+                endereco.LimparEntrega();
+        }
+    }
+
+    private static decimal LerComissao(string texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto))
+            return 0;
+
+        if (!decimal.TryParse(texto.Trim(), NumberStyles.Number, CultureInfo.GetCultureInfo("pt-BR"), out var valor))
+            throw new DomainException("Comissão inválida.");
+
+        return valor;
     }
 
     private static BitmapImage? CriarImagem(byte[]? bytes)

@@ -1,3 +1,4 @@
+using AcaiPos.Api.WhatsApp;
 using AcaiPos.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,9 +10,13 @@ public sealed class CentralDbContext : DbContext
     {
     }
 
+    public DbSet<Empresa> Empresas => Set<Empresa>();
     public DbSet<Store> Stores => Set<Store>();
+    public DbSet<PrecoLoja> PrecosLoja => Set<PrecoLoja>();
+    public DbSet<SaldoLoja> SaldosLoja => Set<SaldoLoja>();
     public DbSet<Terminal> Terminals => Set<Terminal>();
     public DbSet<Sale> Sales => Set<Sale>();
+    public DbSet<DocumentoFiscal> DocumentosFiscais => Set<DocumentoFiscal>();
     public DbSet<SaleItem> SaleItems => Set<SaleItem>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<CashRegister> CashRegisters => Set<CashRegister>();
@@ -20,21 +25,88 @@ public sealed class CentralDbContext : DbContext
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<FormaPagamento> FormasPagamento => Set<FormaPagamento>();
     public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<ClienteEndereco> EnderecosCliente => Set<ClienteEndereco>();
     public DbSet<Vendedor> Vendedores => Set<Vendedor>();
     public DbSet<User> Users => Set<User>();
     public DbSet<VinculoLoja> VinculosLoja => Set<VinculoLoja>();
+    public DbSet<PedidoCanal> PedidosCanal => Set<PedidoCanal>();
+    public DbSet<ItemPedidoCanal> ItensPedidoCanal => Set<ItemPedidoCanal>();
+    public DbSet<MensagemWhatsApp> MensagensWhatsApp => Set<MensagemWhatsApp>();
+    public DbSet<SessaoWhatsApp> SessoesWhatsApp => Set<SessaoWhatsApp>();
+    public DbSet<NumeroWhatsApp> NumerosWhatsApp => Set<NumeroWhatsApp>();
+    public DbSet<CashbackPrograma> CashbackProgramas => Set<CashbackPrograma>();
+    public DbSet<CashbackRegra> CashbackRegras => Set<CashbackRegra>();
+    public DbSet<CashbackCarteira> CashbackCarteiras => Set<CashbackCarteira>();
+    public DbSet<CashbackCredito> CashbackCreditos => Set<CashbackCredito>();
+    public DbSet<CashbackLancamento> CashbackLancamentos => Set<CashbackLancamento>();
+    public DbSet<CashbackReserva> CashbackReservas => Set<CashbackReserva>();
+    public DbSet<CashbackAlocacao> CashbackAlocacoes => Set<CashbackAlocacao>();
+    public DbSet<CashbackPendencia> CashbackPendencias => Set<CashbackPendencia>();
+    public DbSet<CashbackDivergencia> CashbackDivergencias => Set<CashbackDivergencia>();
+    public DbSet<Fornecedor> Fornecedores => Set<Fornecedor>();
+    public DbSet<VinculoProdutoFornecedor> VinculosProdutoFornecedor => Set<VinculoProdutoFornecedor>();
+    public DbSet<EntradaNFe> EntradasNFe => Set<EntradaNFe>();
+    public DbSet<ItemEntradaNFe> ItensEntradaNFe => Set<ItemEntradaNFe>();
+    public DbSet<CodigoCrt> CodigosCrt => Set<CodigoCrt>();
+    public DbSet<SituacaoTributaria> SituacoesTributarias => Set<SituacaoTributaria>();
+    public DbSet<ModeloEtiqueta> ModelosEtiqueta => Set<ModeloEtiqueta>();
+    public DbSet<ElementoEtiqueta> ElementosEtiqueta => Set<ElementoEtiqueta>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Empresa>(builder =>
+        {
+            builder.ToTable("Empresas");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Nome).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.Cnpj).HasMaxLength(14);
+            builder.Property(x => x.RazaoSocial).HasMaxLength(120);
+            builder.Property(x => x.NomeFantasia).HasMaxLength(120);
+            builder.Property(x => x.Cnae).HasMaxLength(7);
+            builder.Property(x => x.RegimeTributario).HasMaxLength(40);
+            builder.Property(x => x.Cep).HasMaxLength(8);
+            builder.Property(x => x.Logradouro).HasMaxLength(120);
+            builder.Property(x => x.Numero).HasMaxLength(20);
+            builder.Property(x => x.Complemento).HasMaxLength(60);
+            builder.Property(x => x.NomeBairro).HasMaxLength(80);
+            builder.Property(x => x.Localidade).HasMaxLength(80);
+            builder.Property(x => x.Uf).HasMaxLength(2);
+            builder.Property(x => x.Ibge).HasMaxLength(7);
+            builder.Property(x => x.AliquotaPis).HasPrecision(8, 4);
+            builder.Property(x => x.AliquotaCofins).HasPrecision(8, 4);
+            builder.HasIndex(x => x.Cnpj).IsUnique();
+        });
+
         modelBuilder.Entity<Store>(builder =>
         {
             builder.ToTable("Stores");
             builder.Property(x => x.Id).ValueGeneratedNever();
             builder.Property(x => x.Code).HasMaxLength(40).IsRequired();
             builder.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            builder.Property<Guid>("EmpresaId").IsRequired();
+            builder.Property<string?>("Cnpj").HasMaxLength(14);
+            builder.Property(x => x.Logo);
             builder.HasIndex(x => x.Code).IsUnique();
+            builder.HasIndex("Cnpj").IsUnique();
+            builder.HasIndex("EmpresaId");
+        });
+
+        modelBuilder.Entity<PrecoLoja>(builder =>
+        {
+            builder.ToTable("PrecosLoja");
+            builder.HasKey(x => new { x.ProductId, x.LojaId });
+            builder.Property(x => x.SalePrice).HasPrecision(18, 2);
+            builder.Property(x => x.CostPrice).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<SaldoLoja>(builder =>
+        {
+            builder.ToTable("SaldosLoja");
+            builder.HasKey(x => new { x.ProductId, x.LojaId });
+            builder.Property(x => x.Quantity).HasPrecision(18, 3);
         });
 
         modelBuilder.Entity<Terminal>(builder =>
@@ -58,6 +130,9 @@ public sealed class CentralDbContext : DbContext
             builder.Property(x => x.DiscountAmount).HasPrecision(18, 2);
             builder.Property(x => x.SurchargeAmount).HasPrecision(18, 2);
             builder.Property(x => x.Total).HasPrecision(18, 2);
+            builder.Property(x => x.Comissao).HasPrecision(18, 2);
+            builder.Property(x => x.CashbackValor).HasPrecision(18, 2);
+            builder.Property(x => x.CashbackTratamento).HasConversion<int>();
             builder.Property(x => x.Status).HasConversion<int>();
             builder.Property(x => x.Origin).HasConversion<int>();
             builder.Property(x => x.SyncStatus).HasConversion<int>();
@@ -98,6 +173,26 @@ public sealed class CentralDbContext : DbContext
             builder.Property(x => x.AmountReceived).HasPrecision(18, 2);
             builder.Property(x => x.ChangeAmount).HasPrecision(18, 2);
             builder.Property(x => x.Status).HasConversion<int>();
+        });
+
+        modelBuilder.Entity<DocumentoFiscal>(builder =>
+        {
+            builder.ToTable("DocumentosFiscais");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property<Guid>("StoreId").IsRequired();
+            builder.Property<Guid>("TerminalId").IsRequired();
+            builder.Property(x => x.Chave).HasMaxLength(44);
+            builder.Property(x => x.Protocolo).HasMaxLength(20);
+            builder.Property(x => x.ProtocoloCancelamento).HasMaxLength(20);
+            builder.Property(x => x.CStat).HasMaxLength(10);
+            builder.Property(x => x.Motivo).HasMaxLength(500);
+            builder.Property(x => x.QrCode).HasMaxLength(1000);
+            builder.Property(x => x.UrlChave).HasMaxLength(300);
+            builder.Property(x => x.Status).HasConversion<int>();
+            builder.Property(x => x.SyncStatus).HasConversion<int>();
+            builder.HasIndex("StoreId");
+            builder.HasIndex(x => x.SaleId);
+            builder.HasIndex(x => x.Chave);
         });
 
         modelBuilder.Entity<CashRegister>(builder =>
@@ -144,24 +239,29 @@ public sealed class CentralDbContext : DbContext
         {
             builder.ToTable("Categories");
             builder.Property(x => x.Id).ValueGeneratedNever();
-            builder.Property<Guid>("LojaId").IsRequired();
+            builder.Property<Guid>("EmpresaId").IsRequired();
             builder.Property(x => x.Name).HasMaxLength(80).IsRequired();
             builder.Property(x => x.Description).HasMaxLength(250);
             builder.Property(x => x.SyncStatus).HasConversion<int>();
-            builder.HasIndex("LojaId", nameof(Category.Name)).IsUnique();
+            builder.HasIndex("EmpresaId", nameof(Category.Name)).IsUnique();
         });
 
         modelBuilder.Entity<Product>(builder =>
         {
             builder.ToTable("Products");
             builder.Property(x => x.Id).ValueGeneratedNever();
-            builder.Property<Guid>("LojaId").IsRequired();
+            builder.Property<Guid>("EmpresaId").IsRequired();
+            builder.Ignore(x => x.SalePrice);
+            builder.Ignore(x => x.CostPrice);
+            builder.Ignore(x => x.StockQuantity);
             builder.Property(x => x.Name).HasMaxLength(120).IsRequired();
-            builder.Property(x => x.Sku).HasMaxLength(40).IsRequired();
+            builder.Property(x => x.Sku)
+                .HasMaxLength(40)
+                .IsRequired(false)
+                .HasConversion(
+                    valor => string.IsNullOrWhiteSpace(valor) ? null : valor,
+                    valor => valor ?? string.Empty);
             builder.Property(x => x.Barcode).HasMaxLength(60);
-            builder.Property(x => x.SalePrice).HasPrecision(18, 2);
-            builder.Property(x => x.CostPrice).HasPrecision(18, 2);
-            builder.Property(x => x.StockQuantity).HasPrecision(18, 3);
             builder.Property(x => x.UnitOfMeasure).HasMaxLength(10).IsRequired();
             builder.Property(x => x.Ncm).HasMaxLength(8).IsRequired();
             builder.Property(x => x.Cfop).HasMaxLength(4).IsRequired();
@@ -171,8 +271,10 @@ public sealed class CentralDbContext : DbContext
             builder.Property(x => x.CofinsCst).HasMaxLength(2).IsRequired();
             builder.Property(x => x.IbsCbsCst).HasMaxLength(3).IsRequired();
             builder.Property(x => x.CClassTrib).HasMaxLength(6).IsRequired();
+            builder.Property(x => x.IcmsCst).HasMaxLength(2).IsRequired();
+            builder.Property(x => x.AliquotaIcms).HasPrecision(8, 4);
             builder.Property(x => x.SyncStatus).HasConversion<int>();
-            builder.HasIndex("LojaId", nameof(Product.Sku)).IsUnique();
+            builder.HasIndex("EmpresaId", nameof(Product.Sku)).IsUnique();
             builder.HasMany(x => x.Categories)
                 .WithOne()
                 .HasForeignKey(x => x.ProductId)
@@ -186,37 +288,68 @@ public sealed class CentralDbContext : DbContext
             builder.HasKey(x => new { x.ProductId, x.CategoryId });
         });
 
+        modelBuilder.Entity<ProductImage>(builder =>
+        {
+            builder.ToTable("ProductImages");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Conteudo).IsRequired();
+            builder.Property(x => x.SyncStatus).HasConversion<int>();
+            builder.HasIndex(x => x.ProductId);
+            builder.HasOne<Product>()
+                .WithMany()
+                .HasForeignKey(x => x.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<FormaPagamento>(builder =>
         {
             builder.ToTable("FormasPagamento");
             builder.Property(x => x.Id).ValueGeneratedNever();
-            builder.Property<Guid>("LojaId").IsRequired();
+            builder.Property<Guid>("EmpresaId").IsRequired();
             builder.Property(x => x.Descricao).HasMaxLength(50).IsRequired();
             builder.Property(x => x.CorRgbBotao).HasMaxLength(7).IsRequired();
             builder.Property(x => x.CodigoTpag).HasMaxLength(2).IsRequired();
-            builder.HasIndex("LojaId", nameof(FormaPagamento.Descricao)).IsUnique();
+            builder.HasIndex("EmpresaId", nameof(FormaPagamento.Descricao)).IsUnique();
         });
 
         modelBuilder.Entity<Cliente>(builder =>
         {
             builder.ToTable("Clientes");
             builder.Property(x => x.Id).ValueGeneratedNever();
-            builder.Property<Guid>("LojaId").IsRequired();
+            builder.Property<Guid>("EmpresaId").IsRequired();
             builder.Property(x => x.Nome).HasMaxLength(120).IsRequired();
             builder.Property(x => x.Documento).HasMaxLength(14);
             builder.Property(x => x.Telefone).HasMaxLength(15);
             builder.Property(x => x.TelefoneSecundario).HasMaxLength(15);
+            builder.HasIndex("EmpresaId", nameof(Cliente.Documento)).IsUnique();
+        });
+
+        modelBuilder.Entity<ClienteEndereco>(builder =>
+        {
+            builder.ToTable("ClientesEnderecos");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Apelido).HasMaxLength(40);
+            builder.Property(x => x.Logradouro).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.Numero).HasMaxLength(20).IsRequired();
+            builder.Property(x => x.Complemento).HasMaxLength(60);
+            builder.Property(x => x.Bairro).HasMaxLength(80).IsRequired();
+            builder.Property(x => x.Cidade).HasMaxLength(80).IsRequired();
+            builder.Property(x => x.Uf).HasMaxLength(2).IsRequired();
+            builder.Property(x => x.Cep).HasMaxLength(8).IsRequired();
+            builder.Property(x => x.Ibge).HasMaxLength(7);
+            builder.HasIndex(x => x.ClienteId);
         });
 
         modelBuilder.Entity<Vendedor>(builder =>
         {
             builder.ToTable("Vendedores");
             builder.Property(x => x.Id).ValueGeneratedNever();
-            builder.Property<Guid>("LojaId").IsRequired();
+            builder.Property<Guid>("EmpresaId").IsRequired();
             builder.Property(x => x.Nome).HasMaxLength(120).IsRequired();
             builder.Property(x => x.Documento).HasMaxLength(14);
             builder.Property(x => x.Telefone).HasMaxLength(15);
             builder.Property(x => x.TelefoneSecundario).HasMaxLength(15);
+            builder.Property(x => x.Comissao).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<User>(builder =>
@@ -240,6 +373,279 @@ public sealed class CentralDbContext : DbContext
             builder.Property(x => x.Id).ValueGeneratedNever();
             builder.Property(x => x.Papel).HasConversion<int>();
             builder.HasIndex(x => new { x.UsuarioId, x.LojaId }).IsUnique();
+        });
+
+        modelBuilder.Entity<PedidoCanal>(builder =>
+        {
+            builder.ToTable("PedidosCanal");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.IdExterno).HasMaxLength(80).IsRequired();
+            builder.Property(x => x.Numero).HasMaxLength(40).IsRequired();
+            builder.Property(x => x.WaId).HasMaxLength(20);
+            builder.Property(x => x.TokenPagina).HasMaxLength(40).IsRequired();
+            builder.Property(x => x.ClienteNome).HasMaxLength(120);
+            builder.Property(x => x.Telefone).HasMaxLength(15);
+            builder.Property(x => x.Endereco).HasMaxLength(240);
+            builder.Property(x => x.Observacao).HasMaxLength(400);
+            builder.Property(x => x.FormaPagamentoDescricao).HasMaxLength(80);
+            builder.Property(x => x.ReferenciaPix).HasMaxLength(40);
+            builder.Property(x => x.PayloadPix).HasMaxLength(500);
+            builder.Property(x => x.Subtotal).HasPrecision(18, 2);
+            builder.Property(x => x.Desconto).HasPrecision(18, 2);
+            builder.Property(x => x.Acrescimo).HasPrecision(18, 2);
+            builder.Property(x => x.Total).HasPrecision(18, 2);
+            builder.HasIndex(x => new { x.LojaId, x.IdExterno }).IsUnique();
+            builder.HasMany(x => x.Itens)
+                .WithOne()
+                .HasForeignKey(x => x.PedidoId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ItemPedidoCanal>(builder =>
+        {
+            builder.ToTable("ItensPedidoCanal");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.ProductName).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.ProductSku).HasMaxLength(40).IsRequired();
+            builder.Property(x => x.Quantity).HasPrecision(18, 3);
+            builder.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            builder.Property(x => x.DiscountAmount).HasPrecision(18, 2);
+            builder.Property(x => x.Observacao).HasMaxLength(240);
+        });
+
+        modelBuilder.Entity<MensagemWhatsApp>(builder =>
+        {
+            builder.ToTable("MensagensWhatsApp");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.MessageId).HasMaxLength(200).IsRequired();
+            builder.Property(x => x.WaId).HasMaxLength(20).IsRequired();
+            builder.HasIndex(x => x.MessageId).IsUnique();
+        });
+
+        modelBuilder.Entity<SessaoWhatsApp>(builder =>
+        {
+            builder.ToTable("SessoesWhatsApp");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.WaId).HasMaxLength(20).IsRequired();
+            builder.Property(x => x.Estado).HasMaxLength(40).IsRequired();
+            builder.Property(x => x.TokenLink).HasMaxLength(40).IsRequired();
+            builder.HasIndex(x => new { x.LojaId, x.WaId }).IsUnique();
+        });
+
+        modelBuilder.Entity<NumeroWhatsApp>(builder =>
+        {
+            builder.ToTable("NumerosWhatsApp");
+            builder.HasKey(x => x.PhoneNumberId);
+            builder.Property(x => x.PhoneNumberId).HasMaxLength(40);
+            builder.Property(x => x.DisplayNumber).HasMaxLength(20);
+        });
+
+        modelBuilder.Entity<CashbackPrograma>(builder =>
+        {
+            builder.ToTable("CashbackProgramas");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Nome).HasMaxLength(80).IsRequired();
+            builder.Property(x => x.Descricao).HasMaxLength(240);
+            builder.Property(x => x.TratamentoFiscal).HasConversion<int>();
+            builder.HasIndex(x => x.EmpresaId).IsUnique();
+        });
+
+        modelBuilder.Entity<CashbackRegra>(builder =>
+        {
+            builder.ToTable("CashbackRegras");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Nome).HasMaxLength(80).IsRequired();
+            builder.Property(x => x.Percentual).HasPrecision(18, 2);
+            builder.Property(x => x.ValorMinimoCompra).HasPrecision(18, 2);
+            builder.Property(x => x.TetoPorVenda).HasPrecision(18, 2);
+            builder.Property(x => x.PercentualMaximoResgate).HasPrecision(18, 2);
+            builder.Property(x => x.ValorMinimoResgate).HasPrecision(18, 2);
+            builder.HasIndex(x => x.ProgramaId);
+        });
+
+        modelBuilder.Entity<CashbackCarteira>(builder =>
+        {
+            builder.ToTable("CashbackCarteiras");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Pendente).HasPrecision(18, 2);
+            builder.Property(x => x.Disponivel).HasPrecision(18, 2);
+            builder.Property(x => x.Reservado).HasPrecision(18, 2);
+            builder.Property(x => x.Devedor).HasPrecision(18, 2);
+            builder.HasIndex(x => new { x.EmpresaId, x.ClienteId }).IsUnique();
+        });
+
+        modelBuilder.Entity<CashbackCredito>(builder =>
+        {
+            builder.ToTable("CashbackCreditos");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.ValorOriginal).HasPrecision(18, 2);
+            builder.Property(x => x.SaldoLivre).HasPrecision(18, 2);
+            builder.Property(x => x.Reservado).HasPrecision(18, 2);
+            builder.Property(x => x.Consumido).HasPrecision(18, 2);
+            builder.Property(x => x.Estornado).HasPrecision(18, 2);
+            builder.Property(x => x.Expirado).HasPrecision(18, 2);
+            builder.Property(x => x.Percentual).HasPrecision(18, 2);
+            builder.Property(x => x.BaseElegivel).HasPrecision(18, 2);
+            builder.Property(x => x.AguardandoLiberacao);
+            builder.HasIndex(x => x.VendaId).IsUnique();
+            builder.HasIndex(x => x.CarteiraId);
+        });
+
+        modelBuilder.Entity<CashbackLancamento>(builder =>
+        {
+            builder.ToTable("CashbackLancamentos");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Tipo).HasConversion<int>();
+            builder.Property(x => x.Valor).HasPrecision(18, 2);
+            builder.Property(x => x.ChaveIdempotencia).HasMaxLength(80).IsRequired();
+            builder.Property(x => x.Origem).HasMaxLength(20).IsRequired();
+            builder.Property(x => x.Motivo).HasMaxLength(240);
+            builder.HasIndex(x => x.ChaveIdempotencia).IsUnique();
+            builder.HasIndex(x => x.CarteiraId);
+            builder.HasIndex(x => x.VendaId);
+        });
+
+        modelBuilder.Entity<CashbackReserva>(builder =>
+        {
+            builder.ToTable("CashbackReservas");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Valor).HasPrecision(18, 2);
+            builder.Property(x => x.TratamentoFiscal).HasConversion<int>();
+            builder.Property(x => x.Status).HasConversion<int>();
+            builder.Property(x => x.ChaveIdempotencia).HasMaxLength(80).IsRequired();
+            builder.HasIndex(x => x.ChaveIdempotencia).IsUnique();
+            builder.HasIndex(x => x.VendaId);
+        });
+
+        modelBuilder.Entity<CashbackAlocacao>(builder =>
+        {
+            builder.ToTable("CashbackAlocacoes");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Valor).HasPrecision(18, 2);
+            builder.HasIndex(x => new { x.ReservaId, x.CreditoId }).IsUnique();
+        });
+
+        modelBuilder.Entity<CashbackPendencia>(builder =>
+        {
+            builder.ToTable("CashbackPendencias");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Motivo).HasMaxLength(240).IsRequired();
+            builder.HasIndex(x => x.VendaId).IsUnique();
+        });
+
+        modelBuilder.Entity<CashbackDivergencia>(builder =>
+        {
+            builder.ToTable("CashbackDivergencias");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Valor).HasPrecision(18, 2);
+            builder.Property(x => x.Coberto).HasPrecision(18, 2);
+            builder.Property(x => x.Descoberto).HasPrecision(18, 2);
+            builder.HasIndex(x => x.VendaId).IsUnique();
+        });
+
+        modelBuilder.Entity<Fornecedor>(builder =>
+        {
+            builder.ToTable("Fornecedores");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Cnpj).HasMaxLength(14).IsRequired();
+            builder.Property(x => x.Nome).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.Fantasia).HasMaxLength(120);
+            builder.Property(x => x.InscricaoEstadual).HasMaxLength(20);
+            builder.Property(x => x.Endereco).HasMaxLength(160);
+            builder.Property(x => x.Bairro).HasMaxLength(80);
+            builder.Property(x => x.Municipio).HasMaxLength(80);
+            builder.Property(x => x.Uf).HasMaxLength(2);
+            builder.Property(x => x.Cep).HasMaxLength(8);
+            builder.Property(x => x.Telefone).HasMaxLength(14);
+            builder.HasIndex(x => new { x.EmpresaId, x.Cnpj }).IsUnique().HasDatabaseName("IX_Fornecedores_EmpresaId_Cnpj");
+        });
+
+        modelBuilder.Entity<VinculoProdutoFornecedor>(builder =>
+        {
+            builder.ToTable("VinculosProdutoFornecedor");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.CodigoFornecedor).HasMaxLength(60).IsRequired();
+            builder.HasIndex(x => new { x.FornecedorId, x.CodigoFornecedor }).IsUnique().HasDatabaseName("IX_VinculosProdutoFornecedor_Fornecedor_Codigo");
+            builder.HasIndex(x => x.ProductId);
+        });
+
+        modelBuilder.Entity<EntradaNFe>(builder =>
+        {
+            builder.ToTable("EntradasNFe");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Chave).HasMaxLength(44).IsRequired();
+            builder.Property(x => x.ChaveAtiva).HasMaxLength(44);
+            builder.Property(x => x.Numero).HasMaxLength(9).IsRequired();
+            builder.Property(x => x.Serie).HasMaxLength(3).IsRequired();
+            builder.Property(x => x.Total).HasPrecision(18, 2);
+            builder.Property(x => x.Situacao).HasConversion<int>();
+            builder.HasIndex(x => x.ChaveAtiva).IsUnique().HasDatabaseName("IX_EntradasNFe_ChaveAtiva");
+            builder.HasIndex(x => new { x.LojaId, x.Chave });
+            builder.HasMany(x => x.Itens)
+                .WithOne()
+                .HasForeignKey(x => x.EntradaId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Navigation(x => x.Itens).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<ItemEntradaNFe>(builder =>
+        {
+            builder.ToTable("ItensEntradaNFe");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.CodigoFornecedor).HasMaxLength(60).IsRequired();
+            builder.Property(x => x.Descricao).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.Quantidade).HasPrecision(18, 3);
+            builder.Property(x => x.CustoUnitario).HasPrecision(18, 2);
+            builder.Property(x => x.PrecoAnterior).HasPrecision(18, 2);
+            builder.Property(x => x.CustoAnterior).HasPrecision(18, 2);
+            builder.HasIndex(x => x.EntradaId);
+            builder.HasIndex(x => x.ProductId);
+        });
+
+        modelBuilder.Entity<CodigoCrt>(builder =>
+        {
+            builder.ToTable("CodigosCrt");
+            builder.HasKey(x => x.Codigo);
+            builder.Property(x => x.Descricao).HasMaxLength(80).IsRequired();
+        });
+
+        modelBuilder.Entity<SituacaoTributaria>(builder =>
+        {
+            builder.ToTable("SituacoesTributarias");
+            builder.HasKey(x => new { x.Tipo, x.Codigo, x.Crt });
+            builder.Property(x => x.Tipo).HasMaxLength(10).IsRequired();
+            builder.Property(x => x.Codigo).HasMaxLength(3).IsRequired();
+            builder.Property(x => x.Descricao).HasMaxLength(120).IsRequired();
+        });
+
+        modelBuilder.Entity<ModeloEtiqueta>(builder =>
+        {
+            builder.ToTable("ModelosEtiqueta");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Nome).HasMaxLength(60).IsRequired();
+            builder.Property(x => x.EspacoEntreColunasMm).HasPrecision(8, 1);
+            builder.Property(x => x.EspacoEntreLinhasMm).HasPrecision(8, 1);
+            builder.Property(x => x.PosicaoNoPapel).HasConversion<int>();
+            builder.HasIndex(x => x.LojaId);
+            builder.HasMany(x => x.Elementos)
+                .WithOne()
+                .HasForeignKey(x => x.ModeloId)
+                .OnDelete(DeleteBehavior.Cascade);
+            builder.Navigation(x => x.Elementos).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<ElementoEtiqueta>(builder =>
+        {
+            builder.ToTable("ElementosEtiqueta");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Propriedade).HasConversion<int>();
+            builder.Property(x => x.Horizontal).HasConversion<int>();
+            builder.Property(x => x.Vertical).HasConversion<int>();
+            builder.Property(x => x.Xmm).HasPrecision(8, 1);
+            builder.Property(x => x.Ymm).HasPrecision(8, 1);
+            builder.Property(x => x.LarguraMm).HasPrecision(8, 1);
+            builder.Property(x => x.AlturaMm).HasPrecision(8, 1);
+            builder.HasIndex(x => new { x.ModeloId, x.Propriedade }).IsUnique();
         });
     }
 }

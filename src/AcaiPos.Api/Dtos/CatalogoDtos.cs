@@ -35,6 +35,8 @@ public sealed class ProdutoCatalogo
     public string CofinsCst { get; set; } = "49";
     public string IbsCbsCst { get; set; } = "000";
     public string CClassTrib { get; set; } = "000001";
+    public string IcmsCst { get; set; } = "40";
+    public decimal AliquotaIcms { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
 }
@@ -54,11 +56,27 @@ public sealed class FormaCatalogo
     public DateTime? DeletedAt { get; set; }
 }
 
+public sealed class ImagemCatalogo
+{
+    public Guid Id { get; set; }
+    public int Ordem { get; set; }
+    public string Conteudo { get; set; } = string.Empty;
+    public bool EhVitrine { get; set; }
+}
+
+public sealed class ImagensProdutoCatalogo
+{
+    public Guid ProductId { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public List<ImagemCatalogo> Imagens { get; set; } = [];
+}
+
 public sealed class SemeaduraCatalogo
 {
     public List<CategoriaCatalogo> Categorias { get; set; } = [];
     public List<ProdutoCatalogo> Produtos { get; set; } = [];
     public List<FormaCatalogo> FormasPagamento { get; set; } = [];
+    public List<ImagensProdutoCatalogo> Imagens { get; set; } = [];
 }
 
 public sealed class CatalogoRemoto
@@ -66,6 +84,15 @@ public sealed class CatalogoRemoto
     public List<CategoriaCatalogo> Categorias { get; set; } = [];
     public List<ProdutoCatalogo> Produtos { get; set; } = [];
     public List<FormaCatalogo> FormasPagamento { get; set; } = [];
+    public List<ImagensProdutoCatalogo> Imagens { get; set; } = [];
+    public FiscalCatalogo Fiscal { get; set; } = new();
+}
+
+public sealed class FiscalCatalogo
+{
+    public int Crt { get; set; } = 1;
+    public decimal AliquotaPis { get; set; }
+    public decimal AliquotaCofins { get; set; }
 }
 
 public sealed class PrecoCatalogo

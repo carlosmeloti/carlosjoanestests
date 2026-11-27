@@ -7,6 +7,7 @@ public class Store : AuditableEntity
     public string Code { get; private set; } = string.Empty;
     public string Name { get; private set; } = string.Empty;
     public bool IsActive { get; private set; } = true;
+    public string? Logo { get; private set; }
 
     private Store()
     {
@@ -25,5 +26,31 @@ public class Store : AuditableEntity
             Name = name.Trim(),
             IsActive = true
         };
+    }
+
+    public void DefinirLogo(string? logo)
+    {
+        if (string.IsNullOrWhiteSpace(logo))
+        {
+            Logo = null;
+            MarkUpdated();
+            return;
+        }
+
+        var texto = logo.Trim();
+        if (texto.Length > ProductImage.TetoBase64)
+            throw new DomainException("A imagem continua grande demais depois da redução.");
+
+        try
+        {
+            Convert.FromBase64String(texto);
+        }
+        catch (FormatException)
+        {
+            throw new DomainException("Não foi possível ler a imagem.");
+        }
+
+        Logo = texto;
+        MarkUpdated();
     }
 }

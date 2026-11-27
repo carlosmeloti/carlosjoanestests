@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>eximio_app_icon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,6 +22,11 @@
     <Page Include="..\AcaiPos.Desktop\Themes\Colors.xaml" Link="Themes\Colors.xaml" />
     <Compile Include="..\AcaiPos.Desktop\Converters\InverseBoolToVisibilityConverter.cs" Link="Converters\InverseBoolToVisibilityConverter.cs" />
     <Compile Include="..\AcaiPos.Desktop\Converters\MoedaOpcionalConverter.cs" Link="Converters\MoedaOpcionalConverter.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Converters\Base64ImagemConverter.cs" Link="Converters\Base64ImagemConverter.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Converters\FaixaDoBlocoConverter.cs" Link="Converters\FaixaDoBlocoConverter.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\AlturaDoBloco.cs" Link="Behaviors\AlturaDoBloco.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Behaviors\FotoNoBloco.cs" Link="Behaviors\FotoNoBloco.cs" />
+    <Compile Include="..\AcaiPos.Desktop\Imagens\RedutorDeImagem.cs" Link="Imagens\RedutorDeImagem.cs" />
     <Compile Include="..\AcaiPos.Desktop\Printing\SpoolerTextPrinter.cs" Link="Printing\SpoolerTextPrinter.cs" />
     <Compile Include="..\AcaiPos.Desktop\Behaviors\AlphaKeypad.cs" Link="Behaviors\AlphaKeypad.cs" />
     <Compile Include="..\AcaiPos.Desktop\Behaviors\AlphaKeypadView.xaml.cs" Link="Behaviors\AlphaKeypadView.xaml.cs" />
@@ -33,6 +39,7 @@
     <Compile Include="..\AcaiPos.Desktop\Behaviors\QuantityEditAssist.cs" Link="Behaviors\QuantityEditAssist.cs" />
     <Compile Include="..\AcaiPos.Desktop\Behaviors\SuggestionPick.cs" Link="Behaviors\SuggestionPick.cs" />
     <Compile Include="..\AcaiPos.Desktop\Behaviors\WindowShell.cs" Link="Behaviors\WindowShell.cs" />
+    <Content Include="eximio_app_icon.ico" />
     <Page Include="..\AcaiPos.Desktop\Behaviors\AlphaKeypadView.xaml" Link="Behaviors\AlphaKeypadView.xaml" />
     <Page Include="..\AcaiPos.Desktop\Behaviors\NumericKeypadView.xaml" Link="Behaviors\NumericKeypadView.xaml" />
   </ItemGroup>

@@ -36,13 +36,13 @@ No PDV, se a coluna `Permissoes` estiver vazia, a checagem deriva do papel. É o
 ## Possibilidades de uso
 
 1. **Caixa sem API.** O terminal não está inscrito. O administrador local continua criando usuários no PDV. O login é o PIN local. Nada deste manual central entra nesse caixa.
-2. **Primeiro administrador da loja.** A loja já foi inscrita e ainda não tem ninguém na central. A chave `X-Chave-Admin` cria esse administrador, com senha e PIN.
+2. **Primeiro administrador da empresa.** A loja já foi inscrita e a empresa ainda não tem ninguém na central. A chave `X-Chave-Admin` cria esse administrador, com senha e PIN. O vínculo vale para todas as lojas. A ordem está em [implantacao.md](implantacao.md).
 3. **Retaguarda.** Gerente ou administrador entra no Management com a senha. O administrador cadastra as outras pessoas da loja. O gerente entra e vê o shell; o menu **Usuários** não aparece, e a API recusa o cadastro.
 4. **Caixa inscrito.** O ciclo de sincronização desce os usuários da loja. O operador entra com o PIN local, com ou sem rede. A tela de usuários do PDV fica só leitura.
 5. **Supervisor no caixa.** Quem não tem `venda.desconto` ou `venda.cancelar` pede o usuário e o PIN de alguém que tenha. A conferência é local, no SQLite, contra o hash descido.
 6. **Lote de vendas.** O terminal envia o lote com o id do operador. A API aceita um id que ainda só existe naquele caixa. Recusa um id que já está vinculado a outra loja.
 
-Ficam de fora deste build: empresa com vários CNPJs, terminal de cotação, renovação do token de pessoa sem novo login, rotação do segredo do terminal e editor de permissão na tela.
+Vários CNPJs são várias lojas da mesma API. Cada loja guarda o seu em `PUT /api/contador/lojas/{id}/cnpj`. Ficam de fora deste build: terminal de cotação, renovação do token de pessoa sem novo login, rotação do segredo do terminal e editor de permissão na tela.
 
 ## Direção 1 — Inscrever a loja e criar o primeiro administrador
 
@@ -161,23 +161,22 @@ Quem tem a permissão aplica o desconto ou cancela direto. Quem não tem informa
 | --- | --- | --- |
 | Usuário vazio, senha vazia, usuário inexistente, excluído, inativo, sem senha gravada, senha errada, ou papel sem `gestao.entrar` | 401 | `Usuário ou senha inválidos.` |
 | Quinta senha errada, ou tentativa enquanto o bloqueio vale | 401 | `Usuário bloqueado. Tente mais tarde.` |
-| A pessoa tem `gestao.entrar` em mais de uma loja | 400 | `Usuário vinculado a mais de uma loja.` |
 | Mais de 10 trocas de credencial por minuto no mesmo IP | 429 | Sem corpo útil. O Management mostra `Muitas tentativas. Espere um minuto.` |
 | API fora ou endereço inválido | | Management: `Não foi possível falar com a API.` |
 
 A senha errada soma uma falha. Na quinta, o bloqueio dura 15 minutos. Senha certa depois do prazo zera o contador e entra. Usuário inexistente, inativo ou sem senha não soma falha. Operador com senha gravada também não entra: falta `gestao.entrar`, e a mensagem é a de credencial inválida.
+
+Quem tem `gestao.entrar` em mais de uma loja entra na loja de `CreatedAt` mais antigo. A sessão continua sendo de uma loja.
 
 ```mermaid
 flowchart TD
     pedido[POST /api/sessoes]
     invalido[401 Usuário ou senha inválidos.]
     bloqueado[401 Usuário bloqueado.]
-    lojas[400 Mais de uma loja.]
-    ok[200 JWT de pessoa]
+    ok[200 JWT da loja mais antiga]
     pedido -->|sem conta utilizável ou senha errada antes da quinta| invalido
     pedido -->|quinta falha ou prazo vigente| bloqueado
-    pedido -->|gestao.entrar em duas lojas| lojas
-    pedido -->|uma loja e senha certa| ok
+    pedido -->|senha certa e gestao.entrar| ok
 ```
 
 ## Desvios do primeiro administrador
@@ -240,10 +239,12 @@ flowchart TD
 
 ## O que conferir depois de subir
 
+A ordem de primeira produção está em [implantacao.md](implantacao.md). O administrador inicial é um só para a empresa. A segunda loja herda esse usuário. Não repita o bootstrap.
+
 1. Reinicie a API. As tabelas centrais aparecem sem comando de migration.
 2. Abra o PDV uma vez, para as colunas novas do SQLite.
 3. Inscreva a loja, se ainda não houver `lojaId`.
-4. Crie o primeiro administrador com a chave admin.
+4. Crie o primeiro administrador com a chave admin, uma vez para a empresa.
 5. Entre no Management com essa senha e cadastre o operador, só com PIN.
 6. Com o PDV inscrito e a rede no ar, espere o ciclo e entre no caixa com o PIN desse operador.
 7. Confira que a tela de usuários do PDV inscrito não oferece salvar.

@@ -7,5 +7,6 @@ public enum CanalPedido
     IFood = 2,
     Food99 = 3,
     ZeDelivery = 4,
+    WhatsApp = 5,
     Outra = 99
 }

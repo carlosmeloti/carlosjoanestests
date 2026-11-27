@@ -180,6 +180,23 @@ public sealed class SincronizadorPessoas
                 Telefone = cliente.Telefone,
                 TelefoneSecundario = cliente.TelefoneSecundario,
                 Foto = cliente.Foto,
+                Enderecos = await db.EnderecosCliente
+                    .Where(item => item.ClienteId == cliente.Id)
+                    .Select(item => new EnderecoRemoto
+                    {
+                        Id = item.Id,
+                        Apelido = item.Apelido,
+                        Logradouro = item.Logradouro,
+                        Numero = item.Numero,
+                        Complemento = item.Complemento,
+                        Bairro = item.Bairro,
+                        Cidade = item.Cidade,
+                        Uf = item.Uf,
+                        Cep = item.Cep,
+                        Ibge = item.Ibge,
+                        Entrega = item.Entrega
+                    })
+                    .ToListAsync(cancellationToken),
                 UpdatedAt = cliente.UpdatedAt,
                 DeletedAt = cliente.DeletedAt
             };
@@ -194,6 +211,7 @@ public sealed class SincronizadorPessoas
             Telefone = vendedor.Telefone,
             TelefoneSecundario = vendedor.TelefoneSecundario,
             Foto = vendedor.Foto,
+            Comissao = vendedor.Comissao,
             UpdatedAt = vendedor.UpdatedAt,
             DeletedAt = vendedor.DeletedAt
         };
@@ -213,18 +231,52 @@ public sealed class SincronizadorPessoas
             }
 
             atual.AplicarCentral(remota.Nome, remota.Documento, remota.Telefone, remota.TelefoneSecundario, remota.Foto, quando, remota.DeletedAt);
+            SubstituirEnderecos(db, atual.Id, remota.Enderecos);
             return;
         }
 
         var vendedor = db.Vendedores.FirstOrDefault(item => item.Id == remota.Id);
         if (vendedor is null)
         {
-            vendedor = Vendedor.Criar(remota.Nome, remota.Documento, remota.Telefone, remota.TelefoneSecundario, remota.Foto);
+            vendedor = Vendedor.Criar(remota.Nome, remota.Documento, remota.Telefone, remota.TelefoneSecundario, remota.Foto, remota.Comissao);
             vendedor.AdotarId(remota.Id);
             db.Add(vendedor);
         }
 
-        vendedor.AplicarCentral(remota.Nome, remota.Documento, remota.Telefone, remota.TelefoneSecundario, remota.Foto, quando, remota.DeletedAt);
+        vendedor.AplicarCentral(remota.Nome, remota.Documento, remota.Telefone, remota.TelefoneSecundario, remota.Foto, quando, remota.DeletedAt, remota.Comissao);
+    }
+
+    private static void SubstituirEnderecos(PosDbContext db, Guid clienteId, List<EnderecoRemoto>? enderecos)
+    {
+        if (enderecos is null)
+            return;
+
+        var atuais = db.EnderecosCliente.Where(item => item.ClienteId == clienteId).ToList();
+        var criados = enderecos.Select(item => ClienteEndereco.Criar(
+            clienteId,
+            item.Id == Guid.Empty ? null : item.Id,
+            item.Apelido,
+            item.Logradouro,
+            item.Numero,
+            item.Complemento,
+            item.Bairro,
+            item.Cidade,
+            item.Uf,
+            item.Cep,
+            item.Entrega,
+            item.Ibge)).ToList();
+        ClienteEndereco.UmaEntrega(criados);
+        var mantidos = criados.Select(item => item.Id).ToHashSet();
+        foreach (var atual in atuais.Where(item => !mantidos.Contains(item.Id)))
+            db.EnderecosCliente.Remove(atual);
+        foreach (var criado in criados)
+        {
+            var atual = atuais.FirstOrDefault(item => item.Id == criado.Id);
+            if (atual is null)
+                db.EnderecosCliente.Add(criado);
+            else
+                atual.CopiarDe(criado);
+        }
     }
 
     private PosDbContext Criar()

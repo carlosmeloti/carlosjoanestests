@@ -31,8 +31,15 @@ public class Pedido : Entity
     public string? Ticket { get; private set; }
     public Guid? CashRegisterId { get; private set; }
     public bool EnvioPendente { get; private set; }
+    public bool PendenteHub { get; private set; }
+    public string? ErroHub { get; private set; }
     public string? MotivoCancelamento { get; private set; }
+    public bool LevaMaquineta { get; private set; }
+    public MomentoPix MomentoPix { get; private set; }
+    public EstadoCobrancaPix CobrancaPix { get; private set; }
+    public string? ReferenciaPix { get; private set; }
     public DateTime CriadoEm { get; private set; }
+    public DateTime? FinalizadoEm { get; private set; }
     public DateTime UpdatedAt { get; private set; }
 
     private readonly List<PedidoItem> _itens = [];
@@ -65,7 +72,11 @@ public class Pedido : Entity
         Guid? saleId = null,
         string? ticket = null,
         Guid? cashRegisterId = null,
-        Guid? id = null)
+        Guid? id = null,
+        bool levaMaquineta = false,
+        MomentoPix momentoPix = MomentoPix.Nenhum,
+        EstadoCobrancaPix cobrancaPix = EstadoCobrancaPix.SemCobranca,
+        string? referenciaPix = null)
     {
         if (lojaId == Guid.Empty)
             throw new DomainException("Loja do pedido é obrigatória.");
@@ -124,6 +135,11 @@ public class Pedido : Entity
             Ticket = pagamento == SituacaoPagamentoPedido.Pago ? ticket!.Trim() : null,
             CashRegisterId = Vazio(cashRegisterId),
             EnvioPendente = false,
+            PendenteHub = false,
+            LevaMaquineta = levaMaquineta,
+            MomentoPix = momentoPix,
+            CobrancaPix = cobrancaPix,
+            ReferenciaPix = Texto(referenciaPix),
             CriadoEm = agora,
             UpdatedAt = agora
         };
@@ -140,7 +156,7 @@ public class Pedido : Entity
     {
         if (id == Guid.Empty)
             throw new DomainException("Número do pedido exige o identificador.");
-        return id.ToString("N")[..8].ToUpperInvariant();
+        return id.ToString("N")[..5].ToUpperInvariant();
     }
 
     public static string ProximoNumero(IEnumerable<string> existentes, int? indiceCiclo, int? diaCiclo)
@@ -275,8 +291,13 @@ public class Pedido : Entity
             throw new DomainException("O status só anda para a frente.");
 
         Status = destino;
+        if (destino == StatusPedido.Finalizado && FinalizadoEm is null)
+            FinalizadoEm = DateTime.UtcNow;
         Tocar();
     }
+
+    public void AdotarFinalizadoEm(DateTime instante)
+        => FinalizadoEm = DateTime.SpecifyKind(instante, DateTimeKind.Utc);
 
     public void Cancelar(string motivo)
     {
@@ -324,12 +345,120 @@ public class Pedido : Entity
         Tocar();
     }
 
+    public void AtualizarCobranca(EstadoCobrancaPix estado, string? referencia)
+    {
+        if (CobrancaPix == EstadoCobrancaPix.Recebido && estado != EstadoCobrancaPix.Recebido)
+            return;
+
+        CobrancaPix = estado;
+        if (!string.IsNullOrWhiteSpace(referencia))
+            ReferenciaPix = referencia.Trim();
+        Tocar();
+    }
+
+    public void ReterNoHub()
+    {
+        PendenteHub = true;
+        ErroHub = null;
+    }
+
+    public void RegistrarRecusaHub(string mensagem)
+    {
+        PendenteHub = true;
+        var texto = string.IsNullOrWhiteSpace(mensagem) ? "Pedido não gravado." : mensagem.Trim();
+        ErroHub = texto.Length <= 240 ? texto : texto[..240];
+    }
+
+    public void ConfirmarNoHub()
+    {
+        PendenteHub = false;
+        ErroHub = null;
+    }
+
     public void ConferirAtualizacao(DateTime lida)
     {
         var gravada = DateTime.SpecifyKind(UpdatedAt, DateTimeKind.Utc);
         var recebida = DateTime.SpecifyKind(lida, DateTimeKind.Utc);
         if (gravada > recebida.AddMilliseconds(500))
             throw new DomainException("O pedido foi atualizado em outra tela. Recarregue a linha.");
+    }
+
+    public static StatusPedido? CorteAlteracao(StatusPedido? valor)
+        => valor is StatusPedido status
+            && status is StatusPedido.Aceito or StatusPedido.EmPreparo or StatusPedido.Pronto or StatusPedido.SaiuParaEntrega
+            ? status
+            : null;
+
+    public static bool AceitaItens(SituacaoPagamentoPedido pagamento, StatusPedido status, StatusPedido? limite)
+    {
+        if (pagamento != SituacaoPagamentoPedido.Pendente)
+            return false;
+        if (status is StatusPedido.Finalizado or StatusPedido.Cancelado)
+            return false;
+        var corte = CorteAlteracao(limite);
+        return corte is null || status < corte.Value;
+    }
+
+    public void ExigirAlteracao(StatusPedido? limite)
+    {
+        if (Pagamento != SituacaoPagamentoPedido.Pendente)
+            throw new DomainException("Pedido pago não pode ser alterado.");
+        if (Status == StatusPedido.Finalizado)
+            throw new DomainException("Pedido finalizado não pode ser alterado.");
+        if (Status == StatusPedido.Cancelado)
+            throw new DomainException("Pedido cancelado não pode ser alterado.");
+        var corte = CorteAlteracao(limite);
+        if (corte is StatusPedido status && Status >= status)
+            throw new DomainException($"Pedido {PedidoTexto.Status(Status).ToLowerInvariant()} não pode ser alterado.");
+    }
+
+    public void SubstituirItens(
+        IReadOnlyCollection<PedidoItem> itens,
+        decimal descontoExtra,
+        decimal acrescimo,
+        StatusPedido? limite)
+    {
+        ExigirAlteracao(limite);
+        if (itens.Count == 0)
+            throw new DomainException("Pedido exige itens.");
+        if (descontoExtra < 0)
+            throw new DomainException("Desconto não pode ser negativo.");
+        if (acrescimo < 0)
+            throw new DomainException("Acréscimo não pode ser negativo.");
+
+        var subtotal = decimal.Round(itens.Sum(item => item.Quantity * item.UnitPrice), 2);
+        var desconto = decimal.Round(itens.Sum(item => item.DiscountAmount) + descontoExtra, 2);
+        acrescimo = decimal.Round(acrescimo, 2);
+        var total = decimal.Round(subtotal - desconto + acrescimo, 2);
+        if (total < 0)
+            throw new DomainException("Total do pedido não pode ser negativo.");
+
+        foreach (var item in itens)
+            item.Vincular(Id);
+
+        _itens.Clear();
+        _itens.AddRange(itens);
+        Subtotal = subtotal;
+        Desconto = desconto;
+        Acrescimo = acrescimo;
+        Total = total;
+        Tocar();
+    }
+
+    public void DefinirEntrega(TipoEntregaPedido tipo, string? endereco, string? telefone, string? observacao, string? clienteNome)
+    {
+        if (tipo == TipoEntregaPedido.Entrega && string.IsNullOrWhiteSpace(endereco))
+            throw new DomainException("Entrega exige endereço.");
+        if (tipo == TipoEntregaPedido.Retirada && Status == StatusPedido.SaiuParaEntrega)
+            throw new DomainException("Pedido saiu para entrega e não volta para retirada.");
+
+        TipoEntrega = tipo;
+        Endereco = Texto(endereco);
+        Telefone = Texto(telefone);
+        Observacao = Texto(observacao);
+        if (ClienteId is null)
+            ClienteNome = Texto(clienteNome);
+        Tocar();
     }
 
     public string RotuloCanal()
@@ -355,7 +484,12 @@ public class Pedido : Entity
         FormaPagamentoDescricao = Texto(descricao);
     }
 
-    private void Tocar() => UpdatedAt = DateTime.UtcNow;
+    private void Tocar()
+    {
+        UpdatedAt = DateTime.UtcNow;
+        if (PendenteHub)
+            ErroHub = null;
+    }
 
     private static Guid? Vazio(Guid? id) => id is null || id == Guid.Empty ? null : id;
 
@@ -441,12 +575,60 @@ public static class PedidoTexto
         CanalPedido.IFood => "iFood",
         CanalPedido.Food99 => "99Food",
         CanalPedido.ZeDelivery => "Zé Delivery",
+        CanalPedido.WhatsApp => "WhatsApp",
         CanalPedido.Outra => "Outra",
         _ => canal.ToString()
     };
 
     public static string Tipo(TipoEntregaPedido tipo)
         => tipo == TipoEntregaPedido.Retirada ? "Retirada" : "Entrega";
+
+    public static string TempoNaGrade(StatusPedido status, DateTime criadoEm, DateTime? finalizadoEm)
+    {
+        if (status == StatusPedido.Finalizado && finalizadoEm is DateTime fim)
+            return "levou " + Duracao(criadoEm, fim);
+        return Idade(criadoEm);
+    }
+
+    private static string Idade(DateTime criadoEm)
+    {
+        var minutos = Minutos(criadoEm, DateTime.UtcNow);
+        if (minutos < 1)
+            return "agora";
+        if (minutos < 60)
+            return $"há {minutos} min";
+        return $"há {minutos / 60} h";
+    }
+
+    private static string Duracao(DateTime criadoEm, DateTime finalizadoEm)
+    {
+        var minutos = Minutos(criadoEm, finalizadoEm);
+        if (minutos < 1)
+            return "menos de 1 min";
+        if (minutos < 60)
+            return $"{minutos} min";
+        var resto = minutos % 60;
+        return resto == 0 ? $"{minutos / 60} h" : $"{minutos / 60} h {resto} min";
+    }
+
+    private static int Minutos(DateTime inicio, DateTime fim)
+        => (int)Math.Max(0, (Utc(fim) - Utc(inicio)).TotalMinutes);
+
+    private static DateTime Utc(DateTime instante)
+        => DateTime.SpecifyKind(instante, DateTimeKind.Utc);
+
+    public static string Cobranca(MomentoPix momento, EstadoCobrancaPix estado) => estado switch
+    {
+        EstadoCobrancaPix.Recebido => "PIX recebido no banco",
+        EstadoCobrancaPix.Aguardando => "PIX aguardando",
+        EstadoCobrancaPix.Expirado => "PIX expirado",
+        _ => momento switch
+        {
+            MomentoPix.NoAto => "PIX no ato",
+            MomentoPix.Agora => "PIX aguardando",
+            _ => ""
+        }
+    };
 
     public static string Pagamento(SituacaoPagamentoPedido pagamento) => pagamento switch
     {

@@ -8,14 +8,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AcaiPos.Api.Tests;
 
-public class LoteTests : IClassFixture<ApiFactory>
+public class LoteTests : IDisposable
 {
-    private readonly ApiFactory _factory;
+    private readonly ApiFactory _factory = new();
 
-    public LoteTests(ApiFactory factory)
-    {
-        _factory = factory;
-    }
+    public void Dispose() => _factory.Dispose();
 
     [Fact]
     public async Task Mesmo_Lote_Enviado_Duas_Vezes_Deixa_Uma_Linha_De_Cada_Agregado()
@@ -70,6 +67,7 @@ public class LoteTests : IClassFixture<ApiFactory>
         Assert.Equal(1, await db.CashMovements.CountAsync());
         Assert.Equal(1, await db.StockMovements.CountAsync());
         Assert.Equal(12m, (await db.Sales.SingleAsync()).Total);
+        Assert.Equal(0, await db.DocumentosFiscais.CountAsync(item => item.SaleId == vendaId));
     }
 
     [Fact]
@@ -125,8 +123,8 @@ public class LoteTests : IClassFixture<ApiFactory>
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
-        var produto = await db.Products.SingleAsync(item => item.Id == produtoId);
-        Assert.Equal(8m, produto.StockQuantity);
+        var saldo = await db.SaldosLoja.SingleAsync(item => item.ProductId == produtoId && item.LojaId == acesso.LojaId);
+        Assert.Equal(8m, saldo.Quantity);
         Assert.Equal(2, await db.StockMovements.CountAsync(item => item.ProductId == produtoId));
     }
 
@@ -231,8 +229,8 @@ public class LoteTests : IClassFixture<ApiFactory>
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
-        var produto = await db.Products.SingleAsync(item => item.Id == produtoId);
-        Assert.Equal(7m, produto.StockQuantity);
+        var saldo = await db.SaldosLoja.SingleAsync(item => item.ProductId == produtoId && item.LojaId == acesso.LojaId);
+        Assert.Equal(7m, saldo.Quantity);
         var zeragem = await db.StockMovements.SingleAsync(item => item.Id == zeragemId);
         var manual = await db.StockMovements.SingleAsync(item => item.Id == manualId);
         Assert.Equal(manualId, zeragem.MovimentoManualId);
@@ -301,6 +299,62 @@ public class LoteTests : IClassFixture<ApiFactory>
         Assert.False(await db.Sales.AnyAsync(item => item.Id == vendaSemItem));
         Assert.False(await db.CashRegisters.AnyAsync(item => item.Id == caixaRecusada));
         Assert.False(await db.Sales.AnyAsync(item => item.Id == vendaOutraLoja));
+    }
+
+    [Fact]
+    public async Task Documento_Fiscal_Sobe_Sem_A_Venda_E_O_Segundo_Envio_Substitui_O_Xml()
+    {
+        var client = _factory.CreateClient();
+        var acesso = await InscreverETokenAsync(client, "LOJA-NFCE", "Loja NFCe", "PDV-NFCE", "Terminal NFCe");
+        var outra = await InscreverETokenAsync(client, "LOJA-NFCE-B", "Loja NFCe B", "PDV-NFCE-B", "Terminal NFCe B");
+        var documentoId = Guid.NewGuid();
+        var vendaAindaNaoChegou = Guid.NewGuid();
+        Autenticar(client, acesso.Token);
+
+        var primeiro = await client.PostAsJsonAsync("/api/lotes", Documento(acesso, documentoId, vendaAindaNaoChegou, "<nfe>autorizada</nfe>", null));
+        var segundo = await client.PostAsJsonAsync("/api/lotes", Documento(acesso, documentoId, vendaAindaNaoChegou, "<nfe>autorizada-de-novo</nfe>", "<evento>cancelado</evento>"));
+        var outraLoja = await client.PostAsJsonAsync("/api/lotes", Documento(outra, Guid.NewGuid(), null, "<nfe>alheia</nfe>", null));
+
+        Assert.Equal(HttpStatusCode.OK, primeiro.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, segundo.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, outraLoja.StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
+        var gravado = await db.DocumentosFiscais.SingleAsync(item => item.Id == documentoId);
+        Assert.Equal("<nfe>autorizada-de-novo</nfe>", gravado.Xml);
+        Assert.Equal("<evento>cancelado</evento>", gravado.XmlEvento);
+        Assert.Equal(vendaAindaNaoChegou, gravado.SaleId);
+        Assert.False(await db.Sales.AnyAsync(item => item.Id == vendaAindaNaoChegou));
+        Assert.Equal(acesso.LojaId, db.Entry(gravado).Property<Guid>("StoreId").CurrentValue);
+        Assert.Equal(acesso.TerminalId, db.Entry(gravado).Property<Guid>("TerminalId").CurrentValue);
+    }
+
+    private static object Documento(Acesso acesso, Guid documentoId, Guid? vendaId, string xml, string? xmlEvento)
+    {
+        return new
+        {
+            DocumentosFiscais = new[]
+            {
+                new
+                {
+                    Id = documentoId,
+                    SaleId = vendaId,
+                    StoreId = acesso.LojaId,
+                    TerminalId = acesso.TerminalId,
+                    Modelo = 65,
+                    Serie = 1,
+                    Numero = 12,
+                    Chave = "35260100000000000000650010000000121000000012",
+                    TipoEmissao = 1,
+                    Status = "Autorizada",
+                    Protocolo = "135260000000001",
+                    Xml = xml,
+                    XmlEvento = xmlEvento,
+                    EmitidoEm = DateTime.UtcNow
+                }
+            }
+        };
     }
 
     private async Task<Acesso> InscreverETokenAsync(

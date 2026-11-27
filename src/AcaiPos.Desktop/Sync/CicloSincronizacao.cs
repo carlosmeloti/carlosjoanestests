@@ -6,8 +6,13 @@ namespace AcaiPos.Desktop.Sync;
 public sealed class CicloSincronizacao : BackgroundService
 {
     private readonly SincronizadorFila _sincronizador;
+    private readonly PedidosQuadro _pedidos;
 
-    public CicloSincronizacao(SincronizadorFila sincronizador) => _sincronizador = sincronizador;
+    public CicloSincronizacao(SincronizadorFila sincronizador, PedidosQuadro pedidos)
+    {
+        _sincronizador = sincronizador;
+        _pedidos = pedidos;
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -17,6 +22,18 @@ public sealed class CicloSincronizacao : BackgroundService
             {
                 await Task.Yield();
                 await _sincronizador.ExecutarAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                await _pedidos.PublicarPendentesAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

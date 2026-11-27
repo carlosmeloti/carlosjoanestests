@@ -14,6 +14,7 @@ public class Sale : AuditableEntity
     public decimal DiscountAmount { get; private set; }
     public decimal SurchargeAmount { get; private set; }
     public decimal Total { get; private set; }
+    public decimal Comissao { get; private set; }
     public SaleStatus Status { get; private set; }
     public SaleOrigin Origin { get; private set; }
     public string? CancellationReason { get; private set; }
@@ -25,6 +26,9 @@ public class Sale : AuditableEntity
     public string? ClienteNome { get; private set; }
     public Guid? VendedorId { get; private set; }
     public string? VendedorNome { get; private set; }
+    public decimal CashbackValor { get; private set; }
+    public Guid? CashbackReservaId { get; private set; }
+    public TratamentoFiscalCashback? CashbackTratamento { get; private set; }
 
     public CashRegister? CashRegister { get; private set; }
     public User? Operator { get; private set; }
@@ -100,7 +104,11 @@ public class Sale : AuditableEntity
         Guid? clienteId = null,
         string? clienteNome = null,
         Guid? vendedorId = null,
-        string? vendedorNome = null)
+        string? vendedorNome = null,
+        decimal comissao = 0,
+        decimal cashbackValor = 0,
+        Guid? cashbackReservaId = null,
+        TratamentoFiscalCashback? cashbackTratamento = null)
     {
         var sale = new Sale();
         sale.DefinirId(id);
@@ -126,7 +134,11 @@ public class Sale : AuditableEntity
             clienteId,
             clienteNome,
             vendedorId,
-            vendedorNome);
+            vendedorNome,
+            comissao,
+            cashbackValor,
+            cashbackReservaId,
+            cashbackTratamento);
         sale.SubstituirConteudo(items, payments);
         return sale;
     }
@@ -155,7 +167,11 @@ public class Sale : AuditableEntity
         Guid? clienteId = null,
         string? clienteNome = null,
         Guid? vendedorId = null,
-        string? vendedorNome = null)
+        string? vendedorNome = null,
+        decimal comissao = 0,
+        decimal cashbackValor = 0,
+        Guid? cashbackReservaId = null,
+        TratamentoFiscalCashback? cashbackTratamento = null)
     {
         AtribuirEspelho(
             cashRegisterId,
@@ -179,7 +195,11 @@ public class Sale : AuditableEntity
             clienteId,
             clienteNome,
             vendedorId,
-            vendedorNome);
+            vendedorNome,
+            comissao,
+            cashbackValor,
+            cashbackReservaId,
+            cashbackTratamento);
         SubstituirConteudo(items, payments);
     }
 
@@ -205,7 +225,11 @@ public class Sale : AuditableEntity
         Guid? clienteId = null,
         string? clienteNome = null,
         Guid? vendedorId = null,
-        string? vendedorNome = null)
+        string? vendedorNome = null,
+        decimal comissao = 0,
+        decimal cashbackValor = 0,
+        Guid? cashbackReservaId = null,
+        TratamentoFiscalCashback? cashbackTratamento = null)
     {
         if (cashRegisterId == Guid.Empty)
             throw new DomainException("Caixa é obrigatório.");
@@ -242,7 +266,35 @@ public class Sale : AuditableEntity
         ClienteNome = ClienteId is null || string.IsNullOrWhiteSpace(clienteNome) ? null : clienteNome.Trim();
         VendedorId = vendedorId is Guid atendente && atendente != Guid.Empty ? atendente : null;
         VendedorNome = VendedorId is null || string.IsNullOrWhiteSpace(vendedorNome) ? null : vendedorNome.Trim();
+        Comissao = VendedorId is null ? 0 : decimal.Round(comissao < 0 ? 0 : comissao, 2);
+        CashbackValor = decimal.Round(cashbackValor < 0 ? 0 : cashbackValor, 2);
+        CashbackReservaId = cashbackReservaId is Guid reserva && reserva != Guid.Empty ? reserva : null;
+        CashbackTratamento = CashbackValor > 0 || CashbackReservaId is not null ? cashbackTratamento : null;
         RestaurarTrilha(createdAt, updatedAt, null, SyncStatus.Synced);
+    }
+
+    public void DefinirCashback(decimal valor, Guid reservaId, TratamentoFiscalCashback tratamento)
+    {
+        EnsureOpen();
+        valor = decimal.Round(valor, 2);
+        if (valor <= 0 || reservaId == Guid.Empty)
+            throw new DomainException("Cashback da venda é inválido.");
+        if (tratamento == TratamentoFiscalCashback.Desconto && valor > Subtotal - DiscountAmount)
+            throw new DomainException("Cashback maior que o valor da mercadoria.");
+
+        CashbackValor = valor;
+        CashbackReservaId = reservaId;
+        CashbackTratamento = tratamento;
+        RecalculateTotals();
+    }
+
+    public void LimparCashback()
+    {
+        EnsureOpen();
+        CashbackValor = 0;
+        CashbackReservaId = null;
+        CashbackTratamento = null;
+        RecalculateTotals();
     }
 
     public void DefinirComprador(Guid clienteId, string nome)
@@ -276,6 +328,16 @@ public class Sale : AuditableEntity
         VendedorNome = nome.Trim();
     }
 
+    public void RegistrarComissao(decimal percentual)
+    {
+        EnsureOpen();
+        var taxa = decimal.Round(percentual, 2);
+        if (taxa < 0 || taxa > 100)
+            throw new DomainException("Comissão deve ficar entre 0 e 100.");
+
+        Comissao = VendedorId is null ? 0 : decimal.Round(Total * taxa / 100m, 2);
+    }
+
     public void LimparAtendente()
     {
         if (Status != SaleStatus.Open)
@@ -283,6 +345,7 @@ public class Sale : AuditableEntity
 
         VendedorId = null;
         VendedorNome = null;
+        Comissao = 0;
     }
 
     private void SubstituirConteudo(IReadOnlyList<SaleItem> items, IReadOnlyList<Payment> payments)
@@ -397,7 +460,8 @@ public class Sale : AuditableEntity
         EnsureOpen();
         if (discountAmount < 0)
             throw new DomainException("Desconto não pode ser negativo.");
-        if (discountAmount > Subtotal)
+        var abatido = CashbackTratamento == TratamentoFiscalCashback.Desconto ? CashbackValor : 0;
+        if (discountAmount + abatido > Subtotal)
             throw new DomainException("Desconto não pode ser maior que o subtotal.");
 
         DiscountAmount = decimal.Round(discountAmount, 2);
@@ -419,7 +483,8 @@ public class Sale : AuditableEntity
         string descricao,
         bool calculaTroco,
         decimal amount,
-        decimal? amountReceived = null)
+        decimal? amountReceived = null,
+        string? externalReference = null)
     {
         EnsureOpen();
         if (formaPagamentoId == Guid.Empty)
@@ -449,7 +514,7 @@ public class Sale : AuditableEntity
             amountReceived = null;
         }
 
-        var payment = Payment.Create(Id, formaPagamentoId, descricao, amount, amountReceived, change);
+        var payment = Payment.Create(Id, formaPagamentoId, descricao, amount, amountReceived, change, externalReference);
         _payments.Add(payment);
         MarkUpdated();
         return payment;
@@ -523,7 +588,8 @@ public class Sale : AuditableEntity
     private void RecalculateTotals()
     {
         Subtotal = decimal.Round(_items.Sum(i => i.Subtotal), 2);
-        Total = decimal.Round(Subtotal - DiscountAmount + SurchargeAmount, 2);
+        var abatido = CashbackTratamento == TratamentoFiscalCashback.Desconto ? CashbackValor : 0;
+        Total = decimal.Round(Subtotal - DiscountAmount - abatido + SurchargeAmount, 2);
         MarkUpdated();
     }
 

@@ -138,7 +138,7 @@ Quando entra, a faixa mostra `Catálogo pronto.` e abre a tela de venda.
 
 Na venda, o catálogo, as categorias, os clientes e os vendedores são os que o Hub já desceu. O terminal cadastra cliente. Não cadastra vendedor.
 
-Feche um orçamento pelo botão **FINALIZAR VENDA**. Ele segue para o Hub e aparece em **Cotações** enquanto o caixa não o assumir. Importado no PDV, some desta lista. Se o caixa limpar a tela sem concluir a venda, o orçamento volta e pode ser resgatado.
+Feche um orçamento pelo botão **FINALIZAR VENDA**. Ele segue para o Hub e aparece em **Cotações** enquanto o caixa não o assumir. No PDV, **Orçamentos** abre os abertos do dia. **De** e **Até** ampliam o período. Importado no PDV, some desta lista. Se o caixa limpar a tela sem concluir a venda, o orçamento volta e pode ser resgatado.
 
 Para imprimir, defina antes a impressora padrão do Windows neste PC. Pode ser uma impressora local ou uma compartilhada na rede e instalada aqui. O trabalho se chama `Orcamento`. Sem impressora padrão, a mensagem é `Nenhuma impressora padrão configurada no Windows.` O terminal não manda o cupom para a impressora do caixa por conta própria.
 

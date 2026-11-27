@@ -33,8 +33,14 @@ public sealed class PedidoRemoto
     public int? IndiceCiclo { get; set; }
     public int? DiaCiclo { get; set; }
     public bool EnvioPendente { get; set; }
+    public bool PendenteHub { get; set; }
     public string? MotivoCancelamento { get; set; }
+    public bool LevaMaquineta { get; set; }
+    public MomentoPix MomentoPix { get; set; }
+    public EstadoCobrancaPix CobrancaPix { get; set; }
+    public string? ReferenciaPix { get; set; }
     public DateTime CriadoEm { get; set; }
+    public DateTime? FinalizadoEm { get; set; }
     public DateTime UpdatedAt { get; set; }
     public List<PedidoItemRemoto> Itens { get; set; } = [];
 
@@ -67,8 +73,14 @@ public sealed class PedidoRemoto
             Ticket = pedido.Ticket,
             CashRegisterId = pedido.CashRegisterId,
             EnvioPendente = pedido.EnvioPendente,
+            PendenteHub = pedido.PendenteHub,
             MotivoCancelamento = pedido.MotivoCancelamento,
+            LevaMaquineta = pedido.LevaMaquineta,
+            MomentoPix = pedido.MomentoPix,
+            CobrancaPix = pedido.CobrancaPix,
+            ReferenciaPix = pedido.ReferenciaPix,
             CriadoEm = pedido.CriadoEm,
+            FinalizadoEm = pedido.FinalizadoEm,
             UpdatedAt = pedido.UpdatedAt,
             Itens = itens.Select(item => new PedidoItemRemoto
             {
@@ -101,6 +113,28 @@ public sealed class AtualizacaoPedido
     public DateTime UpdatedAt { get; set; }
 }
 
+public sealed class ItensPedido
+{
+    public DateTime UpdatedAt { get; set; }
+    public decimal Desconto { get; set; }
+    public decimal Acrescimo { get; set; }
+    public List<PedidoItemRemoto> Itens { get; set; } = [];
+    public bool AtualizarEntrega { get; set; }
+    public TipoEntregaPedido TipoEntrega { get; set; }
+    public string? Endereco { get; set; }
+    public string? Telefone { get; set; }
+    public string? Observacao { get; set; }
+    public string? ClienteNome { get; set; }
+    public bool AtualizarForma { get; set; }
+    public Guid? FormaPagamentoId { get; set; }
+    public string? FormaPagamentoDescricao { get; set; }
+}
+
+public sealed class AjusteAlteracaoPedido
+{
+    public StatusPedido? AlteracaoApartirDe { get; set; }
+}
+
 public sealed class DestinoPedido
 {
     public DateTime UpdatedAt { get; set; }
@@ -118,6 +152,27 @@ public sealed class FormaPedido
     public DateTime UpdatedAt { get; set; }
     public Guid? FormaPagamentoId { get; set; }
     public string? FormaPagamentoDescricao { get; set; }
+}
+
+public sealed class PedidoWhatsAppLinha
+{
+    public int VersaoCobranca { get; set; }
+    public PedidoRemoto Pedido { get; set; } = new();
+}
+
+public sealed class LoteWhatsApp
+{
+    public List<PedidoWhatsAppLinha> Pedidos { get; set; } = [];
+}
+
+public sealed class AcusoWhatsApp
+{
+    public int VersaoCobranca { get; set; }
+}
+
+public sealed class StatusWhatsApp
+{
+    public StatusPedido Status { get; set; }
 }
 
 public sealed class PagamentoPedido

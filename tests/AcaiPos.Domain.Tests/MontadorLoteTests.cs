@@ -75,4 +75,40 @@ public class MontadorLoteTests
         Assert.Equal(venda.StoreId, lojaLocal);
         Assert.Equal(venda.TerminalId, terminalLocal);
     }
+
+    [Fact]
+    public void Documento_Payload_Carries_The_Xml_And_The_Central_Store_Without_The_Sale()
+    {
+        var lojaCentral = Guid.NewGuid();
+        var terminalCentral = Guid.NewGuid();
+        var vendaId = Guid.NewGuid();
+        var agora = DateTime.UtcNow;
+        var documento = DocumentoFiscal.Criar(
+            1,
+            12,
+            1,
+            StatusDocumentoFiscal.Autorizada,
+            agora,
+            "35260100000000000000650010000000121000000012",
+            "135260000000001",
+            "100",
+            "Autorizado",
+            null,
+            null,
+            "<nfe>autorizada</nfe>");
+        documento.VincularVenda(vendaId);
+
+        var corpo = MontadorLote.DeDocumento(documento, lojaCentral, terminalCentral);
+        var json = JsonSerializer.Serialize(corpo, JsonLote.Opcoes);
+        using var lido = JsonDocument.Parse(json);
+
+        Assert.Equal(0, lido.RootElement.GetProperty("vendas").GetArrayLength());
+        var enviado = lido.RootElement.GetProperty("documentosFiscais")[0];
+        Assert.Equal(documento.Id, enviado.GetProperty("id").GetGuid());
+        Assert.Equal(vendaId, enviado.GetProperty("saleId").GetGuid());
+        Assert.Equal(lojaCentral, enviado.GetProperty("storeId").GetGuid());
+        Assert.Equal(terminalCentral, enviado.GetProperty("terminalId").GetGuid());
+        Assert.Equal("<nfe>autorizada</nfe>", enviado.GetProperty("xml").GetString());
+        Assert.Equal("Autorizada", enviado.GetProperty("status").GetString());
+    }
 }

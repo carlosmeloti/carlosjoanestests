@@ -5,22 +5,23 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using AcaiPos.Api.Dtos;
 using AcaiPos.Api.Persistence;
+using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AcaiPos.Api.Tests;
 
-public class IdentidadeTests : IClassFixture<ApiFactory>
+public class IdentidadeTests : IDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private readonly ApiFactory _factory;
+    private readonly ApiFactory _factory = new();
 
-    public IdentidadeTests(ApiFactory factory) => _factory = factory;
+    public void Dispose() => _factory.Dispose();
 
     [Fact]
     public async Task Bootstrap_Sessao_Descida_E_Lote_Respeitam_A_Loja()
@@ -33,7 +34,9 @@ public class IdentidadeTests : IClassFixture<ApiFactory>
         var repetido = await EnviarInicialAsync(client, lojaA.LojaId, "outro", "senha-admin");
         Assert.Equal(HttpStatusCode.Conflict, repetido.StatusCode);
 
-        var adminB = await BootstrapAsync(client, lojaB.LojaId, "admin-b", "senha-admin");
+        var segundaLoja = await EnviarInicialAsync(client, lojaB.LojaId, "admin-b", "senha-admin");
+        Assert.Equal(HttpStatusCode.Conflict, segundaLoja.StatusCode);
+
         var sessao = await EntrarAsync(client, "admin-a", "senha-admin");
         Assert.Equal(lojaA.LojaId, sessao.LojaId);
         Assert.Contains("usuarios.gerir", sessao.Permissoes);
@@ -85,14 +88,30 @@ public class IdentidadeTests : IClassFixture<ApiFactory>
         Assert.DoesNotContain("senhaHash", jsonDescida, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("senha-admin", jsonDescida, StringComparison.Ordinal);
         Assert.DoesNotContain("admin-b", jsonDescida, StringComparison.Ordinal);
-        Assert.DoesNotContain(adminB.Id.ToString(), jsonDescida, StringComparison.OrdinalIgnoreCase);
+
+        Autenticar(client, lojaB.Token);
+        var descidaB = await client.GetAsync("/api/usuarios");
+        Assert.Contains(adminA.Id.ToString(), await descidaB.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+
+        Guid fora;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
+            var usuario = User.Create("Fora", "fora-loja", "hash", UserRole.Operator);
+            db.Users.Add(usuario);
+            db.VinculosLoja.Add(VinculoLoja.Criar(usuario.Id, Guid.NewGuid(), UserRole.Operator));
+            await db.SaveChangesAsync();
+            fora = usuario.Id;
+        }
 
         Autenticar(client, lojaA.Token);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/lotes", Lote(lojaA, adminB.Id))).StatusCode);
-        var recusa = await (await client.PostAsJsonAsync("/api/lotes", Lote(lojaA, adminB.Id))).Content.ReadAsStringAsync();
-        Assert.Contains("Operador de outra loja.", recusa, StringComparison.Ordinal);
+        var recusaResposta = await client.PostAsJsonAsync("/api/lotes", Lote(lojaA, fora));
+        Assert.Equal(HttpStatusCode.BadRequest, recusaResposta.StatusCode);
+        Assert.Contains("Operador de outra loja.", await recusaResposta.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/lotes", Lote(lojaA, Guid.NewGuid()))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/lotes", Lote(lojaA, adminA.Id))).StatusCode);
+        Autenticar(client, lojaB.Token);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/lotes", Lote(lojaB, adminA.Id))).StatusCode);
     }
 
     [Fact]

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Contador.ViewModels"
+             x:Class="AcaiPos.Contador.Views.InicioPage"
+             x:DataType="vm:InicioViewModel"
+             Title="AcaiPos Contador">
+
+    <Grid ColumnDefinitions="1.15*, 1*" Padding="48,24,48,36">
+        <VerticalStackLayout Spacing="16" VerticalOptions="Center">
+            <Label Text="ACAI POS" Style="{StaticResource Muted}" FontSize="13" CharacterSpacing="3" />
+            <Label Text="Contador" Style="{StaticResource Titulo}" />
+            <Label Text="Vendas fiscais e XML da NFC-e, direto da empresa do certificado."
+                   Style="{StaticResource Muted}"
+                   FontSize="16"
+                   LineHeight="1.4" />
+        </VerticalStackLayout>
+
+        <Border Grid.Column="1"
+                BackgroundColor="{StaticResource BgPanel}"
+                Stroke="{StaticResource Stroke}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 24"
+                Padding="28"
+                VerticalOptions="Center">
+            <VerticalStackLayout Spacing="14">
+                <Label Text="Empresas inscritas" Style="{StaticResource Muted}" />
+                <Picker ItemsSource="{Binding Empresas}"
+                        SelectedItem="{Binding EmpresaSelecionada}"
+                        Title="Nenhuma empresa ainda" />
+                <Button Text="Entrar"
+                        Style="{StaticResource Primario}"
+                        Command="{Binding EntrarCommand}" />
+
+                <BoxView HeightRequest="1" Color="{StaticResource Stroke}" Margin="0,8" />
+
+                <Button Text="Nova empresa" Command="{Binding AlternarNovaEmpresaCommand}" />
+                <VerticalStackLayout Spacing="14" IsVisible="{Binding NovaEmpresaAberta}">
+                <Border x:Name="ZonaCertificado"
+                        BackgroundColor="{StaticResource BgElevated}"
+                        Stroke="{StaticResource Stroke}"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 16"
+                        Padding="16"
+                        HeightRequest="88">
+                    <Label Text="{Binding NomeArquivo}"
+                           Style="{StaticResource Muted}"
+                           HorizontalTextAlignment="Center"
+                           VerticalOptions="Center" />
+                </Border>
+                <Button Text="Escolher certificado" Command="{Binding EscolherArquivoCommand}" />
+                <Entry Placeholder="Senha do certificado" IsPassword="True" Text="{Binding Senha}" />
+                <Entry Placeholder="Endereço da API da Softaway" Text="{Binding EnderecoSoftaway}" />
+                <Button Text="Inscrever e entrar"
+                        Style="{StaticResource Primario}"
+                        Command="{Binding InscreverCommand}" />
+                </VerticalStackLayout>
+                <Label Text="{Binding Mensagem}" TextColor="{StaticResource Accent}" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+
+</ContentPage>

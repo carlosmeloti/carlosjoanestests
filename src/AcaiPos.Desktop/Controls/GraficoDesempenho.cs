@@ -7,6 +7,7 @@ namespace AcaiPos.Desktop.Controls;
 public enum FormatoGrafico
 {
     Area,
+    Linha,
     Colunas,
     Barras,
     Rosca
@@ -17,11 +18,12 @@ public sealed class PontoGrafico
     public string Rotulo { get; init; } = string.Empty;
     public double Valor { get; init; }
     public string Texto { get; init; } = string.Empty;
+    public string Detalhe { get; init; } = string.Empty;
     public int Indice { get; init; }
 }
 
 /// <summary>
-/// Desenha área, colunas, barras ou rosca com as cores do PDV.
+/// Desenha área, linha, colunas, barras ou rosca com as cores do PDV.
 /// </summary>
 public sealed class GraficoDesempenho : FrameworkElement
 {
@@ -62,6 +64,12 @@ public sealed class GraficoDesempenho : FrameworkElement
         typeof(GraficoDesempenho),
         new FrameworkPropertyMetadata(FormatoGrafico.Area, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty EixoMoedaProperty = DependencyProperty.Register(
+        nameof(EixoMoeda),
+        typeof(bool),
+        typeof(GraficoDesempenho),
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public GraficoDesempenho()
     {
         SnapsToDevicePixels = true;
@@ -92,6 +100,12 @@ public sealed class GraficoDesempenho : FrameworkElement
     {
         get => (FormatoGrafico)GetValue(FormatoProperty);
         set => SetValue(FormatoProperty, value);
+    }
+
+    public bool EixoMoeda
+    {
+        get => (bool)GetValue(EixoMoedaProperty);
+        set => SetValue(EixoMoedaProperty, value);
     }
 
     public static Color Cor(int indice) => Cores[((indice % Cores.Length) + Cores.Length) % Cores.Length];
@@ -136,7 +150,10 @@ public sealed class GraficoDesempenho : FrameworkElement
         switch (Formato)
         {
             case FormatoGrafico.Colunas:
-                DrawSerie(dc, pontos, colunas: true);
+                DrawSerie(dc, pontos, ModoSerie.Colunas);
+                break;
+            case FormatoGrafico.Linha:
+                DrawSerie(dc, pontos, ModoSerie.Linha);
                 break;
             case FormatoGrafico.Barras:
                 DrawBarras(dc, pontos);
@@ -145,12 +162,19 @@ public sealed class GraficoDesempenho : FrameworkElement
                 DrawRosca(dc, pontos);
                 break;
             default:
-                DrawSerie(dc, pontos, colunas: false);
+                DrawSerie(dc, pontos, ModoSerie.Area);
                 break;
         }
     }
 
-    private void DrawSerie(DrawingContext dc, IReadOnlyList<PontoGrafico> pontos, bool colunas)
+    private enum ModoSerie
+    {
+        Area,
+        Linha,
+        Colunas
+    }
+
+    private void DrawSerie(DrawingContext dc, IReadOnlyList<PontoGrafico> pontos, ModoSerie modo)
     {
         var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var max = Math.Max(pontos.Max(p => p.Valor), 0);
@@ -165,14 +189,14 @@ public sealed class GraficoDesempenho : FrameworkElement
             dc.DrawLine(_gridPen, new Point(plot.Left, y), new Point(plot.Right, y));
         }
 
-        var maximo = Texto(max.ToString("C0", Cultura), 11, _muted, FontWeights.Normal, dip);
+        var maximo = Texto(EixoMoeda ? max.ToString("C0", Cultura) : max.ToString("0.##", Cultura), 11, _muted, FontWeights.Normal, dip);
         dc.DrawText(maximo, new Point(plot.Left, plot.Top));
 
         var slot = plot.Width / pontos.Count;
-        if (!colunas)
-            DrawArea(dc, pontos, plot, slot, topo);
-        else
+        if (modo == ModoSerie.Colunas)
             DrawColunas(dc, pontos, plot, slot, topo);
+        else
+            DrawArea(dc, pontos, plot, slot, topo, preenchimento: modo == ModoSerie.Area);
 
         var passo = pontos.Count > 14 ? 3 : 1;
         var proximo = plot.Left;
@@ -195,21 +219,24 @@ public sealed class GraficoDesempenho : FrameworkElement
             DrawHover(dc, pontos[_hover], plot.Left + slot * _hover + slot / 2, plot, dip);
     }
 
-    private void DrawArea(DrawingContext dc, IReadOnlyList<PontoGrafico> pontos, Rect plot, double slot, double topo)
+    private void DrawArea(DrawingContext dc, IReadOnlyList<PontoGrafico> pontos, Rect plot, double slot, double topo, bool preenchimento)
     {
-        var figura = new StreamGeometry();
-        using (var ctx = figura.Open())
+        if (preenchimento)
         {
-            var primeiro = Centro(plot, slot, 0, pontos[0].Valor, topo);
-            ctx.BeginFigure(new Point(primeiro.X, plot.Bottom), true, true);
-            ctx.LineTo(primeiro, true, true);
-            for (var i = 1; i < pontos.Count; i++)
-                ctx.LineTo(Centro(plot, slot, i, pontos[i].Valor, topo), true, true);
-            ctx.LineTo(new Point(Centro(plot, slot, pontos.Count - 1, 0, topo).X, plot.Bottom), true, true);
-        }
+            var figura = new StreamGeometry();
+            using (var ctx = figura.Open())
+            {
+                var primeiro = Centro(plot, slot, 0, pontos[0].Valor, topo);
+                ctx.BeginFigure(new Point(primeiro.X, plot.Bottom), true, true);
+                ctx.LineTo(primeiro, true, true);
+                for (var i = 1; i < pontos.Count; i++)
+                    ctx.LineTo(Centro(plot, slot, i, pontos[i].Valor, topo), true, true);
+                ctx.LineTo(new Point(Centro(plot, slot, pontos.Count - 1, 0, topo).X, plot.Bottom), true, true);
+            }
 
-        figura.Freeze();
-        dc.DrawGeometry(_areaFill, null, figura);
+            figura.Freeze();
+            dc.DrawGeometry(_areaFill, null, figura);
+        }
 
         var linha = new StreamGeometry();
         using (var ctx = linha.Open())

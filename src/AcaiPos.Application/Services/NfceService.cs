@@ -3,13 +3,12 @@ using AcaiPos.Application.Models;
 using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
+using AcaiPos.Domain.Fiscal;
 
 namespace AcaiPos.Application.Services;
 
 public sealed class NfceService
 {
-    private static readonly string[] CsosnSuportados = ["102", "103", "300", "400"];
-
     private readonly IPosDbContext _db;
     private readonly ICurrentSession _session;
     private readonly SaleService _sales;
@@ -45,6 +44,37 @@ public sealed class NfceService
         return Task.FromResult(config is null ? null : Mapear(config));
     }
 
+    public int CrtAtual() => ObterConfiguracao()?.Crt ?? 1;
+
+    public IReadOnlyList<OpcaoCrtDto> ListarCrts()
+    {
+        var itens = _db.CodigosCrt
+            .OrderBy(item => item.Codigo)
+            .ToList()
+            .Select(item => new OpcaoCrtDto(item.Codigo, item.Descricao))
+            .ToList();
+        return itens.Count == 0
+            ? TabelaFiscal.Crts.Select(item => new OpcaoCrtDto(item.Codigo, item.Descricao)).ToList()
+            : itens;
+    }
+
+    public IReadOnlyList<OpcaoSituacaoDto> ListarSituacoes(int crt, string tipo)
+    {
+        var itens = _db.SituacoesTributarias
+            .Where(item => item.Crt == crt && item.Tipo == tipo)
+            .OrderBy(item => item.Codigo)
+            .ToList()
+            .Select(item => new OpcaoSituacaoDto(item.Tipo, item.Codigo, item.Descricao))
+            .ToList();
+        if (itens.Count > 0)
+            return itens;
+
+        return TabelaFiscal.Situacoes
+            .Where(item => item.Crt == crt && item.Tipo == tipo)
+            .Select(item => new OpcaoSituacaoDto(item.Tipo, item.Codigo, item.Descricao))
+            .ToList();
+    }
+
     public async Task<ConfiguracaoFiscalDto> SalvarAsync(
         SalvarConfiguracaoFiscalRequest request,
         CancellationToken cancellationToken = default)
@@ -78,7 +108,9 @@ public sealed class NfceService
             request.ProximoNumero,
             request.CertificadoArquivo,
             request.JustificativaContingencia,
-            request.EmitirPorPadrao);
+            request.EmitirPorPadrao,
+            request.AliquotaPis,
+            request.AliquotaCofins);
 
         if (!string.IsNullOrWhiteSpace(request.SenhaCertificado))
             config.DefinirSenhaProtegida(_protecao.Proteger(request.SenhaCertificado));
@@ -144,6 +176,7 @@ public sealed class NfceService
                     break;
                 case DesfechoTransmissao.Autorizada:
                     autorizadas++;
+                    SyncOutbox.EnfileirarDocumento(_db, documento);
                     continue;
                 default:
                     rejeitadas++;
@@ -191,6 +224,8 @@ public sealed class NfceService
         }
 
         var desfecho = AplicarTransmissao(documento, resultado);
+        if (desfecho == DesfechoTransmissao.Autorizada)
+            SyncOutbox.EnfileirarDocumento(_db, documento);
         await _audit.LogAsync(
             desfecho == DesfechoTransmissao.Autorizada ? "NFCE_AUTORIZADA" : "NFCE_TRANSMISSAO",
             "DocumentoFiscal",
@@ -343,6 +378,7 @@ public sealed class NfceService
                 throw new DomainException("Motivo do cancelamento é obrigatório.");
 
             documento.CancelarSemTransmissao(motivo);
+            SyncOutbox.EnfileirarDocumento(_db, documento);
             await _audit.LogAsync("NFCE_CANCELADA_LOCAL", "DocumentoFiscal", documento.Id, documento.Chave, cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
             await _sales.CancelSaleAsync(request, cancellationToken);
@@ -383,6 +419,7 @@ public sealed class NfceService
             throw new DomainException($"NFC-e não cancelada ({resultado.Status}): {TextoMotivo(resultado.Motivo)}");
 
         documento.Cancelar(resultado.Protocolo, resultado.Status, resultado.Motivo, resultado.XmlEvento);
+        SyncOutbox.EnfileirarDocumento(_db, documento);
         await _audit.LogAsync("NFCE_CANCELADA", "DocumentoFiscal", documento.Id, documento.Chave, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         await _sales.CancelSaleAsync(request, cancellationToken);
@@ -401,7 +438,10 @@ public sealed class NfceService
         Guid? clienteId = null,
         string? clienteNome = null,
         Guid? vendedorId = null,
-        string? vendedorNome = null)
+        string? vendedorNome = null,
+        decimal cashbackValor = 0,
+        Guid? cashbackReservaId = null,
+        TratamentoFiscalCashback? cashbackTratamento = null)
     {
         if (discountAmount > 0)
             _sales.ValidateDiscountAuthorization(discountAuthorizerUsername, discountAuthorizerPin);
@@ -410,7 +450,7 @@ public sealed class NfceService
         var cpf = NormalizarCpf(cpfConsumidor);
         var config = ObterObrigatoria();
         config.ValidarParaEmissao();
-        ValidarItens(cartItems);
+        ValidarItens(cartItems, config);
         ValidarPagamentos(payments);
 
         var sale = await _sales.PrepararVendaAsync(
@@ -422,7 +462,10 @@ public sealed class NfceService
             clienteId,
             clienteNome,
             vendedorId,
-            vendedorNome);
+            vendedorNome,
+            cashbackValor,
+            cashbackReservaId,
+            cashbackTratamento);
         if (cpf is not null)
             sale.DefinirCpfConsumidor(cpf);
         _sales.GarantirEstoque(sale);
@@ -524,6 +567,7 @@ public sealed class NfceService
             _db.DescartarInclusoesPendentes();
             documento.DesvincularVenda();
             _db.Add(documento);
+            SyncOutbox.EnfileirarDocumento(_db, documento);
             await _audit.LogAsync(
                 emitidaEmContingencia ? "NFCE_CONTINGENCIA_SEM_VENDA" : "NFCE_AUTORIZADA_SEM_VENDA",
                 "DocumentoFiscal",
@@ -707,7 +751,10 @@ public sealed class NfceService
         string? cpf)
     {
         var bases = sale.Items.Select(item => item.Subtotal).ToList();
-        var rateio = Ratear(bases, sale.DiscountAmount, sale.SurchargeAmount);
+        var descontoNota = sale.DiscountAmount;
+        if (sale.CashbackTratamento == TratamentoFiscalCashback.Desconto)
+            descontoNota += sale.CashbackValor;
+        var rateio = Ratear(bases, descontoNota, sale.SurchargeAmount);
         var itens = new List<ItemEmissao>();
         var indice = 0;
         foreach (var item in sale.Items)
@@ -732,7 +779,9 @@ public sealed class NfceService
                 item.Quantity,
                 item.UnitPrice,
                 desconto,
-                acrescimo));
+                acrescimo,
+                produto.IcmsCst,
+                produto.AliquotaIcms));
         }
 
         var pagamentos = sale.Payments.Select(pagamento =>
@@ -741,6 +790,8 @@ public sealed class NfceService
             var codigo = string.IsNullOrWhiteSpace(forma.CodigoTpag) ? "99" : forma.CodigoTpag.Trim();
             return new PagamentoEmissao(codigo, pagamento.Amount, pagamento.Descricao);
         }).ToList();
+        if (pagamentos.Count == 0)
+            pagamentos.Add(new PagamentoEmissao("90", sale.Total, "Sem pagamento"));
 
         return new PedidoEmissaoNfce(
             new EmitenteEmissao(
@@ -764,10 +815,12 @@ public sealed class NfceService
             itens,
             pagamentos,
             sale.ChangeAmount,
-            config.JustificativaContingencia);
+            config.JustificativaContingencia,
+            config.AliquotaPis,
+            config.AliquotaCofins);
     }
 
-    private void ValidarItens(IReadOnlyList<CartItemDto> cartItems)
+    private void ValidarItens(IReadOnlyList<CartItemDto> cartItems, ConfiguracaoFiscal config)
     {
         foreach (var item in cartItems)
         {
@@ -775,10 +828,17 @@ public sealed class NfceService
                 ?? throw new DomainException($"Produto {item.ProductName} não encontrado.");
             if (produto.Ncm.Length != 8)
                 throw new DomainException($"Informe o NCM do produto {produto.Name} antes de emitir a NFC-e.");
-            if (!CsosnSuportados.Contains(produto.Csosn))
-                throw new DomainException($"CSOSN {produto.Csosn} de {produto.Name} não é suportado. Use 102, 103, 300 ou 400.");
             try
             {
+                _emissor.ValidarTributacao(
+                    config.Crt,
+                    produto.Csosn,
+                    produto.IcmsCst,
+                    produto.AliquotaIcms,
+                    produto.PisCst,
+                    produto.CofinsCst,
+                    config.AliquotaPis,
+                    config.AliquotaCofins);
                 _emissor.ValidarIbsCbs(DateTimeOffset.Now, produto.IbsCbsCst, produto.CClassTrib);
             }
             catch (Exception ex) when (ex is not DomainException)
@@ -849,7 +909,9 @@ public sealed class NfceService
         config.CertificadoArquivo,
         !string.IsNullOrWhiteSpace(config.CertificadoSenhaProtegida),
         config.JustificativaContingencia,
-        config.EmitirPorPadrao);
+        config.EmitirPorPadrao,
+        config.AliquotaPis,
+        config.AliquotaCofins);
 
     private static string? NormalizarCpf(string? cpf)
     {

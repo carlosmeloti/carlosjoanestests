@@ -29,7 +29,7 @@ public sealed class SpoolerTextPrinter
 
     private static readonly StringFormat LineFormat = CreateLineFormat();
 
-    public void Print(string jobName, string text, Image? qrCode = null)
+    public void Print(string jobName, string text, Image? qrCode = null, int colunas = Columns, float fonteMaximaPt = MaxFontPt)
     {
         var lines = (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
 
@@ -61,7 +61,7 @@ public sealed class SpoolerTextPrinter
         {
             measure.PageUnit = GraphicsUnit.Point;
             measure.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;
-            font = FitFont(measure, fitWidthPt);
+            font = FitFont(measure, fitWidthPt, colunas, fonteMaximaPt);
             lineHeightPt = font.GetHeight(measure);
         }
 
@@ -117,11 +117,12 @@ public sealed class SpoolerTextPrinter
         return Math.Max(40f, width - RightSafetyHundredths);
     }
 
-    private static Font FitFont(Graphics graphics, float printableWidthPt)
+    private static Font FitFont(Graphics graphics, float printableWidthPt, int colunas, float fonteMaximaPt)
     {
-        var sample = new string('0', Columns);
+        var sample = new string('0', Math.Max(1, colunas));
+        var teto = Math.Max(fonteMaximaPt, MinFontPt);
 
-        for (var size = MaxFontPt; size >= MinFontPt; size -= 0.5f)
+        for (var size = teto; size >= MinFontPt; size -= 0.5f)
         {
             var font = new Font("Courier New", size, FontStyle.Regular, GraphicsUnit.Point);
             var measured = graphics.MeasureString(sample, font, int.MaxValue, LineFormat);

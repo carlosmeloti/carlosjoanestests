@@ -47,15 +47,21 @@ public sealed class UsuariosController : ControllerBase
 
     [Authorize(Policy = Politicas.TerminalOuPessoa)]
     [HttpGet("api/usuarios")]
-    [EndpointSummary("Lista os usuários da loja. O terminal recebe o hash do PIN; a pessoa, o cadastro sem segredo.")]
-    public async Task<IActionResult> Obter([FromQuery] DateTime? desde, CancellationToken cancellationToken)
+    [EndpointSummary("Lista os usuários da loja. O terminal recebe o hash do PIN; a pessoa, uma página do cadastro sem segredo.")]
+    public async Task<IActionResult> Obter(
+        [FromQuery] DateTime? desde,
+        [FromQuery] int pagina = 1,
+        [FromQuery] int tamanho = ConsultaPagina.TamanhoPadrao,
+        [FromQuery] string? termo = null,
+        [FromQuery] string? campo = null,
+        CancellationToken cancellationToken = default)
     {
         var lojaId = LojaDoToken();
         if (User.HasClaim(Politicas.ClaimUso, Politicas.UsoTerminal))
             return Ok(await _service.DescerAsync(lojaId, desde, cancellationToken));
 
         var negado = SemPermissao();
-        return negado ?? Ok(await _service.ListarAsync(lojaId, cancellationToken));
+        return negado ?? Ok(await _service.ListarAsync(lojaId, pagina, tamanho, termo, campo, cancellationToken));
     }
 
     [Authorize(Policy = Politicas.Pessoa)]

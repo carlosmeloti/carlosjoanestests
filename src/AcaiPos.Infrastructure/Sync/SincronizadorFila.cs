@@ -94,6 +94,9 @@ public sealed class SincronizadorFila
             envios = [];
             foreach (var operacao in pendentes)
             {
+                if (await DispensarDocumentoQueNaoSobeAsync(db, operacao, cancellationToken))
+                    continue;
+
                 var corpo = await MontarAsync(db, operacao, lojaId, terminalId, cancellationToken);
                 if (corpo is null)
                 {
@@ -132,9 +135,13 @@ public sealed class SincronizadorFila
             }
 
             await using var db = Criar();
+            await using var transacao = await db.Database.BeginTransactionAsync(cancellationToken);
             var operacao = await db.SyncOperations.FirstOrDefaultAsync(item => item.Id == envio.OperacaoId, cancellationToken);
             if (operacao is null || operacao.Status != SyncStatus.Pending || operacao.UpdatedAt.Ticks != envio.AtualizadoEmTicks)
+            {
+                await transacao.RollbackAsync(cancellationToken);
                 continue;
+            }
 
             switch (resultado.Tipo)
             {
@@ -156,6 +163,7 @@ public sealed class SincronizadorFila
             }
 
             await db.SaveChangesAsync(cancellationToken);
+            await transacao.CommitAsync(cancellationToken);
         }
     }
 
@@ -192,9 +200,31 @@ public sealed class SincronizadorFila
             case SyncAggregateType.StockMovement:
                 var estoque = await db.StockMovements.FirstOrDefaultAsync(item => item.Id == operacao.AggregateId, cancellationToken);
                 return estoque is null ? null : MontadorLote.DeMovimentoEstoque(estoque);
+            case SyncAggregateType.DocumentoFiscal:
+                var documento = await db.DocumentosFiscais.FirstOrDefaultAsync(item => item.Id == operacao.AggregateId, cancellationToken);
+                return documento is null ? null : MontadorLote.DeDocumento(documento, lojaId, terminalId);
             default:
                 return null;
         }
+    }
+
+    private static async Task<bool> DispensarDocumentoQueNaoSobeAsync(
+        PosDbContext db,
+        SyncOperation operacao,
+        CancellationToken cancellationToken)
+    {
+        if (operacao.AggregateType != SyncAggregateType.DocumentoFiscal)
+            return false;
+
+        var documento = await db.DocumentosFiscais.FirstOrDefaultAsync(item => item.Id == operacao.AggregateId, cancellationToken);
+        if (documento is null)
+            return false;
+        if (documento.Status != StatusDocumentoFiscal.Rejeitada && !string.IsNullOrWhiteSpace(documento.Xml))
+            return false;
+
+        operacao.MarcarSincronizada();
+        documento.MarkSynced();
+        return true;
     }
 
     private static async Task MarcarAgregadoAsync(
@@ -209,6 +239,7 @@ public sealed class SincronizadorFila
             SyncAggregateType.CashRegister => await db.CashRegisters.FirstOrDefaultAsync(item => item.Id == operacao.AggregateId, cancellationToken),
             SyncAggregateType.CashMovement => await db.CashMovements.FirstOrDefaultAsync(item => item.Id == operacao.AggregateId, cancellationToken),
             SyncAggregateType.StockMovement => await db.StockMovements.FirstOrDefaultAsync(item => item.Id == operacao.AggregateId, cancellationToken),
+            SyncAggregateType.DocumentoFiscal => await db.DocumentosFiscais.FirstOrDefaultAsync(item => item.Id == operacao.AggregateId, cancellationToken),
             _ => null
         };
 

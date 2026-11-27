@@ -39,9 +39,19 @@ public partial class LoginViewModel : ObservableObject
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
 
+    public bool PodeEditar => !Entrando;
+
     partial void OnErrorMessageChanged(string? value) => OnPropertyChanged(nameof(HasError));
 
-    [RelayCommand]
+    partial void OnEntrandoChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PodeEditar));
+        EnterCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanEnter() => !Entrando;
+
+    [RelayCommand(CanExecute = nameof(CanEnter))]
     private async Task EnterAsync()
     {
         if (Entrando)

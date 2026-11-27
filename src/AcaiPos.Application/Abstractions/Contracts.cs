@@ -1,3 +1,4 @@
+using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
 using AcaiPos.Application.Models;
@@ -12,6 +13,7 @@ public interface IPosDbContext
     IQueryable<Category> Categories { get; }
     IQueryable<Product> Products { get; }
     IQueryable<ProductCategory> ProductCategories { get; }
+    IQueryable<ProductImage> ProductImages { get; }
 
     void LoadProductCategories(Product product);
     IQueryable<CashRegister> CashRegisters { get; }
@@ -29,12 +31,17 @@ public interface IPosDbContext
     IQueryable<SyncError> SyncErrors { get; }
     IQueryable<InscricaoTerminal> InscricoesTerminais { get; }
     IQueryable<Cliente> Clientes { get; }
+    IQueryable<ClienteEndereco> EnderecosCliente { get; }
     IQueryable<Vendedor> Vendedores { get; }
     IQueryable<Pedido> Pedidos { get; }
     IQueryable<PedidoItem> PedidoItens { get; }
+    IQueryable<CodigoCrt> CodigosCrt { get; }
+    IQueryable<SituacaoTributaria> SituacoesTributarias { get; }
 
     void Add<T>(T entity) where T : class;
     void Remove<T>(T entity) where T : class;
+    void ForcarPendencia(AuditableEntity entidade);
+    void ForcarPendencia(SyncOperation operacao);
     void DescartarInclusoesPendentes();
     void RecarregarCatalogoLocal();
     void RecarregarUsuarios();
@@ -106,4 +113,14 @@ public interface IEmissorNfce
     Task<ResultadoEmissaoNfce> TransmitirAsync(CredenciaisEmissao credenciais, string xml, CancellationToken cancellationToken = default);
     Task<ResultadoCancelamentoNfce> CancelarAsync(CancelamentoNfce pedido, CancellationToken cancellationToken = default);
     void ValidarIbsCbs(DateTimeOffset emissao, string ibsCbsCst, string cClassTrib);
+
+    void ValidarTributacao(
+        int crt,
+        string csosn,
+        string icmsCst,
+        decimal aliquotaIcms,
+        string pisCst,
+        string cofinsCst,
+        decimal aliquotaPis,
+        decimal aliquotaCofins);
 }

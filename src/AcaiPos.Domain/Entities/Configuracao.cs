@@ -9,9 +9,17 @@ public class Configuracao : AuditableEntity
 
     public bool ExibirBlocosProdutos { get; private set; } = true;
 
+    public bool BlocosHorizontais { get; private set; }
+
+    public PosicaoFotoBloco PosicaoFotoBloco { get; private set; } = PosicaoFotoBloco.Acima;
+
+    public int BlocosPorLinha { get; private set; } = 4;
+
     public bool ExibirCategorias { get; private set; } = true;
 
     public bool ExibirPessoasEmLinhas { get; private set; }
+
+    public bool CarrinhoEmGrade { get; private set; }
 
     public bool PermitirPrecoItem { get; private set; } = true;
 
@@ -24,6 +32,14 @@ public class Configuracao : AuditableEntity
     public string EnderecoHub { get; private set; } = string.Empty;
 
     public bool ModoDelivery { get; private set; }
+
+    public bool? ExibirCashback { get; private set; }
+
+    public bool ImprimirGuiaEntrega { get; private set; }
+
+    public bool AtualizarGradePedidos { get; private set; } = true;
+
+    public StatusPedido? AlteracaoPedidoApartirDe { get; private set; }
 
     public string NcmPadrao { get; private set; } = string.Empty;
 
@@ -43,9 +59,40 @@ public class Configuracao : AuditableEntity
 
     public string CClassTribPadrao { get; private set; } = "000001";
 
+    public string IcmsCstPadrao { get; private set; } = "40";
+
+    public decimal AliquotaIcmsPadrao { get; private set; }
+
     public void DefinirModoDelivery(bool ligado)
     {
         ModoDelivery = ligado;
+        MarkUpdated();
+    }
+
+    public void DefinirExibirCashback(bool exibir)
+    {
+        ExibirCashback = exibir;
+        MarkUpdated();
+    }
+
+    public void DefinirImprimirGuiaEntrega(bool imprimir)
+    {
+        ImprimirGuiaEntrega = imprimir;
+        MarkUpdated();
+    }
+
+    public void DefinirAtualizarGradePedidos(bool atualizar)
+    {
+        AtualizarGradePedidos = atualizar;
+        MarkUpdated();
+    }
+
+    public void DefinirAlteracaoPedido(StatusPedido? apartirDe)
+    {
+        if (apartirDe is not null && Pedido.CorteAlteracao(apartirDe) is null)
+            throw new DomainException("O status de bloqueio do pedido é inválido.");
+
+        AlteracaoPedidoApartirDe = Pedido.CorteAlteracao(apartirDe);
         MarkUpdated();
     }
 
@@ -77,9 +124,26 @@ public class Configuracao : AuditableEntity
         MarkUpdated();
     }
 
+    public void DefinirLayoutBlocos(PosicaoFotoBloco posicao, int porLinha)
+    {
+        if (!Enum.IsDefined(posicao))
+            throw new DomainException("Posição da foto inválida.");
+
+        PosicaoFotoBloco = posicao;
+        BlocosHorizontais = posicao == PosicaoFotoBloco.Esquerda;
+        BlocosPorLinha = porLinha < 1 ? 1 : porLinha > 8 ? 8 : porLinha;
+        MarkUpdated();
+    }
+
     public void DefinirPessoasEmLinhas(bool linhas)
     {
         ExibirPessoasEmLinhas = linhas;
+        MarkUpdated();
+    }
+
+    public void DefinirCarrinhoEmGrade(bool grade)
+    {
+        CarrinhoEmGrade = grade;
         MarkUpdated();
     }
 
@@ -107,7 +171,9 @@ public class Configuracao : AuditableEntity
             PisCstPadrao,
             CofinsCstPadrao,
             IbsCbsCstPadrao,
-            CClassTribPadrao);
+            CClassTribPadrao,
+            IcmsCstPadrao,
+            AliquotaIcmsPadrao);
 
     public DadosFiscaisProduto DefinirPadraoFiscalProduto(
         string? ncm,
@@ -118,9 +184,11 @@ public class Configuracao : AuditableEntity
         string? pisCst,
         string? cofinsCst,
         string? ibsCbsCst,
-        string? cClassTrib)
+        string? cClassTrib,
+        string? icmsCst = null,
+        decimal aliquotaIcms = 0)
     {
-        var dados = DadosFiscaisProduto.Normalizar(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib);
+        var dados = DadosFiscaisProduto.Normalizar(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib, icmsCst, aliquotaIcms);
         NcmPadrao = dados.Ncm;
         CfopPadrao = dados.Cfop;
         OrigemPadrao = dados.Origem;
@@ -130,6 +198,8 @@ public class Configuracao : AuditableEntity
         CofinsCstPadrao = dados.CofinsCst;
         IbsCbsCstPadrao = dados.IbsCbsCst;
         CClassTribPadrao = dados.CClassTrib;
+        IcmsCstPadrao = dados.IcmsCst;
+        AliquotaIcmsPadrao = dados.AliquotaIcms;
         MarkUpdated();
         return dados;
     }

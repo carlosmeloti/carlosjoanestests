@@ -8,5 +8,7 @@ public enum SyncAggregateType
     StockMovement = 3,
     ProductPrice = 4,
     Cliente = 5,
-    Vendedor = 6
+    Vendedor = 6,
+    ProductImages = 7,
+    DocumentoFiscal = 8
 }

@@ -18,6 +18,7 @@ public sealed class CorpoLote
     public List<CaixaLote> Caixas { get; set; } = [];
     public List<MovimentoCaixaLote> MovimentacoesCaixa { get; set; } = [];
     public List<MovimentoEstoqueLote> MovimentacoesEstoque { get; set; } = [];
+    public List<DocumentoFiscalLote> DocumentosFiscais { get; set; } = [];
 }
 
 public sealed class VendaLote
@@ -43,6 +44,10 @@ public sealed class VendaLote
     public string? ClienteNome { get; set; }
     public Guid? VendedorId { get; set; }
     public string? VendedorNome { get; set; }
+    public decimal Comissao { get; set; }
+    public decimal CashbackValor { get; set; }
+    public Guid? CashbackReservaId { get; set; }
+    public TratamentoFiscalCashback? CashbackTratamento { get; set; }
     public DateTime? CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public List<ItemLote> Itens { get; set; } = [];
@@ -106,6 +111,33 @@ public sealed class MovimentoCaixaLote
     public DateTime? CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
+}
+
+public sealed class DocumentoFiscalLote
+{
+    public Guid Id { get; set; }
+    public Guid? SaleId { get; set; }
+    public Guid StoreId { get; set; }
+    public Guid TerminalId { get; set; }
+    public int Modelo { get; set; }
+    public int Serie { get; set; }
+    public int Numero { get; set; }
+    public string? Chave { get; set; }
+    public int TipoEmissao { get; set; }
+    public StatusDocumentoFiscal Status { get; set; }
+    public string? Protocolo { get; set; }
+    public string? ProtocoloCancelamento { get; set; }
+    public string? CStat { get; set; }
+    public string? Motivo { get; set; }
+    public string? QrCode { get; set; }
+    public string? UrlChave { get; set; }
+    public string? Xml { get; set; }
+    public string? XmlEvento { get; set; }
+    public DateTime? EmitidoEm { get; set; }
+    public DateTime? AutorizadoEm { get; set; }
+    public DateTime? CanceladoEm { get; set; }
+    public DateTime? CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
 }
 
 public sealed class MovimentoEstoqueLote
@@ -174,6 +206,14 @@ public interface ISyncTransporte
         PrecoRemoto preco,
         CancellationToken cancellationToken = default);
 
+    Task<ResultadoImagens> EnviarImagensAsync(
+        string enderecoApi,
+        Guid terminalId,
+        string segredo,
+        ImagensProdutoRemotas imagens,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(new ResultadoImagens(false, null, null, "Transporte sem imagens."));
+
     Task<PessoaRemota?> EnviarPessoaAsync(
         string enderecoApi,
         Guid terminalId,
@@ -198,6 +238,21 @@ public interface ISyncTransporte
         CancellationToken cancellationToken = default);
 }
 
+public sealed class EnderecoRemoto
+{
+    public Guid Id { get; set; }
+    public string? Apelido { get; set; }
+    public string Logradouro { get; set; } = string.Empty;
+    public string Numero { get; set; } = string.Empty;
+    public string? Complemento { get; set; }
+    public string Bairro { get; set; } = string.Empty;
+    public string Cidade { get; set; } = string.Empty;
+    public string Uf { get; set; } = string.Empty;
+    public string Cep { get; set; } = string.Empty;
+    public string? Ibge { get; set; }
+    public bool Entrega { get; set; }
+}
+
 public sealed class PessoaRemota
 {
     public Guid Id { get; set; }
@@ -206,6 +261,8 @@ public sealed class PessoaRemota
     public string? Telefone { get; set; }
     public string? TelefoneSecundario { get; set; }
     public byte[]? Foto { get; set; }
+    public decimal Comissao { get; set; }
+    public List<EnderecoRemoto>? Enderecos { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
 }

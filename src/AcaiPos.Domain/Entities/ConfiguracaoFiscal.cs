@@ -10,6 +10,8 @@ public class ConfiguracaoFiscal : AuditableEntity
     public string Cnpj { get; private set; } = string.Empty;
     public string InscricaoEstadual { get; private set; } = string.Empty;
     public int Crt { get; private set; } = 1;
+    public decimal AliquotaPis { get; private set; }
+    public decimal AliquotaCofins { get; private set; }
     public string Logradouro { get; private set; } = string.Empty;
     public string Numero { get; private set; } = string.Empty;
     public string Bairro { get; private set; } = string.Empty;
@@ -61,7 +63,9 @@ public class ConfiguracaoFiscal : AuditableEntity
         int proximoNumero,
         string? certificadoArquivo,
         string justificativaContingencia,
-        bool emitirPorPadrao)
+        bool emitirPorPadrao,
+        decimal aliquotaPis = 0,
+        decimal aliquotaCofins = 0)
     {
         if (string.IsNullOrWhiteSpace(razaoSocial))
             throw new DomainException("Razão social é obrigatória.");
@@ -73,6 +77,8 @@ public class ConfiguracaoFiscal : AuditableEntity
             throw new DomainException("Próximo número da NFC-e deve ser maior que zero.");
         if (idTokenCsc < 0)
             throw new DomainException("Id do CSC não pode ser negativo.");
+        if (aliquotaPis < 0 || aliquotaCofins < 0)
+            throw new DomainException("Alíquota de PIS e COFINS não pode ser negativa.");
 
         var ufLimpa = (uf ?? string.Empty).Trim().ToUpperInvariant();
         if (ufLimpa.Length != 2)
@@ -83,6 +89,8 @@ public class ConfiguracaoFiscal : AuditableEntity
         Cnpj = Digitos(cnpj);
         InscricaoEstadual = string.IsNullOrWhiteSpace(inscricaoEstadual) ? string.Empty : inscricaoEstadual.Trim();
         Crt = crt;
+        AliquotaPis = decimal.Round(aliquotaPis, 4);
+        AliquotaCofins = decimal.Round(aliquotaCofins, 4);
         Logradouro = (logradouro ?? string.Empty).Trim();
         Numero = (numero ?? string.Empty).Trim();
         Bairro = (bairro ?? string.Empty).Trim();
@@ -101,6 +109,19 @@ public class ConfiguracaoFiscal : AuditableEntity
             ? "SEFAZ indisponivel no momento da venda. Emissao em contingencia offline."
             : justificativaContingencia.Trim();
         EmitirPorPadrao = emitirPorPadrao;
+        MarkUpdated();
+    }
+
+    public void DefinirTributos(int crt, decimal aliquotaPis, decimal aliquotaCofins)
+    {
+        if (crt is < 1 or > 4)
+            throw new DomainException("CRT deve ser 1, 2, 3 ou 4.");
+        if (aliquotaPis < 0 || aliquotaCofins < 0)
+            throw new DomainException("Alíquota de PIS e COFINS não pode ser negativa.");
+
+        Crt = crt;
+        AliquotaPis = decimal.Round(aliquotaPis, 4);
+        AliquotaCofins = decimal.Round(aliquotaCofins, 4);
         MarkUpdated();
     }
 

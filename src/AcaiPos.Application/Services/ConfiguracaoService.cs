@@ -7,6 +7,8 @@ namespace AcaiPos.Application.Services;
 
 public sealed record ExibicaoVenda(bool BlocosProdutos, bool Categorias);
 
+public sealed record LayoutBlocos(PosicaoFotoBloco Posicao, int PorLinha);
+
 public sealed record SeletorCupomFiscal(bool Exibir, bool Ligado);
 
 public sealed class ConfiguracaoService
@@ -52,6 +54,30 @@ public sealed class ConfiguracaoService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    public Task<LayoutBlocos> ObterLayoutBlocosAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        var porLinha = config?.BlocosPorLinha ?? 4;
+        if (porLinha < 1 || porLinha > 8)
+            porLinha = 4;
+        var posicao = config?.PosicaoFotoBloco ?? PosicaoFotoBloco.Acima;
+        if (!Enum.IsDefined(posicao))
+            posicao = PosicaoFotoBloco.Acima;
+        if (posicao == PosicaoFotoBloco.Acima && config?.BlocosHorizontais == true)
+            posicao = PosicaoFotoBloco.Esquerda;
+        return Task.FromResult(new LayoutBlocos(posicao, porLinha));
+    }
+
+    public async Task DefinirLayoutBlocosAsync(
+        PosicaoFotoBloco posicao,
+        int porLinha,
+        CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirLayoutBlocos(posicao, porLinha);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     public Task<bool> ObterPessoasEmLinhasAsync()
     {
         var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
@@ -62,6 +88,19 @@ public sealed class ConfiguracaoService
     {
         var config = ObterOuCriar();
         config.DefinirPessoasEmLinhas(linhas);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<bool> ObterCarrinhoEmGradeAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(config?.CarrinhoEmGrade ?? false);
+    }
+
+    public async Task DefinirCarrinhoEmGradeAsync(bool grade, CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirCarrinhoEmGrade(grade);
         await _db.SaveChangesAsync(cancellationToken);
     }
 
@@ -121,6 +160,58 @@ public sealed class ConfiguracaoService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    public Task<bool?> ObterExibirCashbackAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(config?.ExibirCashback);
+    }
+
+    public async Task DefinirExibirCashbackAsync(bool exibir, CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirExibirCashback(exibir);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<bool> ObterImprimirGuiaEntregaAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(config?.ImprimirGuiaEntrega ?? false);
+    }
+
+    public async Task DefinirImprimirGuiaEntregaAsync(bool imprimir, CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirImprimirGuiaEntrega(imprimir);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<bool> ObterAtualizarGradePedidosAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(config?.AtualizarGradePedidos ?? true);
+    }
+
+    public async Task DefinirAtualizarGradePedidosAsync(bool atualizar, CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirAtualizarGradePedidos(atualizar);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task<StatusPedido?> ObterAlteracaoPedidoAsync()
+    {
+        var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
+        return Task.FromResult(Pedido.CorteAlteracao(config?.AlteracaoPedidoApartirDe));
+    }
+
+    public async Task DefinirAlteracaoPedidoAsync(StatusPedido? apartirDe, CancellationToken cancellationToken = default)
+    {
+        var config = ObterOuCriar();
+        config.DefinirAlteracaoPedido(apartirDe);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     public Task<string> ObterEnderecoHubAsync()
     {
         var config = _db.Configuracoes.FirstOrDefault(item => item.DeletedAt == null);
@@ -143,10 +234,12 @@ public sealed class ConfiguracaoService
         string? cofinsCst,
         string? ibsCbsCst,
         string? cClassTrib,
+        string? icmsCst = null,
+        decimal aliquotaIcms = 0,
         CancellationToken cancellationToken = default)
     {
         var config = ObterOuCriar();
-        var dados = config.DefinirPadraoFiscalProduto(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib);
+        var dados = config.DefinirPadraoFiscalProduto(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib, icmsCst, aliquotaIcms);
         await _db.SaveChangesAsync(cancellationToken);
         return dados;
     }

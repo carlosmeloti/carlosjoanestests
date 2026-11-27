@@ -39,6 +39,17 @@ public sealed class UnimakeEmissorNfce : IEmissorNfce
     public void ValidarIbsCbs(DateTimeOffset emissao, string ibsCbsCst, string cClassTrib)
         => NfceDocumento.ValidarIbsCbs(emissao, ibsCbsCst, cClassTrib);
 
+    public void ValidarTributacao(
+        int crt,
+        string csosn,
+        string icmsCst,
+        decimal aliquotaIcms,
+        string pisCst,
+        string cofinsCst,
+        decimal aliquotaPis,
+        decimal aliquotaCofins)
+        => NfceDocumento.ValidarTributacao(crt, csosn, icmsCst, aliquotaIcms, pisCst, cofinsCst, aliquotaPis, aliquotaCofins);
+
     public Task<ResultadoCancelamentoNfce> CancelarAsync(CancelamentoNfce pedido, CancellationToken cancellationToken = default)
         => Task.Run(() =>
         {
@@ -133,9 +144,13 @@ public sealed class UnimakeEmissorNfce : IEmissorNfce
             item.Quantidade,
             item.ValorUnitario,
             item.Desconto,
-            item.Acrescimo)).ToList(),
+            item.Acrescimo,
+            item.IcmsCst,
+            item.AliquotaIcms)).ToList(),
         pedido.Pagamentos.Select(pagamento => new PagamentoPedidoNfce(pagamento.CodigoTpag, pagamento.Valor, pagamento.Descricao)).ToList(),
         pedido.Troco,
         false,
-        pedido.JustificativaContingencia);
+        pedido.JustificativaContingencia,
+        pedido.AliquotaPis,
+        pedido.AliquotaCofins);
 }

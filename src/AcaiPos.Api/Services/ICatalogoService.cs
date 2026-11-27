@@ -10,4 +10,5 @@ public interface ICatalogoService
     Task SemearAsync(Guid lojaId, SemeaduraCatalogo pedido, CancellationToken cancellationToken);
     Task<CatalogoRemoto> ObterAsync(Guid lojaId, DateTime? desde, CancellationToken cancellationToken);
     Task<PrecoCatalogo> AplicarPrecoAsync(Guid lojaId, PrecoCatalogo pedido, CancellationToken cancellationToken);
+    Task<ImagensProdutoCatalogo> AplicarImagensAsync(Guid lojaId, ImagensProdutoCatalogo pedido, CancellationToken cancellationToken);
 }

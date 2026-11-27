@@ -1,9 +1,13 @@
+using System.Collections.ObjectModel;
 using System.Windows.Input;
+using AcaiPos.Application.Models;
 using AcaiPos.Application.Services;
 using AcaiPos.Desktop.Behaviors;
+using AcaiPos.Desktop.Sync;
 using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
+using AcaiPos.Domain.Fiscal;
 
 namespace AcaiPos.Desktop.ViewModels;
 
@@ -16,11 +20,27 @@ public sealed class ConfiguracoesViewModel : ObservableObject
     private readonly Action<bool, bool>? _aoMudarPrecoDesconto;
     private readonly Func<Task>? _aoGravarPadraoFiscal;
     private readonly Action<bool>? _aoMudarModoDelivery;
+    private readonly Action<bool>? _aoMudarAtualizacaoGrade;
+    private readonly Action<PosicaoFotoBloco, int>? _aoMudarBlocos;
+    private readonly Action<StatusPedido?>? _aoMudarLimite;
+    private readonly CashbackRemoto _cashback;
+    private readonly Action<bool>? _aoMudarExibirCashback;
+    private readonly Action<bool>? _aoMudarCarrinhoEmGrade;
+    private readonly NfceService _nfce;
+    private readonly PedidosQuadro _quadro;
     private bool _modoDelivery;
+    private bool _exibirCashback;
+    private bool _programaCashbackAtivo;
+    private bool _imprimirGuiaEntrega;
+    private bool _atualizarGradePedidos = true;
+    private OpcaoAlteracaoPedido? _alteracaoPedido;
+    private PosicaoFotoBloco _posicaoFoto = PosicaoFotoBloco.Acima;
+    private int _blocosPorLinha = 4;
     private ModoInterface _modo = ModoInterface.Touchscreen;
     private bool _exibirBlocosProdutos = true;
     private bool _exibirCategorias = true;
     private bool _exibirPessoasEmLinhas;
+    private bool _carrinhoEmGrade;
     private bool _permitirPrecoItem = true;
     private bool _permitirDescontoItem = true;
     private bool _exibirSeletorCupomFiscal = true;
@@ -50,7 +70,15 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         Action<bool, bool>? aoMudarExibicao = null,
         Action<bool, bool>? aoMudarPrecoDesconto = null,
         Func<Task>? aoGravarPadraoFiscal = null,
-        Action<bool>? aoMudarModoDelivery = null)
+        Action<bool>? aoMudarModoDelivery = null,
+        Action<bool>? aoMudarAtualizacaoGrade = null,
+        Action<PosicaoFotoBloco, int>? aoMudarBlocos = null,
+        Action<StatusPedido?>? aoMudarLimite = null,
+        PedidosQuadro? quadro = null,
+        CashbackRemoto? cashback = null,
+        Action<bool>? aoMudarExibirCashback = null,
+        Action<bool>? aoMudarCarrinhoEmGrade = null,
+        NfceService? nfce = null)
     {
         _service = service;
         _inscricao = inscricao;
@@ -59,9 +87,113 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         _aoMudarPrecoDesconto = aoMudarPrecoDesconto;
         _aoGravarPadraoFiscal = aoGravarPadraoFiscal;
         _aoMudarModoDelivery = aoMudarModoDelivery;
+        _aoMudarAtualizacaoGrade = aoMudarAtualizacaoGrade;
+        _aoMudarBlocos = aoMudarBlocos;
+        _aoMudarLimite = aoMudarLimite;
+        _quadro = quadro ?? throw new InvalidOperationException("O quadro de pedidos é obrigatório.");
+        _cashback = cashback ?? throw new InvalidOperationException("O cashback remoto é obrigatório.");
+        _aoMudarExibirCashback = aoMudarExibirCashback;
+        _aoMudarCarrinhoEmGrade = aoMudarCarrinhoEmGrade;
+        _nfce = nfce ?? throw new InvalidOperationException("A configuração fiscal é obrigatória.");
         SalvarInscricaoCommand = new RelayCommand(_ => SalvarInscricaoAsync());
         SalvarHubCommand = new RelayCommand(_ => SalvarHubAsync());
         SalvarPadraoFiscalCommand = new RelayCommand(_ => SalvarPadraoFiscalAsync());
+        RecarregarSituacoes();
+    }
+
+    public ObservableCollection<OpcaoSituacaoDto> OpcoesCsosn { get; } = [];
+    public ObservableCollection<OpcaoSituacaoDto> OpcoesIcms { get; } = [];
+    public ObservableCollection<OpcaoSituacaoDto> OpcoesPis { get; } = [];
+    public ObservableCollection<OpcaoSituacaoDto> OpcoesCofins { get; } = [];
+    public bool RegimeNormal { get; private set; }
+    public bool Simples => !RegimeNormal;
+    public bool ExigeAliquotaIcms => RegimeNormal && PadraoIcmsCst == "00";
+
+    private OpcaoSituacaoDto? _csosnSelecionado;
+    private OpcaoSituacaoDto? _icmsSelecionado;
+    private OpcaoSituacaoDto? _pisSelecionado;
+    private OpcaoSituacaoDto? _cofinsSelecionado;
+    private string _padraoIcmsCst = "40";
+    private decimal _padraoAliquotaIcms;
+
+    public string PadraoIcmsCst
+    {
+        get => _padraoIcmsCst;
+        set
+        {
+            if (SetProperty(ref _padraoIcmsCst, value))
+                RaisePropertyChanged(nameof(ExigeAliquotaIcms));
+        }
+    }
+
+    public decimal PadraoAliquotaIcms
+    {
+        get => _padraoAliquotaIcms;
+        set => SetProperty(ref _padraoAliquotaIcms, value);
+    }
+
+    public OpcaoSituacaoDto? CsosnSelecionado
+    {
+        get => _csosnSelecionado;
+        set
+        {
+            if (SetProperty(ref _csosnSelecionado, value) && value is not null)
+                PadraoCsosn = value.Codigo;
+        }
+    }
+
+    public OpcaoSituacaoDto? IcmsSelecionado
+    {
+        get => _icmsSelecionado;
+        set
+        {
+            if (SetProperty(ref _icmsSelecionado, value) && value is not null)
+                PadraoIcmsCst = value.Codigo;
+        }
+    }
+
+    public OpcaoSituacaoDto? PisSelecionado
+    {
+        get => _pisSelecionado;
+        set
+        {
+            if (SetProperty(ref _pisSelecionado, value) && value is not null)
+                PadraoPisCst = value.Codigo;
+        }
+    }
+
+    public OpcaoSituacaoDto? CofinsSelecionado
+    {
+        get => _cofinsSelecionado;
+        set
+        {
+            if (SetProperty(ref _cofinsSelecionado, value) && value is not null)
+                PadraoCofinsCst = value.Codigo;
+        }
+    }
+
+    public void RecarregarSituacoes()
+    {
+        var crt = _nfce.CrtAtual();
+        RegimeNormal = TabelaFiscal.RegimeNormal(crt);
+        Preencher(OpcoesCsosn, TabelaFiscal.Csosn, crt);
+        Preencher(OpcoesIcms, TabelaFiscal.Icms, crt);
+        Preencher(OpcoesPis, TabelaFiscal.Pis, crt);
+        Preencher(OpcoesCofins, TabelaFiscal.Cofins, crt);
+        CsosnSelecionado = OpcoesCsosn.FirstOrDefault(item => item.Codigo == PadraoCsosn);
+        IcmsSelecionado = OpcoesIcms.FirstOrDefault(item => item.Codigo == PadraoIcmsCst);
+        PisSelecionado = OpcoesPis.FirstOrDefault(item => item.Codigo == PadraoPisCst);
+        CofinsSelecionado = OpcoesCofins.FirstOrDefault(item => item.Codigo == PadraoCofinsCst);
+        RaisePropertyChanged(nameof(RegimeNormal));
+        RaisePropertyChanged(nameof(Simples));
+        RaisePropertyChanged(nameof(ExigeAliquotaIcms));
+    }
+
+    private void Preencher(ObservableCollection<OpcaoSituacaoDto> destino, string tipo, int crt)
+    {
+        destino.Clear();
+        foreach (var item in _nfce.ListarSituacoes(crt, tipo))
+            destino.Add(item);
     }
 
     public string EnderecoApi
@@ -186,6 +318,50 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         }
     }
 
+    public IReadOnlyList<int> OpcoesBlocosPorLinha { get; } = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    public bool FotoEsquerda
+    {
+        get => _posicaoFoto == PosicaoFotoBloco.Esquerda;
+        set
+        {
+            if (value)
+                _ = DefinirLayoutBlocosAsync(PosicaoFotoBloco.Esquerda, _blocosPorLinha);
+        }
+    }
+
+    public bool FotoAcima
+    {
+        get => _posicaoFoto == PosicaoFotoBloco.Acima;
+        set
+        {
+            if (value)
+                _ = DefinirLayoutBlocosAsync(PosicaoFotoBloco.Acima, _blocosPorLinha);
+        }
+    }
+
+    public bool FotoDireita
+    {
+        get => _posicaoFoto == PosicaoFotoBloco.Direita;
+        set
+        {
+            if (value)
+                _ = DefinirLayoutBlocosAsync(PosicaoFotoBloco.Direita, _blocosPorLinha);
+        }
+    }
+
+    public int BlocosPorLinha
+    {
+        get => _blocosPorLinha;
+        set
+        {
+            if (_carregando || value == _blocosPorLinha)
+                return;
+
+            _ = DefinirLayoutBlocosAsync(_posicaoFoto, value);
+        }
+    }
+
     public bool ExibirBlocosProdutos
     {
         get => _exibirBlocosProdutos;
@@ -219,6 +395,18 @@ public sealed class ConfiguracoesViewModel : ObservableObject
                 return;
 
             _ = DefinirPessoasEmLinhasAsync(value);
+        }
+    }
+
+    public bool CarrinhoEmGrade
+    {
+        get => _carrinhoEmGrade;
+        set
+        {
+            if (_carregando || value == _carrinhoEmGrade)
+                return;
+
+            _ = DefinirCarrinhoEmGradeAsync(value);
         }
     }
 
@@ -282,6 +470,65 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         }
     }
 
+    public bool ProgramaCashbackAtivo => _programaCashbackAtivo;
+
+    public bool ExibirCashback
+    {
+        get => _exibirCashback;
+        set
+        {
+            if (_carregando || value == _exibirCashback)
+                return;
+
+            _ = DefinirExibirCashbackAsync(value);
+        }
+    }
+
+    public bool ImprimirGuiaEntrega
+    {
+        get => _imprimirGuiaEntrega;
+        set
+        {
+            if (_carregando || value == _imprimirGuiaEntrega)
+                return;
+
+            _ = DefinirImprimirGuiaEntregaAsync(value);
+        }
+    }
+
+    public bool AtualizarGradePedidos
+    {
+        get => _atualizarGradePedidos;
+        set
+        {
+            if (_carregando || value == _atualizarGradePedidos)
+                return;
+
+            _ = DefinirAtualizarGradePedidosAsync(value);
+        }
+    }
+
+    public IReadOnlyList<OpcaoAlteracaoPedido> OpcoesAlteracaoPedido { get; } =
+    [
+        new(null, "Não limitar"),
+        new(StatusPedido.Aceito, "Aceito"),
+        new(StatusPedido.EmPreparo, "Em preparo"),
+        new(StatusPedido.Pronto, "Pronto"),
+        new(StatusPedido.SaiuParaEntrega, "Saiu para entrega")
+    ];
+
+    public OpcaoAlteracaoPedido? AlteracaoPedido
+    {
+        get => _alteracaoPedido;
+        set
+        {
+            if (_carregando || value is null || value.Status == _alteracaoPedido?.Status)
+                return;
+
+            _ = DefinirAlteracaoPedidoAsync(value);
+        }
+    }
+
     public bool CupomFiscalDesligado
     {
         get => !_cupomFiscalLigado;
@@ -303,7 +550,11 @@ public sealed class ConfiguracoesViewModel : ObservableObject
             var exibicao = await _service.ObterExibicaoVendaAsync();
             _exibirBlocosProdutos = exibicao.BlocosProdutos;
             _exibirCategorias = exibicao.Categorias;
+            var blocos = await _service.ObterLayoutBlocosAsync();
+            _posicaoFoto = blocos.Posicao;
+            _blocosPorLinha = blocos.PorLinha;
             _exibirPessoasEmLinhas = await _service.ObterPessoasEmLinhasAsync();
+            _carrinhoEmGrade = await _service.ObterCarrinhoEmGradeAsync();
             var precoDesconto = await _service.ObterPrecoDescontoItemAsync();
             _permitirPrecoItem = precoDesconto.Preco;
             _permitirDescontoItem = precoDesconto.Desconto;
@@ -311,19 +562,37 @@ public sealed class ConfiguracoesViewModel : ObservableObject
             _exibirSeletorCupomFiscal = seletor.Exibir;
             _cupomFiscalLigado = seletor.Ligado;
             _modoDelivery = await _service.ObterModoDeliveryAsync();
+            _programaCashbackAtivo = await _cashback.ProgramaAtivoAsync();
+            var escolhaCashback = await _service.ObterExibirCashbackAsync();
+            _exibirCashback = _programaCashbackAtivo && escolhaCashback != false;
+            _imprimirGuiaEntrega = await _service.ObterImprimirGuiaEntregaAsync();
+            _atualizarGradePedidos = await _service.ObterAtualizarGradePedidosAsync();
+            var limite = await _quadro.LerAjusteAsync();
+            _alteracaoPedido = OpcoesAlteracaoPedido.First(item => item.Status == limite);
             FloatingKeyboards.SetEnabled(_modo == ModoInterface.Touchscreen);
             RaisePropertyChanged(nameof(Touchscreen));
             RaisePropertyChanged(nameof(DispositivosPadrao));
             RaisePropertyChanged(nameof(ExibirBlocosProdutos));
+            NotificarLayoutBlocos();
             RaisePropertyChanged(nameof(ExibirCategorias));
             RaisePropertyChanged(nameof(ExibirPessoasEmLinhas));
+            RaisePropertyChanged(nameof(CarrinhoEmGrade));
+            _aoMudarCarrinhoEmGrade?.Invoke(_carrinhoEmGrade);
             RaisePropertyChanged(nameof(PermitirPrecoItem));
             RaisePropertyChanged(nameof(PermitirDescontoItem));
             RaisePropertyChanged(nameof(ExibirSeletorCupomFiscal));
             RaisePropertyChanged(nameof(CupomFiscalLigado));
             RaisePropertyChanged(nameof(CupomFiscalDesligado));
             RaisePropertyChanged(nameof(ModoDelivery));
+            RaisePropertyChanged(nameof(ProgramaCashbackAtivo));
+            RaisePropertyChanged(nameof(ExibirCashback));
+            RaisePropertyChanged(nameof(ImprimirGuiaEntrega));
+            RaisePropertyChanged(nameof(AtualizarGradePedidos));
+            RaisePropertyChanged(nameof(AlteracaoPedido));
             _aoMudarModoDelivery?.Invoke(_modoDelivery);
+            _aoMudarExibirCashback?.Invoke(_exibirCashback);
+            _aoMudarAtualizacaoGrade?.Invoke(_atualizarGradePedidos);
+            _aoMudarLimite?.Invoke(limite);
             await CarregarInscricaoAsync();
             _enderecoHub = await _service.ObterEnderecoHubAsync();
             RaisePropertyChanged(nameof(EnderecoHub));
@@ -405,6 +674,74 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         }
     }
 
+    private async Task DefinirLayoutBlocosAsync(PosicaoFotoBloco posicao, int porLinha)
+    {
+        var colunas = porLinha < 1 ? 1 : porLinha > 8 ? 8 : porLinha;
+        if (_carregando || _aplicando || (_posicaoFoto == posicao && _blocosPorLinha == colunas))
+        {
+            NotificarLayoutBlocos();
+            return;
+        }
+
+        var anteriorPosicao = _posicaoFoto;
+        var anteriorColunas = _blocosPorLinha;
+        _aplicando = true;
+        _posicaoFoto = posicao;
+        _blocosPorLinha = colunas;
+        NotificarLayoutBlocos();
+
+        try
+        {
+            await _service.DefinirLayoutBlocosAsync(posicao, colunas);
+            _aoMudarBlocos?.Invoke(posicao, colunas);
+        }
+        catch (Exception ex)
+        {
+            _posicaoFoto = anteriorPosicao;
+            _blocosPorLinha = anteriorColunas;
+            NotificarLayoutBlocos();
+            _notify?.Invoke(ex is DomainException ? ex.Message : $"Configuração não salva: {ex.Message}");
+        }
+        finally
+        {
+            _aplicando = false;
+        }
+    }
+
+    private void NotificarLayoutBlocos()
+    {
+        RaisePropertyChanged(nameof(FotoEsquerda));
+        RaisePropertyChanged(nameof(FotoAcima));
+        RaisePropertyChanged(nameof(FotoDireita));
+        RaisePropertyChanged(nameof(BlocosPorLinha));
+    }
+
+    private async Task DefinirExibirCashbackAsync(bool exibir)
+    {
+        if (!_programaCashbackAtivo)
+        {
+            _exibirCashback = false;
+            RaisePropertyChanged(nameof(ExibirCashback));
+            _notify?.Invoke("O cashback não está ativo nesta empresa.");
+            return;
+        }
+
+        var anterior = _exibirCashback;
+        _exibirCashback = exibir;
+        RaisePropertyChanged(nameof(ExibirCashback));
+        try
+        {
+            await _service.DefinirExibirCashbackAsync(exibir);
+            _aoMudarExibirCashback?.Invoke(exibir);
+        }
+        catch (Exception ex)
+        {
+            _exibirCashback = anterior;
+            RaisePropertyChanged(nameof(ExibirCashback));
+            _notify?.Invoke(ex.Message);
+        }
+    }
+
     private async Task DefinirModoDeliveryAsync(bool ligado)
     {
         var anterior = _modoDelivery;
@@ -420,6 +757,68 @@ public sealed class ConfiguracoesViewModel : ObservableObject
             _modoDelivery = anterior;
             RaisePropertyChanged(nameof(ModoDelivery));
             _notify?.Invoke(ex.Message);
+        }
+    }
+
+    private async Task DefinirImprimirGuiaEntregaAsync(bool imprimir)
+    {
+        var anterior = _imprimirGuiaEntrega;
+        _imprimirGuiaEntrega = imprimir;
+        RaisePropertyChanged(nameof(ImprimirGuiaEntrega));
+        try
+        {
+            await _service.DefinirImprimirGuiaEntregaAsync(imprimir);
+        }
+        catch (Exception ex)
+        {
+            _imprimirGuiaEntrega = anterior;
+            RaisePropertyChanged(nameof(ImprimirGuiaEntrega));
+            _notify?.Invoke(ex.Message);
+        }
+    }
+
+    private async Task DefinirAtualizarGradePedidosAsync(bool atualizar)
+    {
+        var anterior = _atualizarGradePedidos;
+        _atualizarGradePedidos = atualizar;
+        RaisePropertyChanged(nameof(AtualizarGradePedidos));
+        try
+        {
+            await _service.DefinirAtualizarGradePedidosAsync(atualizar);
+            _aoMudarAtualizacaoGrade?.Invoke(atualizar);
+        }
+        catch (Exception ex)
+        {
+            _atualizarGradePedidos = anterior;
+            RaisePropertyChanged(nameof(AtualizarGradePedidos));
+            _aoMudarAtualizacaoGrade?.Invoke(anterior);
+            _notify?.Invoke(ex.Message);
+        }
+    }
+
+    private async Task DefinirAlteracaoPedidoAsync(OpcaoAlteracaoPedido opcao)
+    {
+        var anterior = _alteracaoPedido;
+        _alteracaoPedido = opcao;
+        RaisePropertyChanged(nameof(AlteracaoPedido));
+        try
+        {
+            await _service.DefinirAlteracaoPedidoAsync(opcao.Status);
+            _aoMudarLimite?.Invoke(opcao.Status);
+            await _quadro.PublicarAjusteAsync(opcao.Status);
+        }
+        catch (Exception ex)
+        {
+            var gravado = await _service.ObterAlteracaoPedidoAsync();
+            if (gravado == opcao.Status)
+            {
+                _notify?.Invoke($"Limite gravado neste caixa. O hub não recebeu: {ex.Message}");
+                return;
+            }
+
+            _notify?.Invoke(ex.Message);
+            _alteracaoPedido = anterior;
+            RaisePropertyChanged(nameof(AlteracaoPedido));
         }
     }
 
@@ -457,6 +856,30 @@ public sealed class ConfiguracoesViewModel : ObservableObject
             RaisePropertyChanged(nameof(ExibirSeletorCupomFiscal));
             RaisePropertyChanged(nameof(CupomFiscalLigado));
             RaisePropertyChanged(nameof(CupomFiscalDesligado));
+            _notify?.Invoke(ex is DomainException ? ex.Message : $"Configuração não salva: {ex.Message}");
+        }
+        finally
+        {
+            _aplicando = false;
+        }
+    }
+
+    private async Task DefinirCarrinhoEmGradeAsync(bool grade)
+    {
+        var anterior = _carrinhoEmGrade;
+        _aplicando = true;
+        _carrinhoEmGrade = grade;
+        RaisePropertyChanged(nameof(CarrinhoEmGrade));
+        _aoMudarCarrinhoEmGrade?.Invoke(grade);
+        try
+        {
+            await _service.DefinirCarrinhoEmGradeAsync(grade);
+        }
+        catch (Exception ex)
+        {
+            _carrinhoEmGrade = anterior;
+            RaisePropertyChanged(nameof(CarrinhoEmGrade));
+            _aoMudarCarrinhoEmGrade?.Invoke(anterior);
             _notify?.Invoke(ex is DomainException ? ex.Message : $"Configuração não salva: {ex.Message}");
         }
         finally
@@ -567,6 +990,9 @@ public sealed class ConfiguracoesViewModel : ObservableObject
         PadraoCofinsCst = dados.CofinsCst;
         PadraoIbsCbsCst = dados.IbsCbsCst;
         PadraoCClassTrib = dados.CClassTrib;
+        PadraoIcmsCst = dados.IcmsCst;
+        PadraoAliquotaIcms = dados.AliquotaIcms;
+        RecarregarSituacoes();
     }
 
     private async Task SalvarPadraoFiscalAsync()
@@ -582,7 +1008,9 @@ public sealed class ConfiguracoesViewModel : ObservableObject
                 _padraoPisCst,
                 _padraoCofinsCst,
                 _padraoIbsCbsCst,
-                _padraoCClassTrib);
+                _padraoCClassTrib,
+                _padraoIcmsCst,
+                _padraoAliquotaIcms);
             AplicarPadraoFiscal(dados);
             _notify?.Invoke("Padrão fiscal gravado.");
             if (_aoGravarPadraoFiscal is not null)
@@ -606,4 +1034,16 @@ public sealed class ConfiguracoesViewModel : ObservableObject
             _notify?.Invoke(ex.Message);
         }
     }
+}
+
+public sealed class OpcaoAlteracaoPedido
+{
+    public OpcaoAlteracaoPedido(StatusPedido? status, string rotulo)
+    {
+        Status = status;
+        Rotulo = rotulo;
+    }
+
+    public StatusPedido? Status { get; }
+    public string Rotulo { get; }
 }

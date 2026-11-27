@@ -180,6 +180,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE7B8;" Style="{StaticResource NavIcon}"/>
                                     <TextBlock Text="Pedidos" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="{Binding NavLabelVisibility}"/>
+                                    <TextBlock Text="{Binding Pedidos.NovosRotulo}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="Bold"/>
                                 </StackPanel>
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource NavRailItemButton}">
@@ -594,19 +595,71 @@
                         <ItemsControl ItemsSource="{Binding Products}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <UniformGrid Columns="4"/>
+                                    <UniformGrid Columns="{Binding DataContext.BlocosPorLinha, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource TouchButton}" Margin="6" MinHeight="120"
+                                    <Button Style="{StaticResource TouchButton}" Margin="6" MinHeight="120" Padding="8"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            behaviors:AlturaDoBloco.AcompanharLargura="{Binding DataContext.BlocoAlto, RelativeSource={RelativeSource AncestorType=Window}}"
                                             Command="{Binding DataContext.AddProductCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                             CommandParameter="{Binding}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
-                                            <TextBlock Text="{Binding SalePrice, StringFormat=C}" FontFamily="{StaticResource FontDisplay}"
-                                                       FontSize="22" Foreground="{StaticResource BrushAccent}" TextAlignment="Center" Margin="0,10,0,0"/>
-                                        </StackPanel>
+                                        <Grid>
+                                            <Grid Visibility="{Binding DataContext.FotoAcima, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="{Binding TemImagem, Converter={StaticResource FaixaFoto}}"/>
+                                                    <RowDefinition Height="{Binding TemImagem, Converter={StaticResource FaixaTexto}}"/>
+                                                </Grid.RowDefinitions>
+                                                <behaviors:FotoNoBloco Grid.Row="0"
+                                                       Source="{Binding ImagemVitrine, Converter={StaticResource Base64Imagem}}"/>
+                                                <StackPanel Grid.Row="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
+                                                    <TextBlock Text="{Binding SalePrice, StringFormat=C}" FontFamily="{StaticResource FontDisplay}"
+                                                               FontSize="22" Foreground="{StaticResource BrushAccent}" TextAlignment="Center" Margin="0,10,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <Grid Visibility="{Binding DataContext.FotoEsquerda, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="{Binding TemImagem, Converter={StaticResource FaixaMeia}}"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid Grid.Column="0">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="0.5*"/>
+                                                        <RowDefinition Height="9*"/>
+                                                        <RowDefinition Height="0.5*"/>
+                                                    </Grid.RowDefinitions>
+                                                    <behaviors:FotoNoBloco Grid.Row="1"
+                                                           Source="{Binding ImagemVitrine, Converter={StaticResource Base64Imagem}}"/>
+                                                </Grid>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                    <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding SalePrice, StringFormat=C}" FontFamily="{StaticResource FontDisplay}"
+                                                               FontSize="22" Foreground="{StaticResource BrushAccent}" Margin="0,6,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <Grid Visibility="{Binding DataContext.FotoDireita, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="{Binding TemImagem, Converter={StaticResource FaixaMeia}}"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                    <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding SalePrice, StringFormat=C}" FontFamily="{StaticResource FontDisplay}"
+                                                               FontSize="22" Foreground="{StaticResource BrushAccent}" Margin="0,6,0,0"/>
+                                                </StackPanel>
+                                                <Grid Grid.Column="1">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="0.5*"/>
+                                                        <RowDefinition Height="9*"/>
+                                                        <RowDefinition Height="0.5*"/>
+                                                    </Grid.RowDefinitions>
+                                                    <behaviors:FotoNoBloco Grid.Row="1"
+                                                           Source="{Binding ImagemVitrine, Converter={StaticResource Base64Imagem}}"/>
+                                                </Grid>
+                                            </Grid>
+                                        </Grid>
                                     </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -620,6 +673,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
@@ -655,7 +709,186 @@
                         </Grid>
 
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <ItemsControl ItemsSource="{Binding Cart}">
+                            <StackPanel>
+                                <StackPanel Visibility="{Binding CarrinhoEmGrade, Converter={StaticResource BoolToVis}}">
+                                    <Grid Margin="10,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="72"/>
+                                            <ColumnDefinition Width="96"/>
+                                            <ColumnDefinition Width="104"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="1" Text="QTD" Style="{StaticResource MutedText}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Column="2" Text="UNIT." Style="{StaticResource MutedText}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                        <TextBlock Grid.Column="3" Text="TOTAL" Style="{StaticResource MutedText}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Cart}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid>
+                                                    <Border Width="3" HorizontalAlignment="Left" Background="{StaticResource BrushAccent}"
+                                                            Visibility="{Binding EmEdicao, Converter={StaticResource BoolToVis}}"/>
+                                                    <StackPanel Margin="10,2,0,0">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" MinWidth="0"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding ProductName}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                                       VerticalAlignment="Center" Foreground="{StaticResource BrushTextPrimary}" Margin="0,0,8,0"/>
+                                                            <Button Grid.Column="1" Content="×" Width="28" Height="28" MinWidth="0" MinHeight="0" Padding="0" Margin="0"
+                                                                    FontSize="16" BorderThickness="0" Background="Transparent" Foreground="{StaticResource BrushAccent}"
+                                                                    Style="{StaticResource GhostTouchButton}" ToolTip="Excluir item" VerticalAlignment="Center"
+                                                                    Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}"/>
+                                                        </Grid>
+                                                        <Grid MinHeight="32" Margin="0,2,0,0">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="72"/>
+                                                                <ColumnDefinition Width="96"/>
+                                                                <ColumnDefinition Width="104"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                                <Border Cursor="Hand" ToolTip="Informar quantidade" HorizontalAlignment="Stretch"
+                                                                        Visibility="{Binding IsEditingQuantity, Converter={StaticResource InverseBoolToVis}}">
+                                                                    <Border.InputBindings>
+                                                                        <MouseBinding MouseAction="LeftClick"
+                                                                                      Command="{Binding DataContext.BeginEditQuantityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                      CommandParameter="{Binding}"/>
+                                                                    </Border.InputBindings>
+                                                                    <TextBlock Text="{Binding QuantityLabel}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                               Foreground="{StaticResource BrushTextPrimary}"
+                                                                               FontFamily="{StaticResource FontDisplay}" FontSize="15"/>
+                                                                </Border>
+                                                                <TextBox Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}"
+                                                                         Visibility="{Binding IsEditingQuantity, Converter={StaticResource BoolToVis}}"
+                                                                         Style="{StaticResource FieldTextBox}" Height="32" MinHeight="0" Padding="4,2" FontSize="14"
+                                                                         TextAlignment="Right" VerticalContentAlignment="Center"
+                                                                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                                         behaviors:NumericKeypad.IsEnabled="True"
+                                                                         behaviors:EntradaDecimal.IsEnabled="True"
+                                                                         behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitQuantityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                         behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelQuantityEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                            </Grid>
+                                                            <TextBlock Grid.Column="2" Text="{Binding UnitarioGrade}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                       Foreground="{StaticResource BrushTextPrimary}"
+                                                                       FontFamily="{StaticResource FontDisplay}" FontSize="15"
+                                                                       Visibility="{Binding PodeEditarPreco, Converter={StaticResource InverseBoolToVis}}"/>
+                                                            <Grid Grid.Column="2" Visibility="{Binding PodeEditarPreco, Converter={StaticResource BoolToVis}}">
+                                                                <Border Cursor="Hand" ToolTip="Alterar o preço desta venda" HorizontalAlignment="Stretch"
+                                                                        Visibility="{Binding IsEditingPrice, Converter={StaticResource InverseBoolToVis}}">
+                                                                    <Border.InputBindings>
+                                                                        <MouseBinding MouseAction="LeftClick"
+                                                                                      Command="{Binding DataContext.BeginEditPriceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                      CommandParameter="{Binding}"/>
+                                                                    </Border.InputBindings>
+                                                                    <TextBlock Text="{Binding UnitarioGrade}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                               Foreground="{StaticResource BrushTextPrimary}"
+                                                                               FontFamily="{StaticResource FontDisplay}" FontSize="15"/>
+                                                                </Border>
+                                                                <TextBox Text="{Binding PriceText, UpdateSourceTrigger=PropertyChanged}"
+                                                                         Visibility="{Binding IsEditingPrice, Converter={StaticResource BoolToVis}}"
+                                                                         Style="{StaticResource FieldTextBox}" Height="32" MinHeight="0" Padding="4,2" FontSize="14"
+                                                                         TextAlignment="Right" VerticalContentAlignment="Center"
+                                                                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                                         behaviors:EntradaMonetaria.IsEnabled="True"
+                                                                         behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitPriceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                         behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelPriceEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                            </Grid>
+                                                            <TextBlock Grid.Column="3" Text="{Binding TotalGrade}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                                       Foreground="{StaticResource BrushTextPrimary}"
+                                                                       FontFamily="{StaticResource FontDisplay}" FontSize="15"/>
+                                                        </Grid>
+                                                        <Grid MinHeight="28" Margin="0,2,0,0" Visibility="{Binding MostrarFaixaDesconto, Converter={StaticResource BoolToVis}}">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" MinWidth="0"/>
+                                                                <ColumnDefinition Width="72"/>
+                                                                <ColumnDefinition Width="96"/>
+                                                                <ColumnDefinition Width="104"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <Grid VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding DescontoGradeTexto}" Style="{StaticResource MutedText}" FontSize="13" Margin="12,0,0,0"
+                                                                               Visibility="{Binding MostrarDescontoLeitura, Converter={StaticResource BoolToVis}}"/>
+                                                                    <Border Cursor="Hand" ToolTip="Desconto desta venda" Margin="12,0,0,0"
+                                                                            Visibility="{Binding MostrarDescontoGradeToque, Converter={StaticResource BoolToVis}}">
+                                                                        <Border.InputBindings>
+                                                                            <MouseBinding MouseAction="LeftClick"
+                                                                                          Command="{Binding DataContext.BeginEditDiscountCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                          CommandParameter="{Binding}"/>
+                                                                        </Border.InputBindings>
+                                                                        <TextBlock Text="{Binding DescontoGradeTexto}" Style="{StaticResource MutedText}" FontSize="13"/>
+                                                                    </Border>
+                                                                    <TextBox Text="{Binding DiscountText, UpdateSourceTrigger=PropertyChanged}"
+                                                                             Visibility="{Binding MostrarCampoPercentual, Converter={StaticResource BoolToVis}}"
+                                                                             Style="{StaticResource FieldTextBox}" Width="72" Height="32" MinHeight="0" Padding="4,2" FontSize="14"
+                                                                             TextAlignment="Center" VerticalContentAlignment="Center" Margin="12,0,0,0"
+                                                                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                                             behaviors:NumericKeypad.IsEnabled="True"
+                                                                             behaviors:EntradaDecimal.IsEnabled="True"
+                                                                             behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitDiscountCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                             behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelDiscountEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                                </Grid>
+                                                                <StackPanel Orientation="Horizontal" Margin="8,0,0,0"
+                                                                            Visibility="{Binding IsEditingDiscount, Converter={StaticResource BoolToVis}}">
+                                                                    <Button Content="R$" Width="36" Height="28" MinHeight="0" Margin="0,0,4,0" Padding="0"
+                                                                            Command="{Binding DataContext.DiscountMoneyModeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}">
+                                                                        <Button.Style>
+                                                                            <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                                                                                <Setter Property="MinHeight" Value="0"/>
+                                                                                <Setter Property="Padding" Value="0"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding DescontoEmReais}" Value="True">
+                                                                                        <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                                                        <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Button.Style>
+                                                                    </Button>
+                                                                    <Button Content="%" Width="36" Height="28" MinHeight="0" Padding="0"
+                                                                            Command="{Binding DataContext.DiscountPercentModeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                            CommandParameter="{Binding}">
+                                                                        <Button.Style>
+                                                                            <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                                                                                <Setter Property="MinHeight" Value="0"/>
+                                                                                <Setter Property="Padding" Value="0"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding DescontoPercentual}" Value="True">
+                                                                                        <Setter Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                                                        <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Button.Style>
+                                                                    </Button>
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                            <Grid Grid.Column="3" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding DescontoGradeValor}" HorizontalAlignment="Right"
+                                                                           FontFamily="{StaticResource FontDisplay}" FontSize="14" Foreground="{StaticResource BrushAccent}"
+                                                                           Visibility="{Binding MostrarCampoReais, Converter={StaticResource InverseBoolToVis}}"/>
+                                                                <TextBox Text="{Binding DiscountText, UpdateSourceTrigger=PropertyChanged}"
+                                                                         Visibility="{Binding MostrarCampoReais, Converter={StaticResource BoolToVis}}"
+                                                                         Style="{StaticResource FieldTextBox}" Height="32" MinHeight="0" Padding="4,2" FontSize="14"
+                                                                         TextAlignment="Right" VerticalContentAlignment="Center"
+                                                                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                                         behaviors:EntradaMonetaria.IsEnabled="True"
+                                                                         behaviors:QuantityEditAssist.CommitCommand="{Binding DataContext.CommitDiscountCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                         behaviors:QuantityEditAssist.CancelCommand="{Binding DataContext.CancelDiscountEditCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                                            </Grid>
+                                                        </Grid>
+                                                        <Border Height="1" Background="{StaticResource BrushBgTile}" Margin="0,6,0,2"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            <ItemsControl ItemsSource="{Binding Cart}"
+                                          Visibility="{Binding CarrinhoEmGrade, Converter={StaticResource InverseBoolToVis}}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Background="{StaticResource BrushBgElevated}" CornerRadius="14" Padding="12" Margin="0,0,0,8" HorizontalAlignment="Stretch">
@@ -822,9 +1055,15 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            </StackPanel>
                         </ScrollViewer>
 
-                        <Border Grid.Row="2" Background="{StaticResource BrushBgElevated}" CornerRadius="16" Padding="16" Margin="0,12,0,12">
+                        <Border Grid.Row="2" Background="{StaticResource BrushAccentSoft}" CornerRadius="10" Padding="12,8" Margin="0,12,0,0"
+                                Visibility="{Binding GravarAlteracaoVisivel, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding FaixaAlteracao}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{StaticResource BrushAccent}"/>
+                        </Border>
+
+                        <Border Grid.Row="3" Background="{StaticResource BrushBgElevated}" CornerRadius="16" Padding="16" Margin="0,12,0,12">
                             <DockPanel>
                                 <TextBlock Text="TOTAL" Foreground="{StaticResource BrushTextMuted}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding CartTotalLabel}" FontFamily="{StaticResource FontDisplay}" FontSize="36" FontWeight="Bold"
@@ -832,13 +1071,21 @@
                             </DockPanel>
                         </Border>
 
-                        <Grid Grid.Row="3">
+                        <Grid Grid.Row="4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="2*"/>
                             </Grid.ColumnDefinitions>
-                            <Button Content="Limpar" Style="{StaticResource GhostTouchButton}" Height="64" Command="{Binding ClearCartCommand}"/>
-                            <Button Grid.Column="1" Content="FINALIZAR VENDA" Style="{StaticResource PrimaryTouchButton}" Height="64" Command="{Binding StartPaymentCommand}"/>
+                            <Button Content="Limpar" Style="{StaticResource GhostTouchButton}" Height="64" Command="{Binding ClearCartCommand}"
+                                    Visibility="{Binding GravarAlteracaoVisivel, Converter={StaticResource InverseBoolToVis}}"/>
+                            <Button Grid.Column="1" Content="FINALIZAR VENDA" Style="{StaticResource PrimaryTouchButton}" Height="64" Command="{Binding StartPaymentCommand}"
+                                    Visibility="{Binding GravarAlteracaoVisivel, Converter={StaticResource InverseBoolToVis}}"/>
+                            <Button Content="Cancelar" Style="{StaticResource GhostTouchButton}" Height="64" Padding="16,0" VerticalContentAlignment="Center"
+                                    Command="{Binding CancelarAlteracaoCommand}"
+                                    Visibility="{Binding GravarAlteracaoVisivel, Converter={StaticResource BoolToVis}}"/>
+                            <Button Grid.Column="1" Content="Gravar alterações" Style="{StaticResource PrimaryTouchButton}" Height="64" Margin="8,0,0,0" Padding="16,0" VerticalContentAlignment="Center"
+                                    Command="{Binding GravarAlteracoesCommand}"
+                                    Visibility="{Binding GravarAlteracaoVisivel, Converter={StaticResource BoolToVis}}"/>
                         </Grid>
                     </Grid>
                 </Border>
@@ -1098,11 +1345,28 @@
                                                          behaviors:NumericKeypad.AllowDecimal="False"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="3" Margin="6,0">
-                                                <TextBlock Text="CSOSN" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                                <TextBox Text="{Binding ProductCsosn, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
+                                                <TextBlock Text="CSOSN" Style="{StaticResource MutedText}" Margin="0,0,0,6"
+                                                           Visibility="{Binding Simples, Converter={StaticResource BoolToVis}}"/>
+                                                <ComboBox ItemsSource="{Binding OpcoesCsosn}"
+                                                          SelectedItem="{Binding CsosnSelecionado}"
+                                                          DisplayMemberPath="Rotulo"
+                                                          Style="{StaticResource ProductFieldComboBox}"
+                                                          IsEnabled="{Binding CadastroMestreLivre}"
+                                                          Visibility="{Binding Simples, Converter={StaticResource BoolToVis}}"/>
+                                                <TextBlock Text="CST ICMS" Style="{StaticResource MutedText}" Margin="0,0,0,6"
+                                                           Visibility="{Binding RegimeNormal, Converter={StaticResource BoolToVis}}"/>
+                                                <ComboBox ItemsSource="{Binding OpcoesIcms}"
+                                                          SelectedItem="{Binding IcmsSelecionado}"
+                                                          DisplayMemberPath="Rotulo"
+                                                          Style="{StaticResource ProductFieldComboBox}"
+                                                          IsEnabled="{Binding CadastroMestreLivre}"
+                                                          Visibility="{Binding RegimeNormal, Converter={StaticResource BoolToVis}}"/>
+                                                <TextBlock Text="Alíquota ICMS (%)" Style="{StaticResource MutedText}" Margin="0,8,0,6"
+                                                           Visibility="{Binding ExigeAliquotaIcms, Converter={StaticResource BoolToVis}}"/>
+                                                <TextBox Text="{Binding ProductAliquotaIcms, UpdateSourceTrigger=LostFocus}"
+                                                         Style="{StaticResource ProductFieldTextBox}"
                                                          IsReadOnly="{Binding CadastroMestreTravado}"
-                                                         behaviors:NumericKeypad.IsEnabled="True"
-                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                                         Visibility="{Binding ExigeAliquotaIcms, Converter={StaticResource BoolToVis}}"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="4" Margin="6,0,0,0">
                                                 <TextBlock Text="CEST" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
@@ -1121,17 +1385,19 @@
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Margin="0,0,6,0">
                                                 <TextBlock Text="CST PIS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                                <TextBox Text="{Binding ProductPisCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
-                                                         IsReadOnly="{Binding CadastroMestreTravado}"
-                                                         behaviors:NumericKeypad.IsEnabled="True"
-                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                                <ComboBox ItemsSource="{Binding OpcoesPis}"
+                                                          SelectedItem="{Binding PisSelecionado}"
+                                                          DisplayMemberPath="Rotulo"
+                                                          Style="{StaticResource ProductFieldComboBox}"
+                                                          IsEnabled="{Binding CadastroMestreLivre}"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="1" Margin="6,0">
                                                 <TextBlock Text="CST COFINS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                                <TextBox Text="{Binding ProductCofinsCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ProductFieldTextBox}"
-                                                         IsReadOnly="{Binding CadastroMestreTravado}"
-                                                         behaviors:NumericKeypad.IsEnabled="True"
-                                                         behaviors:NumericKeypad.AllowDecimal="False"/>
+                                                <ComboBox ItemsSource="{Binding OpcoesCofins}"
+                                                          SelectedItem="{Binding CofinsSelecionado}"
+                                                          DisplayMemberPath="Rotulo"
+                                                          Style="{StaticResource ProductFieldComboBox}"
+                                                          IsEnabled="{Binding CadastroMestreLivre}"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Margin="6,0">
                                                 <TextBlock Text="CST IBS/CBS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
@@ -1148,6 +1414,50 @@
                                                          behaviors:NumericKeypad.AllowDecimal="False"/>
                                             </StackPanel>
                                         </Grid>
+                                    </StackPanel>
+                                </TabItem>
+                                <TabItem Header="Imagens">
+                                    <StackPanel Margin="0,8,0,0">
+                                        <TextBlock Text="Até cinco fotos. Marque uma para os blocos da venda. Sem marcação, o bloco segue só com nome e preço."
+                                                   Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Salve o produto antes de incluir imagens. O botão do produto não grava as fotos."
+                                                   Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                                   Visibility="{Binding AvisoSalvarImagemAntes, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock Text="As imagens vêm da central. Este caixa não altera nem remove."
+                                                   Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                                   Visibility="{Binding CadastroMestreTravado, Converter={StaticResource BoolToVis}}"/>
+                                        <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                            <ItemsControl ItemsSource="{Binding FotosProduto}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Width="148" Margin="0,0,8,8" Padding="8" CornerRadius="12"
+                                                                Background="{StaticResource BrushBgElevated}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="1">
+                                                            <StackPanel>
+                                                                <Image Height="88" Stretch="Uniform" Source="{Binding Previa}"/>
+                                                                <RadioButton Content="Na venda" GroupName="VitrineProduto" Margin="0,8,0,4"
+                                                                             IsChecked="{Binding EhVitrine, Mode=TwoWay}"
+                                                                             IsEnabled="{Binding DataContext.PodeAlterarImagens, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                             Command="{Binding DataContext.MarcarVitrineCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                             CommandParameter="{Binding}"/>
+                                                                <Button Content="Remover" Style="{StaticResource ProductCompactGhostButton}" HorizontalAlignment="Left"
+                                                                        IsEnabled="{Binding DataContext.PodeAlterarImagens, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                        Command="{Binding DataContext.RemoverImagemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                        CommandParameter="{Binding}"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <Button Content="Adicionar imagem" Style="{StaticResource ProductCompactButton}" Command="{Binding AdicionarImagemCommand}"/>
+                                            <Button Content="SALVAR IMAGENS" Style="{StaticResource ProductCompactPrimaryButton}" Command="{Binding SalvarImagensCommand}"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </TabItem>
                             </TabControl>
@@ -1406,61 +1716,227 @@
                         <Setter Property="FontSize" Value="13"/>
                         <Setter Property="VerticalContentAlignment" Value="Center"/>
                     </Style>
+                    <Style x:Key="EstoqueRadio" TargetType="RadioButton" BasedOn="{StaticResource SettingsRadio}">
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Padding" Value="4,0"/>
+                        <Setter Property="Margin" Value="0,0,12,0"/>
+                    </Style>
                 </Grid.Resources>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="3*" MinHeight="160"/>
+                    <RowDefinition Height="10"/>
+                    <RowDefinition Height="2*" MinHeight="200"/>
                 </Grid.RowDefinitions>
-                <DockPanel Margin="0,0,0,10">
-                    <TextBlock Text="Ajuste de estoque" Style="{StaticResource TitleText}" FontSize="24"/>
-                    <TextBlock Text="{Binding Mensagem}" Style="{StaticResource MutedText}" HorizontalAlignment="Right" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <DockPanel Margin="0,0,0,10" LastChildFill="False">
+                    <Button DockPanel.Dock="Right" Content="Pesquisa" Height="36" MinHeight="36" MinWidth="120" Padding="12,0" FontSize="14"
+                            VerticalAlignment="Center" Command="{Binding Pesquisa.AbrirCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource TouchButton}">
+                                <Setter Property="Height" Value="36"/>
+                                <Setter Property="MinHeight" Value="36"/>
+                                <Setter Property="Padding" Value="12,0"/>
+                                <Setter Property="FontSize" Value="14"/>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <TextBlock Text="Ajuste de estoque" Style="{StaticResource TitleText}" FontSize="24" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Mensagem}" Style="{StaticResource MutedText}" Margin="16,0,16,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </DockPanel>
-                <Grid Grid.Row="1">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="340"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Border Background="{StaticResource BrushBgPanel}" CornerRadius="16" Padding="12" Margin="0,0,12,0">
-                        <DockPanel>
-                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="True">
-                                <Button DockPanel.Dock="Right" Content="Buscar" Style="{StaticResource GhostTouchButton}" Height="36" MinHeight="36" Padding="12,0" Margin="8,0,0,0"
-                                        Command="{Binding BuscarCommand}"/>
-                                <TextBox Text="{Binding Busca, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EstoqueCampo}"
-                                         behaviors:AlphaKeypad.IsEnabled="True"/>
+                <Border Grid.Row="1" Background="{StaticResource BrushBgPanel}" CornerRadius="16" Padding="12">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="220"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Text="Pesquisa" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                <TextBox x:Name="EstoquePesquisa" Text="{Binding Termo, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EstoqueCampo}"
+                                         behaviors:AlphaKeypad.IsEnabled="True">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Down" Command="{Binding MoverResultadoCommand}" CommandParameter="1"/>
+                                        <KeyBinding Key="Up" Command="{Binding MoverResultadoCommand}" CommandParameter="-1"/>
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Categoria" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                <ComboBox Style="{StaticResource FieldComboBox}" Height="36" MinHeight="36"
+                                          ItemsSource="{Binding Categorias}"
+                                          DisplayMemberPath="Name"
+                                          SelectedValuePath="Id"
+                                          SelectedValue="{Binding CategoriaId}"/>
+                            </StackPanel>
+                            <DockPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" LastChildFill="False">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <CheckBox Content="Somente ativos" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding SomenteAtivos}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <Button Content="Buscar" Width="120" Height="36" MinHeight="36" Padding="12,0" FontSize="14" Margin="0,0,8,0"
+                                            Command="{Binding BuscarCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource TouchButton}">
+                                                <Setter Property="Height" Value="36"/>
+                                                <Setter Property="MinHeight" Value="36"/>
+                                                <Setter Property="Padding" Value="12,0"/>
+                                                <Setter Property="FontSize" Value="14"/>
+                                                <Setter Property="Margin" Value="0,0,8,0"/>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button Content="Limpar" Width="110" Height="36" MinHeight="36" Padding="12,0" FontSize="14" Margin="0"
+                                            Command="{Binding LimparResultadosCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
+                                                <Setter Property="Height" Value="36"/>
+                                                <Setter Property="MinHeight" Value="36"/>
+                                                <Setter Property="Padding" Value="12,0"/>
+                                                <Setter Property="FontSize" Value="14"/>
+                                                <Setter Property="Margin" Value="0"/>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RadioButton Content="Nome" GroupName="CriterioEstoque" Style="{StaticResource EstoqueRadio}" IsChecked="{Binding BuscaPorNome}"/>
+                                    <RadioButton Content="SKU" GroupName="CriterioEstoque" Style="{StaticResource EstoqueRadio}" IsChecked="{Binding BuscaPorSku}"/>
+                                    <RadioButton Content="EAN" GroupName="CriterioEstoque" Style="{StaticResource EstoqueRadio}" IsChecked="{Binding BuscaPorEan}"/>
+                                </StackPanel>
                             </DockPanel>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <ItemsControl ItemsSource="{Binding Resultados}">
-                                    <ItemsControl.ItemTemplate>
+                        </Grid>
+                        <Grid>
+                            <ListBox ItemsSource="{Binding Resultados}"
+                                     SelectedIndex="{Binding ResultadoIndice, Mode=TwoWay}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     ScrollViewer.CanContentScroll="False"
+                                     behaviors:SuggestionPick.HighlightedIndex="{Binding ResultadoIndice}">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Padding" Value="12,10"/>
+                                        <Setter Property="Margin" Value="0,0,0,4"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="Foreground" Value="{StaticResource BrushTextPrimary}"/>
+                                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                        <Setter Property="MinHeight" Value="56"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="Row" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Row" Property="Background" Value="{StaticResource BrushBgElevated}"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="Row" Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Sku}" Style="{StaticResource MutedText}" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding SalePrice, Mode=OneWay, StringFormat=C}"
+                                                       FontFamily="{StaticResource FontDisplay}"
+                                                       FontSize="18"
+                                                       Foreground="{StaticResource BrushAccent}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="12,0,0,0"/>
+                                            <Button Grid.Column="2" Content="Adicionar" Margin="12,0,0,0"
+                                                    Style="{StaticResource GhostTouchButton}" Height="36" MinHeight="36" Padding="12,0"
+                                                    Command="{Binding DataContext.AdicionarCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="Nenhum produto encontrado"
+                                       Style="{StaticResource MutedText}"
+                                       FontSize="16"
+                                       Margin="12,14"
+                                       Visibility="{Binding ResultadosVazios}"/>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+                <GridSplitter Grid.Row="2" Height="10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                              Background="Transparent" ShowsPreview="False" Cursor="SizeNS"
+                              ResizeDirection="Rows" ResizeBehavior="PreviousAndNext">
+                    <GridSplitter.Template>
+                        <ControlTemplate TargetType="GridSplitter">
+                            <Border Background="Transparent" Cursor="SizeNS">
+                                <Border Width="56" Height="3" CornerRadius="2" Background="{StaticResource BrushStroke}"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </ControlTemplate>
+                    </GridSplitter.Template>
+                </GridSplitter>
+                <Border Grid.Row="3" Background="{StaticResource BrushBgPanel}" CornerRadius="16" Padding="14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Produtos da operação" Style="{StaticResource MutedText}" Margin="0,0,0,8"/>
+                        <DataGrid Grid.Row="1" Style="{StaticResource CatalogDataGrid}" ItemsSource="{Binding Linhas}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Produto" Binding="{Binding Nome, Mode=OneWay}" Width="2*"/>
+                                <DataGridTextColumn Header="SKU" Binding="{Binding Sku, Mode=OneWay}" Width="*"/>
+                                <DataGridTextColumn Header="Saldo" Binding="{Binding Saldo, Mode=OneWay, StringFormat=0.###}" Width="*"/>
+                                <DataGridTemplateColumn Header="Quantidade" Width="160">
+                                    <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0,0,0,6">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="Auto"/>
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
-                                                    <TextBlock Style="{StaticResource MutedText}" FontSize="12">
-                                                        <Run Text="{Binding Sku, Mode=OneWay}"/>
-                                                        <Run Text=" · "/>
-                                                        <Run Text="{Binding StockQuantity, Mode=OneWay, StringFormat=0.###}"/>
-                                                    </TextBlock>
-                                                </StackPanel>
-                                                <Button Grid.Column="1" Content="Incluir" Style="{StaticResource GhostTouchButton}" Height="34" MinHeight="34" Padding="10,0" Margin="8,0,0,0"
-                                                        Command="{Binding DataContext.AdicionarCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                        CommandParameter="{Binding}"/>
-                                            </Grid>
+                                            <TextBox Text="{Binding QuantidadeTexto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EstoqueCampo}"
+                                                     behaviors:NumericKeypad.IsEnabled="True"
+                                                     behaviors:EntradaDecimal.IsEnabled="True"/>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </DockPanel>
-                    </Border>
-                    <Border Grid.Column="1" Background="{StaticResource BrushBgPanel}" CornerRadius="16" Padding="14">
-                        <DockPanel LastChildFill="True">
-                            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="" Width="110">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="Tirar" Style="{StaticResource GhostTouchButton}" Height="36" MinHeight="36" Padding="12,0"
+                                                    Command="{Binding DataContext.RemoverCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <Grid Grid.Row="2" Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="200"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
                                 <TextBlock Text="Tipo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Content="Entrada" MinWidth="120" Height="36" Command="{Binding DefinirEntradaCommand}">
+                                    <Button Content="Entrada" MinWidth="100" Command="{Binding DefinirEntradaCommand}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
                                                 <Setter Property="Height" Value="36"/>
@@ -1475,7 +1951,7 @@
                                             </Style>
                                         </Button.Style>
                                     </Button>
-                                    <Button Content="Saída" MinWidth="120" Margin="8,0,0,0" Command="{Binding DefinirSaidaCommand}">
+                                    <Button Content="Saída" MinWidth="100" Margin="8,0,0,0" Command="{Binding DefinirSaidaCommand}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
                                                 <Setter Property="Height" Value="36"/>
@@ -1491,9 +1967,11 @@
                                         </Button.Style>
                                     </Button>
                                 </StackPanel>
-                                <TextBlock Text="Zerar saldos negativos antes da operação" Style="{StaticResource MutedText}" Margin="0,10,0,6"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                                <TextBlock Text="Zerar saldos negativos" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Content="Ligado" MinWidth="120" Command="{Binding LigarZeragemCommand}">
+                                    <Button Content="Ligado" MinWidth="100" Command="{Binding LigarZeragemCommand}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
                                                 <Setter Property="Height" Value="36"/>
@@ -1508,7 +1986,7 @@
                                             </Style>
                                         </Button.Style>
                                     </Button>
-                                    <Button Content="Desligado" MinWidth="120" Margin="8,0,0,0" Command="{Binding DesligarZeragemCommand}">
+                                    <Button Content="Desligado" MinWidth="100" Margin="8,0,0,0" Command="{Binding DesligarZeragemCommand}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource GhostTouchButton}">
                                                 <Setter Property="Height" Value="36"/>
@@ -1524,57 +2002,214 @@
                                         </Button.Style>
                                     </Button>
                                 </StackPanel>
-                                <Grid Margin="0,10,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="220"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,8,0">
-                                        <TextBlock Text="Motivo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding Motivo, UpdateSourceTrigger=PropertyChanged}" MaxLength="30" Style="{StaticResource EstoqueCampo}"
-                                                 behaviors:AlphaKeypad.IsEnabled="True"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1">
-                                        <TextBlock Text="Detalhes / observações" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                        <TextBox Text="{Binding Observacao, UpdateSourceTrigger=PropertyChanged}" MaxLength="250"
-                                                 Style="{StaticResource FieldTextBox}" Height="36" Padding="10,6" FontSize="13"
-                                                 behaviors:AlphaKeypad.IsEnabled="True"/>
-                                    </StackPanel>
-                                </Grid>
-                                <Button Content="CONFIRMAR OPERAÇÃO" Style="{StaticResource PrimaryTouchButton}" Height="44" MinHeight="44" Margin="0,12,0,0"
-                                        Command="{Binding ConfirmarCommand}"/>
                             </StackPanel>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <ItemsControl ItemsSource="{Binding Linhas}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="0,0,0,8">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="140"/>
-                                                    <ColumnDefinition Width="90"/>
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Nome}" TextWrapping="Wrap"/>
-                                                    <TextBlock Style="{StaticResource MutedText}" FontSize="12">
-                                                        <Run Text="Saldo "/>
-                                                        <Run Text="{Binding SaldoTexto}"/>
-                                                    </TextBlock>
-                                                </StackPanel>
-                                                <TextBox Grid.Column="1" Text="{Binding QuantidadeTexto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EstoqueCampo}"
-                                                         behaviors:NumericKeypad.IsEnabled="True"
-                                                         behaviors:EntradaDecimal.IsEnabled="True"/>
-                                                <Button Grid.Column="2" Content="Tirar" Margin="8,0,0,0" Style="{StaticResource GhostTouchButton}" Height="36" MinHeight="36" Padding="8,0"
-                                                        Command="{Binding DataContext.RemoverCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                        CommandParameter="{Binding}"/>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
-                        </DockPanel>
+                            <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                                <TextBlock Text="Motivo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                <TextBox Text="{Binding Motivo, UpdateSourceTrigger=PropertyChanged}" MaxLength="30" Style="{StaticResource EstoqueCampo}"
+                                         behaviors:AlphaKeypad.IsEnabled="True"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Margin="0,0,12,0">
+                                <TextBlock Text="Detalhes / observações" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                <TextBox Text="{Binding Observacao, UpdateSourceTrigger=PropertyChanged}" MaxLength="250" Style="{StaticResource EstoqueCampo}"
+                                         behaviors:AlphaKeypad.IsEnabled="True"/>
+                            </StackPanel>
+                            <Button Grid.Column="4" Content="CONFIRMAR" Style="{StaticResource PrimaryTouchButton}" Height="36" MinHeight="36" MinWidth="140" Padding="16,0"
+                                    VerticalAlignment="Bottom" Command="{Binding ConfirmarCommand}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+                <Border Grid.RowSpan="4" Panel.ZIndex="20" Background="#CC0F1419"
+                        Visibility="{Binding Pesquisa.Aberta, Converter={StaticResource BoolToVis}}">
+                    <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="24" Width="860" MaxHeight="680"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Movimentações de estoque" Style="{StaticResource TitleText}" FontSize="26"/>
+                            <Grid Grid.Row="1" Margin="0,14,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="180"/>
+                                    <ColumnDefinition Width="180"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,12,0">
+                                    <TextBlock Text="De" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                    <DatePicker Style="{StaticResource FieldDatePicker}" SelectedDate="{Binding Pesquisa.De}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                    <TextBlock Text="Até" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                    <DatePicker Style="{StaticResource FieldDatePicker}" SelectedDate="{Binding Pesquisa.Ate}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Bottom" Margin="0,0,12,4">
+                                    <TextBlock Text="Tipo" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Content="Todas" GroupName="FiltroAjuste" Style="{StaticResource EstoqueRadio}" IsChecked="{Binding Pesquisa.FiltroTodas}"/>
+                                        <RadioButton Content="Entrada" GroupName="FiltroAjuste" Style="{StaticResource EstoqueRadio}" IsChecked="{Binding Pesquisa.FiltroEntrada}"/>
+                                        <RadioButton Content="Saída" GroupName="FiltroAjuste" Style="{StaticResource EstoqueRadio}" IsChecked="{Binding Pesquisa.FiltroSaida}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <Button Grid.Column="3" Content="Buscar" Width="120" Height="36" MinHeight="36" Padding="12,0" FontSize="14"
+                                        VerticalAlignment="Bottom" Command="{Binding Pesquisa.BuscarCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource TouchButton}">
+                                            <Setter Property="Height" Value="36"/>
+                                            <Setter Property="MinHeight" Value="36"/>
+                                            <Setter Property="Padding" Value="12,0"/>
+                                            <Setter Property="FontSize" Value="14"/>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </Grid>
+                            <Border Grid.Row="2" Background="#FF11161C" CornerRadius="14" Padding="8">
+                                <Grid>
+                                    <ListBox ItemsSource="{Binding Pesquisa.Resultados}"
+                                             SelectedItem="{Binding Pesquisa.Selecionada, Mode=TwoWay}"
+                                             Background="Transparent" BorderThickness="0"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                <Setter Property="Padding" Value="12,8"/>
+                                                <Setter Property="Margin" Value="0,0,0,4"/>
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Setter Property="Foreground" Value="{StaticResource BrushTextPrimary}"/>
+                                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="Row" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                                                                <ContentPresenter/>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Row" Property="Background" Value="{StaticResource BrushBgElevated}"/>
+                                                                </Trigger>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="Row" Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="150"/>
+                                                        <ColumnDefinition Width="90"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="80"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding DataTexto}" FontWeight="SemiBold"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding TipoTexto}"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Motivo}" TextTrimming="CharacterEllipsis" Margin="8,0"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding ItensTexto}" HorizontalAlignment="Right" Style="{StaticResource MutedText}"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Text="Nenhuma movimentação no período." Style="{StaticResource MutedText}" Margin="12,14"
+                                               Visibility="{Binding Pesquisa.ResultadosVazios, Converter={StaticResource BoolToVis}}"/>
+                                </Grid>
+                            </Border>
+                            <Grid Grid.Row="3" Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Pesquisa.Mensagem}" Style="{StaticResource MutedText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                <Button Grid.Column="1" Content="Fechar" Style="{StaticResource GhostTouchButton}" Height="52" MinWidth="140" Padding="16,0"
+                                        Command="{Binding Pesquisa.FecharCommand}"/>
+                                <Button Grid.Column="2" Content="Relatório" Style="{StaticResource PrimaryTouchButton}" Height="52" MinWidth="160" Margin="8,0,0,0" Padding="16,0"
+                                        Command="{Binding Pesquisa.EmitirCommand}"/>
+                            </Grid>
+                        </Grid>
                     </Border>
-                </Grid>
+                </Border>
+                <Border Grid.RowSpan="4" Panel.ZIndex="30" Background="#CC0F1419"
+                        Visibility="{Binding Pesquisa.RelatorioAberto, Converter={StaticResource BoolToVis}}">
+                    <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="24" Width="520" MaxHeight="720"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Ajuste de estoque" Style="{StaticResource TitleText}" FontSize="26" Margin="0,0,0,12"/>
+                            <Border Grid.Row="1" Background="#FF11161C" CornerRadius="14" Padding="16">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="460">
+                                    <TextBox Text="{Binding Pesquisa.TextoBobina, Mode=OneWay}"
+                                             IsReadOnly="True"
+                                             TextWrapping="NoWrap"
+                                             BorderThickness="0"
+                                             Background="Transparent"
+                                             Foreground="{StaticResource BrushTextPrimary}"
+                                             FontFamily="Consolas"
+                                             FontSize="13"
+                                             AcceptsReturn="True"/>
+                                </ScrollViewer>
+                            </Border>
+                            <Grid Grid.Row="2" Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Fechar" Style="{StaticResource GhostTouchButton}" Height="52" Padding="12,0"
+                                        Command="{Binding Pesquisa.FecharRelatorioCommand}"/>
+                                <Button Grid.Column="1" Content="A4" Style="{StaticResource TouchButton}" Height="52" Margin="8,0" Padding="12,0"
+                                        Command="{Binding Pesquisa.AbrirA4Command}"/>
+                                <Button Grid.Column="2" Content="80 mm" Style="{StaticResource PrimaryTouchButton}" Height="52" Padding="12,0"
+                                        Command="{Binding Pesquisa.ImprimirBobinaCommand}"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Border>
+                <Border Grid.RowSpan="4" Panel.ZIndex="40" Background="#CC0F1419"
+                        Visibility="{Binding Pesquisa.A4Aberto, Converter={StaticResource BoolToVis}}">
+                    <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="24" Width="780" MaxHeight="760"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Ajuste de estoque · A4" Style="{StaticResource TitleText}" FontSize="26" Margin="0,0,0,12"/>
+                            <Border Grid.Row="1" Background="White" CornerRadius="14" Padding="12">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="560">
+                                    <ItemsControl ItemsSource="{Binding Pesquisa.A4Paginas}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Image Source="{Binding}" Stretch="Uniform" Margin="0,0,0,12"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                            <Grid Grid.Row="2" Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Fechar" Style="{StaticResource GhostTouchButton}" Height="52" Padding="16,0"
+                                        Command="{Binding Pesquisa.FecharA4Command}"/>
+                                <Button Grid.Column="1" Content="Imprimir" Style="{StaticResource PrimaryTouchButton}" Height="52" Margin="8,0,0,0" Padding="16,0"
+                                        Command="{Binding Pesquisa.ImprimirA4Command}"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Border>
             </Grid>
 
             <!-- Fiscal configuration -->
@@ -1620,9 +2255,24 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Margin="8,0,0,0">
                                     <TextBlock Text="CRT" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                    <TextBox Text="{Binding Crt, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FieldTextBox}"
-                                             behaviors:NumericKeypad.IsEnabled="True"
-                                             behaviors:NumericKeypad.AllowDecimal="False"/>
+                                    <ComboBox ItemsSource="{Binding Crts}"
+                                              SelectedItem="{Binding CrtSelecionado}"
+                                              DisplayMemberPath="Rotulo"
+                                              Style="{StaticResource FieldComboBox}"/>
+                                </StackPanel>
+                            </Grid>
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,8,0">
+                                    <TextBlock Text="Alíquota PIS (%)" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                    <TextBox Text="{Binding AliquotaPis, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FieldTextBox}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                    <TextBlock Text="Alíquota COFINS (%)" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                    <TextBox Text="{Binding AliquotaCofins, UpdateSourceTrigger=LostFocus}" Style="{StaticResource FieldTextBox}"/>
                                 </StackPanel>
                             </Grid>
                             <Grid Margin="0,12,0,0">
@@ -1672,9 +2322,13 @@
                                 </StackPanel>
                                 <StackPanel Grid.Column="3" Margin="8,0,0,0">
                                     <TextBlock Text="CEP" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                    <TextBox Text="{Binding Cep, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                             behaviors:NumericKeypad.IsEnabled="True"
-                                             behaviors:NumericKeypad.AllowDecimal="False"/>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Buscar" Style="{StaticResource GhostTouchButton}" Margin="8,0,0,0" Padding="12,10"
+                                                Command="{Binding BuscarCepCommand}"/>
+                                        <TextBox Text="{Binding Cep, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                                 behaviors:NumericKeypad.IsEnabled="True"
+                                                 behaviors:NumericKeypad.AllowDecimal="False"/>
+                                    </DockPanel>
                                 </StackPanel>
                             </Grid>
                             <Grid Margin="0,12,0,0">
@@ -1754,8 +2408,8 @@
             <!-- Configurações -->
             <Grid Grid.Row="1" Margin="16" DataContext="{Binding Configuracoes}" Visibility="{Binding DataContext.SettingsScreenVisibility, RelativeSource={RelativeSource AncestorType={x:Type Window}}}">
                 <Border Background="{StaticResource BrushBgPanel}" CornerRadius="20" Padding="20">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel HorizontalAlignment="Stretch">
                             <TextBlock Text="Configurações" Style="{StaticResource TitleText}" FontSize="28" Margin="0,0,0,16"/>
                             <Expander Style="{StaticResource SettingsSection}" IsExpanded="True">
                                 <Expander.Header>
@@ -1777,6 +2431,54 @@
                                               IsChecked="{Binding ExibirBlocosProdutos, Mode=TwoWay}"/>
                                     <TextBlock Text="Desmarque em um PDV de supermercado. O item entra pela busca ou pelo código de barras."
                                                Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,8"/>
+                                    <TextBlock Text="Posição da foto" Style="{StaticResource MutedText}" Margin="0,4,0,6"/>
+                                    <WrapPanel>
+                                        <RadioButton GroupName="OrientacaoBlocos" Style="{StaticResource LayoutOptionRadio}" IsChecked="{Binding FotoEsquerda, Mode=TwoWay}">
+                                            <StackPanel>
+                                                <Grid Width="96" Height="40">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="28"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Background="{StaticResource BrushBgTile}" CornerRadius="4" Margin="0,0,6,0"/>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <Border Height="6" Background="{StaticResource BrushTextMuted}" CornerRadius="2" Margin="0,0,0,5"/>
+                                                        <Border Height="6" Width="36" HorizontalAlignment="Left" Background="{StaticResource BrushAccent}" CornerRadius="2"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                                <TextBlock Text="Foto à esquerda" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="OrientacaoBlocos" Style="{StaticResource LayoutOptionRadio}" IsChecked="{Binding FotoAcima, Mode=TwoWay}">
+                                            <StackPanel>
+                                                <StackPanel Width="72">
+                                                    <Border Height="22" Background="{StaticResource BrushBgTile}" CornerRadius="4" Margin="0,0,0,5"/>
+                                                    <Border Height="6" Background="{StaticResource BrushTextMuted}" CornerRadius="2" Margin="0,0,0,4"/>
+                                                    <Border Height="6" Width="40" HorizontalAlignment="Left" Background="{StaticResource BrushAccent}" CornerRadius="2"/>
+                                                </StackPanel>
+                                                <TextBlock Text="Foto acima" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                        <RadioButton GroupName="OrientacaoBlocos" Style="{StaticResource LayoutOptionRadio}" IsChecked="{Binding FotoDireita, Mode=TwoWay}">
+                                            <StackPanel>
+                                                <Grid Width="96" Height="40">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="28"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                                                        <Border Height="6" Background="{StaticResource BrushTextMuted}" CornerRadius="2" Margin="0,0,0,5"/>
+                                                        <Border Height="6" Width="36" HorizontalAlignment="Left" Background="{StaticResource BrushAccent}" CornerRadius="2"/>
+                                                    </StackPanel>
+                                                    <Border Grid.Column="1" Background="{StaticResource BrushBgTile}" CornerRadius="4"/>
+                                                </Grid>
+                                                <TextBlock Text="Foto à direita" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </WrapPanel>
+                                    <TextBlock Text="Blocos por linha" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                    <ComboBox ItemsSource="{Binding OpcoesBlocosPorLinha}" SelectedItem="{Binding BlocosPorLinha}"
+                                              Width="88" Height="36" HorizontalAlignment="Left" Margin="0,0,0,8"/>
                                     <CheckBox Content="Exibir categorias" Style="{StaticResource FieldCheckBox}"
                                               IsChecked="{Binding ExibirCategorias, Mode=TwoWay}"/>
                                     <TextBlock Text="Desmarque para ocultar o carrossel. A busca passa a considerar todo o catálogo."
@@ -1785,6 +2487,10 @@
                                               IsChecked="{Binding ExibirPessoasEmLinhas, Mode=TwoWay}"/>
                                     <TextBlock Text="Marque para trocar os blocos da busca de cliente e vendedor por uma lista."
                                                Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,8"/>
+                                    <CheckBox Content="Carrinho em grade" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding CarrinhoEmGrade, Mode=TwoWay}"/>
+                                    <TextBlock Text="Linhas de texto, com quantidade, preço e total em colunas. Desmarcado, o carrinho segue em cartões."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,8"/>
                                     <CheckBox Content="Alterar preço do item" Style="{StaticResource FieldCheckBox}"
                                               IsChecked="{Binding PermitirPrecoItem, Mode=TwoWay}"/>
                                     <TextBlock Text="Desmarque para esconder a edição do preço no carrinho. Ligado, ainda depende da permissão do operador."
@@ -1792,6 +2498,11 @@
                                     <CheckBox Content="Desconto do item" Style="{StaticResource FieldCheckBox}"
                                               IsChecked="{Binding PermitirDescontoItem, Mode=TwoWay}"/>
                                     <TextBlock Text="Desmarque para esconder o desconto da linha. Ligado, ainda depende da permissão do operador."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,8"/>
+                                    <CheckBox Content="Exibir cashback na venda" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding ExibirCashback, Mode=TwoWay}"
+                                              IsEnabled="{Binding ProgramaCashbackAtivo}"/>
+                                    <TextBlock Text="Desmarque para omitir saldo, previsão e o uso de cashback na efetivação. Sem programa ativo, esses campos já ficam fora da tela."
                                                Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,0"/>
                                 </StackPanel>
                             </Expander>
@@ -1803,7 +2514,22 @@
                                     <CheckBox Content="Modo delivery" Style="{StaticResource FieldCheckBox}"
                                               IsChecked="{Binding ModoDelivery, Mode=TwoWay}"/>
                                     <TextBlock Text="Mostra Pedidos e o botão Gravar como Pedido na efetivação."
-                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,0"/>
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,12"/>
+                                    <CheckBox Content="Imprimir guia de entrega" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding ImprimirGuiaEntrega, Mode=TwoWay}"/>
+                                    <TextBlock Text="Na entrega com NFC-e, a guia sai depois do cupom. Sem NFC-e, o ticket não fiscal sai primeiro e a guia em seguida, com letra maior."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,12"/>
+                                    <CheckBox Content="Atualizar a grade automaticamente" Style="{StaticResource FieldCheckBox}"
+                                              IsChecked="{Binding AtualizarGradePedidos, Mode=TwoWay}"/>
+                                    <TextBlock Text="Desmarque para a grade só recarregar ao clicar em Atualizar ou ao abrir a tela de Pedidos."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="28,4,0,12"/>
+                                    <TextBlock Text="Não permitir alteração a partir de" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                    <ComboBox ItemsSource="{Binding OpcoesAlteracaoPedido}"
+                                              SelectedItem="{Binding AlteracaoPedido}"
+                                              DisplayMemberPath="Rotulo"
+                                              Height="44" MinWidth="280" HorizontalAlignment="Left"/>
+                                    <TextBlock Text="Vazio não trava por status. O status escolhido e os seguintes travam. Pago, finalizado e cancelado travam sempre."
+                                               Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Expander>
                             <Expander Style="{StaticResource SettingsSection}" IsExpanded="True">
@@ -1857,10 +2583,25 @@
                                                      behaviors:NumericKeypad.AllowDecimal="False"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="3" Margin="6,0">
-                                            <TextBlock Text="CSOSN" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                            <TextBox Text="{Binding PadraoCsosn, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                     behaviors:NumericKeypad.IsEnabled="True"
-                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            <TextBlock Text="CSOSN" Style="{StaticResource MutedText}" Margin="0,0,0,6"
+                                                       Visibility="{Binding Simples, Converter={StaticResource BoolToVis}}"/>
+                                            <ComboBox ItemsSource="{Binding OpcoesCsosn}"
+                                                      SelectedItem="{Binding CsosnSelecionado}"
+                                                      DisplayMemberPath="Rotulo"
+                                                      Style="{StaticResource FieldComboBox}"
+                                                      Visibility="{Binding Simples, Converter={StaticResource BoolToVis}}"/>
+                                            <TextBlock Text="CST ICMS" Style="{StaticResource MutedText}" Margin="0,0,0,6"
+                                                       Visibility="{Binding RegimeNormal, Converter={StaticResource BoolToVis}}"/>
+                                            <ComboBox ItemsSource="{Binding OpcoesIcms}"
+                                                      SelectedItem="{Binding IcmsSelecionado}"
+                                                      DisplayMemberPath="Rotulo"
+                                                      Style="{StaticResource FieldComboBox}"
+                                                      Visibility="{Binding RegimeNormal, Converter={StaticResource BoolToVis}}"/>
+                                            <TextBlock Text="Alíquota ICMS (%)" Style="{StaticResource MutedText}" Margin="0,8,0,6"
+                                                       Visibility="{Binding ExigeAliquotaIcms, Converter={StaticResource BoolToVis}}"/>
+                                            <TextBox Text="{Binding PadraoAliquotaIcms, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource FieldTextBox}"
+                                                     Visibility="{Binding ExigeAliquotaIcms, Converter={StaticResource BoolToVis}}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="4" Margin="6,0,0,0">
                                             <TextBlock Text="CEST" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
@@ -1878,15 +2619,17 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,6,0">
                                             <TextBlock Text="CST PIS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                            <TextBox Text="{Binding PadraoPisCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                     behaviors:NumericKeypad.IsEnabled="True"
-                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            <ComboBox ItemsSource="{Binding OpcoesPis}"
+                                                      SelectedItem="{Binding PisSelecionado}"
+                                                      DisplayMemberPath="Rotulo"
+                                                      Style="{StaticResource FieldComboBox}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Margin="6,0">
                                             <TextBlock Text="CST COFINS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                                            <TextBox Text="{Binding PadraoCofinsCst, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                                     behaviors:NumericKeypad.IsEnabled="True"
-                                                     behaviors:NumericKeypad.AllowDecimal="False"/>
+                                            <ComboBox ItemsSource="{Binding OpcoesCofins}"
+                                                      SelectedItem="{Binding CofinsSelecionado}"
+                                                      DisplayMemberPath="Rotulo"
+                                                      Style="{StaticResource FieldComboBox}"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Margin="6,0">
                                             <TextBlock Text="CST IBS/CBS" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
@@ -2930,6 +3673,25 @@
 
                             <TextBlock Margin="0,16,0,0" FontFamily="{StaticResource FontDisplay}" FontSize="32" Foreground="{StaticResource BrushAccent}"
                                        Text="{Binding PayableTotalLabel}"/>
+                            <StackPanel Margin="0,8,0,8" Visibility="{Binding CashbackPainelVisivel}">
+                                <TextBlock Text="{Binding CashbackTexto}" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding CashbackPrevisao}" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Text="{Binding CashbackInformadoTexto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                             behaviors:NumericKeypad.IsEnabled="True"
+                                             behaviors:NumericKeypad.AllowDecimal="False"
+                                             behaviors:EntradaMonetaria.IsEnabled="True"/>
+                                    <Button Grid.Column="1" Content="Usar cashback" Style="{StaticResource TouchButton}" Height="52" Margin="8,0,0,0"
+                                            Command="{Binding UsarCashbackCommand}"/>
+                                    <Button Grid.Column="2" Content="Remover" Style="{StaticResource GhostTouchButton}" Height="52" Margin="8,0,0,0"
+                                            Command="{Binding RemoverCashbackCommand}"/>
+                                </Grid>
+                            </StackPanel>
                             <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,12">
                                 <Run Text="Pago: "/><Run Text="{Binding PaymentPaidLabel, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding PaymentBalanceLabel, Mode=OneWay}"/>
                             </TextBlock>
@@ -2986,28 +3748,91 @@
 
             <Border Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="45" Background="#CC0F1419"
                     Visibility="{Binding PedidoPainelVisivel, Converter={StaticResource BoolToVis}}">
-                <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="28" Width="520"
+                <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="28" Width="{Binding LarguraPainelPedido}"
                         HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <StackPanel>
-                        <TextBlock Text="Gravar como pedido" Style="{StaticResource TitleText}" FontSize="28"/>
-                        <TextBlock Text="{Binding PedidoPainelLegenda}" Style="{StaticResource MutedText}" Margin="0,8,0,16" TextWrapping="Wrap"/>
-                        <RadioButton Content="Entrega" GroupName="TipoPedido" Style="{StaticResource SettingsRadio}" IsChecked="{Binding PedidoEntrega}"/>
-                        <RadioButton Content="Retirada" GroupName="TipoPedido" Style="{StaticResource SettingsRadio}" IsChecked="{Binding PedidoRetirada}"/>
-                        <TextBlock Text="Endereço" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
-                        <TextBox Text="{Binding PedidoEndereco, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
-                        <TextBlock Text="Telefone" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
-                        <TextBox Text="{Binding PedidoTelefone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
-                        <TextBlock Text="Observação" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
-                        <TextBox Text="{Binding PedidoObservacao, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
-                        <Grid Margin="0,20,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Button Content="Voltar" Style="{StaticResource GhostTouchButton}" Height="56" Command="{Binding CancelarPedidoPainelCommand}"/>
-                            <Button Grid.Column="1" Content="Gravar pedido" Style="{StaticResource PrimaryTouchButton}" Height="56" Command="{Binding ConfirmarPedidoCommand}"/>
-                        </Grid>
-                    </StackPanel>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.ColumnSpan="2">
+                            <TextBlock Text="Gravar como pedido" Style="{StaticResource TitleText}" FontSize="28"/>
+                            <TextBlock Text="{Binding PedidoPainelLegenda}" Style="{StaticResource MutedText}" Margin="0,8,0,16" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1">
+                            <RadioButton Content="Entrega" GroupName="TipoPedido" Style="{StaticResource SettingsRadio}" IsChecked="{Binding PedidoEntrega}"/>
+                            <RadioButton Content="Retirada" GroupName="TipoPedido" Style="{StaticResource SettingsRadio}" IsChecked="{Binding PedidoRetirada}"/>
+                            <TextBlock Text="Nome" Style="{StaticResource MutedText}" Margin="0,12,0,6"
+                                       Visibility="{Binding PedidoSemCliente, Converter={StaticResource BoolToVis}}"/>
+                            <TextBox Text="{Binding PedidoClienteNome, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                     behaviors:AlphaKeypad.IsEnabled="True"
+                                     Visibility="{Binding PedidoSemCliente, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock Text="Endereço de entrega" Style="{StaticResource MutedText}" Margin="0,12,0,6"
+                                       Visibility="{Binding TemEnderecosPedido, Converter={StaticResource BoolToVis}}"/>
+                            <ComboBox ItemsSource="{Binding EnderecosPedido}"
+                                      SelectedItem="{Binding EnderecoPedidoSelecionado}"
+                                      DisplayMemberPath="Rotulo"
+                                      Style="{StaticResource FieldComboBox}"
+                                      Height="44"
+                                      Margin="0,0,0,8"
+                                      Visibility="{Binding TemEnderecosPedido, Converter={StaticResource BoolToVis}}"/>
+                            <TextBlock Text="Endereço" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                            <TextBox Text="{Binding PedidoEndereco, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                            <TextBlock Text="Telefone" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                            <TextBox Text="{Binding PedidoTelefone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                            <TextBlock Text="Observação" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
+                            <TextBox Text="{Binding PedidoObservacao, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                        </StackPanel>
+                        <ScrollViewer Grid.Row="1" Grid.Column="1" Width="280" Margin="24,0,0,0" MaxHeight="440"
+                                      VerticalScrollBarVisibility="Auto"
+                                      Visibility="{Binding PagamentoEntregaVisivel, Converter={StaticResource BoolToVis}}">
+                            <StackPanel>
+                                <TextBlock Text="Pagamento na Entrega" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}" Margin="0,0,0,8"/>
+                                <ItemsControl ItemsSource="{Binding FormasEntrega}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Margin="0,0,0,8" Padding="2" CornerRadius="16" BorderThickness="2">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="BorderBrush" Value="Transparent"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Selecionada}" Value="True">
+                                                                <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <Button Content="{Binding Descricao}" Style="{StaticResource TouchButton}"
+                                                        Height="48" Margin="0" Padding="12,0" FontSize="15"
+                                                        VerticalContentAlignment="Center"
+                                                        Background="{Binding ButtonBrush}"
+                                                        Command="{Binding DataContext.SelecionarFormaEntregaCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <StackPanel Grid.Row="2" Grid.ColumnSpan="2">
+                            <TextBlock Text="{Binding PedidoPainelAviso}" Foreground="{StaticResource BrushWarning}" FontWeight="SemiBold"
+                                       Margin="0,16,0,0" TextWrapping="Wrap"
+                                       Visibility="{Binding TemAvisoPedido, Converter={StaticResource BoolToVis}}"/>
+                            <Grid Margin="0,20,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Content="Voltar" Style="{StaticResource GhostTouchButton}" Height="56" Command="{Binding CancelarPedidoPainelCommand}"/>
+                                <Button Grid.Column="1" Content="{Binding PedidoBotaoTexto}" Style="{StaticResource PrimaryTouchButton}" Height="56" Margin="8,0,0,0" Padding="16,0" VerticalContentAlignment="Center" Command="{Binding ConfirmarPedidoCommand}"/>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
                 </Border>
             </Border>
 
@@ -3086,7 +3911,7 @@
                 <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="28" Width="480" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel>
                         <TextBlock Text="Abrir caixa" Style="{StaticResource TitleText}" FontSize="28"/>
-                        <TextBlock Text="Informe o fundo de troco inicial" Style="{StaticResource MutedText}" Margin="0,8,0,20"/>
+                        <TextBlock Text="A gaveta está zerada. Informe o fundo de troco." Style="{StaticResource MutedText}" Margin="0,8,0,20" TextWrapping="Wrap"/>
                         <TextBox Text="{Binding OpeningAmount, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource FieldTextBox}"
                                  behaviors:NumericKeypad.IsEnabled="True"
                                  behaviors:NumericKeypad.AllowDecimal="False"
@@ -3108,12 +3933,12 @@
                 <Border Background="{StaticResource BrushBgPanel}" CornerRadius="24" Padding="28" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <StackPanel>
                         <TextBlock Text="Fechar caixa" Style="{StaticResource TitleText}" FontSize="28"/>
-                        <TextBlock Text="{Binding CashSummaryText}" Style="{StaticResource MutedText}" Margin="0,8,0,8" TextWrapping="Wrap"/>
-                        <TextBlock Text="Informe o valor contado em dinheiro" Style="{StaticResource MutedText}" Margin="0,8,0,20"/>
-                        <TextBox Text="{Binding CountedAmount, UpdateSourceTrigger=LostFocus, StringFormat=N2}" Style="{StaticResource FieldTextBox}"
-                                 behaviors:NumericKeypad.IsEnabled="True"
-                                 behaviors:NumericKeypad.AllowDecimal="False"
-                                 behaviors:EntradaMonetaria.IsEnabled="True"/>
+                        <TextBlock Text="{Binding CashSummaryText}" Style="{StaticResource MutedText}" Margin="0,8,0,16" TextWrapping="Wrap"/>
+                        <TextBlock Text="Saldo em dinheiro (gaveta)" Style="{StaticResource MutedText}"/>
+                        <TextBlock Text="{Binding CashDrawerBalanceLabel, Mode=OneWay}" FontFamily="{StaticResource FontDisplay}" FontSize="32"
+                                   Foreground="{StaticResource BrushTextPrimary}" Margin="0,6,0,0"/>
+                        <TextBlock Text="Para alterar este valor, registre uma sangria ou um suprimento antes de fechar."
+                                   Style="{StaticResource MutedText}" Margin="0,12,0,0" TextWrapping="Wrap"/>
                         <Grid Margin="0,20,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -3140,14 +3965,24 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <DockPanel>
-                            <Button Content="Fechar" DockPanel.Dock="Right" Style="{StaticResource GhostTouchButton}" Height="48" Width="120"
+                            <Button Content="Fechar" DockPanel.Dock="Right" Style="{StaticResource GhostTouchButton}" Height="48" MinWidth="120" Padding="16,0" VerticalContentAlignment="Center"
                                     Command="{Binding FecharCommand}"/>
                             <TextBlock Text="{Binding Titulo}" Style="{StaticResource TitleText}" FontSize="28" VerticalAlignment="Center"/>
                         </DockPanel>
 
                         <StackPanel Grid.Row="1" Margin="0,16,0,0" Visibility="{Binding Editando, Converter={StaticResource InverseBoolToVis}}">
-                            <TextBox Text="{Binding Busca, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
-                                     behaviors:AlphaKeypad.IsEnabled="True"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding Busca, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                         behaviors:AlphaKeypad.IsEnabled="True"
+                                         behaviors:AlphaKeypad.AllowDigits="True"/>
+                                <Button Grid.Column="1" Content="Todos" Style="{StaticResource TouchButton}" Height="44" MinWidth="120" Margin="8,0,0,0" Padding="16,0" VerticalContentAlignment="Center"
+                                        Command="{Binding TodosCommand}"
+                                        Visibility="{Binding EhVendedor, Converter={StaticResource InverseBoolToVis}}"/>
+                            </Grid>
                             <TextBlock Text="{Binding AvisoLista}" Style="{StaticResource MutedText}" Margin="0,8,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
 
@@ -3163,7 +3998,7 @@
                                         <DataTemplate>
                                             <Border Background="{StaticResource BrushBgElevated}" CornerRadius="16" Margin="6" Padding="10">
                                                 <StackPanel>
-                                                    <Grid Height="84">
+                                                    <Grid Height="168" ClipToBounds="True">
                                                         <TextBlock Text="{Binding Inicial}" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource BrushAccent}">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
@@ -3176,7 +4011,7 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <Image Source="{Binding Foto}" Height="84" Stretch="UniformToFill">
+                                                        <Image Source="{Binding Foto}" Stretch="UniformToFill">
                                                             <Image.Style>
                                                                 <Style TargetType="Image">
                                                                     <Setter Property="Visibility" Value="Visible"/>
@@ -3190,10 +4025,11 @@
                                                         </Image>
                                                     </Grid>
                                                     <TextBlock Text="{Binding Nome}" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource BrushTextPrimary}"/>
-                                                    <Button Content="Escolher" Style="{StaticResource TouchButton}" Height="40" Margin="0,8,0,0"
+                                                    <Button Content="Escolher" Style="{StaticResource TouchButton}" Height="33" Padding="12,0" VerticalContentAlignment="Center" Margin="0,8,0,0"
                                                             Command="{Binding DataContext.Pessoas.EscolherCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}"/>
-                                                    <Button Content="Editar" Style="{StaticResource GhostTouchButton}" Height="36" Margin="0,4,0,0"
+                                                    <Button Content="Editar" Style="{StaticResource GhostTouchButton}" Height="33" Padding="12,0" VerticalContentAlignment="Center" Margin="0,4,0,0"
+                                                            Foreground="{StaticResource BrushTextPrimary}"
                                                             Command="{Binding DataContext.Pessoas.EditarCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}"/>
                                                 </StackPanel>
@@ -3209,10 +4045,11 @@
                                             <Border Background="{StaticResource BrushBgElevated}" CornerRadius="14" Margin="0,0,0,8" Padding="12">
                                                 <DockPanel>
                                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                        <Button Content="Editar" Style="{StaticResource GhostTouchButton}" Height="44" Width="100" Margin="8,0,0,0"
+                                                        <Button Content="Editar" Style="{StaticResource GhostTouchButton}" Height="44" MinWidth="100" Margin="8,0,0,0" Padding="12,0" VerticalContentAlignment="Center"
+                                                                Foreground="{StaticResource BrushTextPrimary}"
                                                                 Command="{Binding DataContext.Pessoas.EditarCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}"/>
-                                                        <Button Content="Escolher" Style="{StaticResource TouchButton}" Height="44" Width="120" Margin="8,0,0,0"
+                                                        <Button Content="Escolher" Style="{StaticResource TouchButton}" Height="44" MinWidth="120" Margin="8,0,0,0" Padding="12,0" VerticalContentAlignment="Center"
                                                                 Command="{Binding DataContext.Pessoas.EscolherCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}"/>
                                                     </StackPanel>
@@ -3228,18 +4065,154 @@
                             </ScrollViewer>
                         </Grid>
 
-                        <StackPanel Grid.Row="1" Grid.RowSpan="2" Margin="0,16,0,0" Visibility="{Binding Editando, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="Nome" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
-                            <TextBox Text="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" behaviors:AlphaKeypad.IsEnabled="True"/>
-                            <TextBlock Text="CPF ou CNPJ" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
-                            <TextBox Text="{Binding Documento, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
-                            <TextBlock Text="Telefone" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
-                            <TextBox Text="{Binding Telefone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
-                            <TextBlock Text="Telefone secundário" Style="{StaticResource MutedText}" Margin="0,12,0,6"/>
-                            <TextBox Text="{Binding TelefoneSecundario, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
-                            <Button Content="Foto" Style="{StaticResource GhostTouchButton}" Height="48" Margin="0,16,0,0" Command="{Binding FotoCommand}"/>
-                            <Image Source="{Binding FotoAtual}" Height="96" Margin="0,12,0,0" Stretch="Uniform"/>
+                        <ScrollViewer Grid.Row="1" Grid.RowSpan="2" Margin="0,16,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding Editando, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Margin="0,0,8,16">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="148"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Nome" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                    <TextBox Text="{Binding Nome, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" behaviors:AlphaKeypad.IsEnabled="True"/>
+                                </StackPanel>
+                                <Grid Grid.Row="1" Margin="0,12,16,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,8,0">
+                                        <TextBlock Text="CPF ou CNPJ" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                        <TextBox Text="{Binding Documento, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                        <TextBlock Text="Telefone" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                        <TextBox Text="{Binding Telefone, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Button Grid.RowSpan="2" Grid.Column="1" Command="{Binding FotoCommand}" ToolTip="Escolher foto" Cursor="Hand" Padding="0" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Moldura" Background="{StaticResource BrushBgElevated}" BorderBrush="{StaticResource BrushStroke}" BorderThickness="1.5" CornerRadius="16" Padding="8">
+                                                <Grid>
+                                                    <Image x:Name="Imagem" Source="{Binding FotoAtual}" Stretch="Uniform"/>
+                                                    <StackPanel x:Name="Vazio" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                        <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="28" HorizontalAlignment="Center" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                        <TextBlock Text="Foto" Margin="0,6,0,0" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Moldura" Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
+                                                    <Setter TargetName="Moldura" Property="Background" Value="{StaticResource BrushAccentSoft}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="Moldura" Property="Opacity" Value="0.85"/>
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding FotoAtual}" Value="{x:Null}">
+                                                    <Setter TargetName="Vazio" Property="Visibility" Value="Visible"/>
+                                                    <Setter TargetName="Imagem" Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                            <TextBlock Text="Telefone secundário" Style="{StaticResource MutedText}" Margin="0,12,0,6" Visibility="Collapsed"/>
+                            <TextBox Text="{Binding TelefoneSecundario, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" Visibility="Collapsed"/>
+                            <StackPanel Margin="0,16,0,0" Visibility="{Binding EhVendedor, Converter={StaticResource InverseBoolToVis}}">
+                                <TextBlock Text="Endereços" Style="{StaticResource MutedText}" Margin="0,0,0,8"/>
+                                <ItemsControl ItemsSource="{Binding Enderecos}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{StaticResource BrushBgElevated}" CornerRadius="12" Padding="12,12,12,16" Margin="0,0,0,8">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Margin="0,0,8,0">
+                                                            <TextBlock Text="Tipo de endereço" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                            <ComboBox ItemsSource="{Binding TiposEndereco}" SelectedItem="{Binding Apelido}" Style="{StaticResource FieldComboBox}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1">
+                                                            <TextBlock Text="CEP" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="Buscar" Style="{StaticResource GhostTouchButton}" Margin="8,0,0,0" Padding="12,10"
+                                                                        Command="{Binding BuscarCepCommand}"/>
+                                                                <TextBox Text="{Binding Cep, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" MaxLength="8"/>
+                                                            </DockPanel>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <Grid Margin="0,8,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="100"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Margin="0,0,8,0">
+                                                            <TextBlock Text="Logradouro" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                            <TextBox Text="{Binding Logradouro, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1">
+                                                            <TextBlock Text="Número" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                            <TextBox Text="{Binding Numero, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <Grid Margin="0,8,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Margin="0,0,8,0">
+                                                            <TextBlock Text="Complemento" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                            <TextBox Text="{Binding Complemento, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1">
+                                                            <TextBlock Text="Bairro" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                            <TextBox Text="{Binding Bairro, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <Grid Margin="0,8,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <StackPanel Margin="0,0,8,0">
+                                                            <TextBlock Text="Cidade" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                            <TextBox Text="{Binding Cidade, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1">
+                                                            <TextBlock Text="UF" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                                            <TextBox Text="{Binding Uf, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}" Width="120" MaxLength="2" HorizontalContentAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <DockPanel Margin="0,12,0,0" Height="48">
+                                                        <Button DockPanel.Dock="Right" Content="Remover" Style="{StaticResource GhostTouchButton}" Height="44" MinWidth="120" Margin="0" Padding="16,0" VerticalContentAlignment="Center"
+                                                                Command="{Binding DataContext.Pessoas.RemoverEnderecoCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <CheckBox Content="Entrega" IsChecked="{Binding Entrega, Mode=TwoWay}" VerticalAlignment="Center" VerticalContentAlignment="Center" Foreground="{StaticResource BrushTextPrimary}"/>
+                                                    </DockPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Content="Incluir endereço" Style="{StaticResource TouchButton}" Height="44" Margin="0,8,0,0" Padding="16,0" VerticalContentAlignment="Center" Command="{Binding IncluirEnderecoCommand}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,12,0,0" Visibility="{Binding EhVendedor, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Comissão (%)" Style="{StaticResource MutedText}" Margin="0,0,0,6"/>
+                                <TextBox Text="{Binding ComissaoTexto, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource FieldTextBox}"
+                                         behaviors:NumericKeypad.IsEnabled="True"
+                                         behaviors:EntradaDecimal.IsEnabled="True"/>
+                            </StackPanel>
                         </StackPanel>
+                        </ScrollViewer>
 
                         <Grid Grid.Row="3" Margin="0,16,0,0">
                             <Grid Visibility="{Binding Editando, Converter={StaticResource InverseBoolToVis}}">
@@ -3624,9 +4597,21 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                         <TextBlock Text="Orçamentos do salão" Style="{StaticResource TitleText}" FontSize="24"/>
-                        <Button Content="Fechar" DockPanel.Dock="Right" Style="{StaticResource GhostTouchButton}"
+                        <Button Content="Fechar" DockPanel.Dock="Right" Style="{StaticResource GhostTouchButton}" Height="48" MinWidth="120" Padding="16,0" VerticalContentAlignment="Center"
                                 Command="{Binding FecharOrcamentosCommand}" HorizontalAlignment="Right"/>
                     </DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="De" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource BrushTextMuted}"/>
+                        <DatePicker Grid.Column="1" Style="{StaticResource FieldDatePicker}" SelectedDate="{Binding OrcamentoDe}"/>
+                        <TextBlock Grid.Column="2" Text="Até" VerticalAlignment="Center" Margin="12,0,8,0" Foreground="{StaticResource BrushTextMuted}"/>
+                        <DatePicker Grid.Column="3" Style="{StaticResource FieldDatePicker}" SelectedDate="{Binding OrcamentoAte}"/>
+                    </Grid>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding OrcamentosAbertos}">
                             <ItemsControl.ItemTemplate>

@@ -128,6 +128,23 @@ public sealed class HubController : ControllerBase
         }
     }
 
+    [HttpGet("pedidos/ajuste")]
+    public async Task<AjusteAlteracaoPedido> AjustePedido(CancellationToken cancellationToken)
+        => await _pedidos.ObterAjusteAsync(cancellationToken);
+
+    [HttpPut("pedidos/ajuste")]
+    public async Task<IActionResult> GravarAjustePedido(AjusteAlteracaoPedido corpo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _pedidos.DefinirAjusteAsync(corpo.AlteracaoApartirDe, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return StatusOrcamento(ex);
+        }
+    }
+
     [HttpGet("pedidos")]
     public async Task<List<PedidoRemoto>> Pedidos(
         [FromQuery] DateTime? de,
@@ -193,6 +210,19 @@ public sealed class HubController : ControllerBase
         try
         {
             return Ok(await _pedidos.InformarFormaAsync(id, corpo, cancellationToken));
+        }
+        catch (DomainException ex)
+        {
+            return StatusOrcamento(ex);
+        }
+    }
+
+    [HttpPost("pedidos/{id:guid}/itens")]
+    public async Task<IActionResult> SubstituirItens(Guid id, ItensPedido corpo, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _pedidos.SubstituirItensAsync(id, corpo, cancellationToken));
         }
         catch (DomainException ex)
         {

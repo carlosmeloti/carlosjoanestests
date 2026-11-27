@@ -60,7 +60,8 @@ public sealed class OrcamentoService
             CategoryIds = LerCategorias(item.CategoryIdsJson),
             SalePrice = item.SalePrice,
             StockQuantity = item.StockQuantity,
-            IsActive = item.IsActive
+            IsActive = item.IsActive,
+            ImagemVitrine = item.ImagemVitrine
         }).ToList();
         var formas = await _db.Formas
             .Where(item => item.LojaId == lojaId && item.DeletedAt == null && item.IsEnable)
@@ -83,7 +84,14 @@ public sealed class OrcamentoService
             .Where(item => item.LojaId == lojaId && item.Papel == papel && item.DeletedAt == null)
             .OrderBy(item => item.Nome)
             .ToListAsync(cancellationToken);
-        return new PessoasRecebidas { Pessoas = pessoas.Select(MapearPessoa).ToList() };
+        var ids = pessoas.Select(item => item.Id).ToList();
+        var enderecos = ids.Count == 0
+            ? []
+            : await _db.PessoaEnderecos.Where(item => ids.Contains(item.PessoaId)).ToListAsync(cancellationToken);
+        return new PessoasRecebidas
+        {
+            Pessoas = pessoas.Select(item => MapearPessoa(item, enderecos.Where(endereco => endereco.PessoaId == item.Id))).ToList()
+        };
     }
 
     public async Task<PessoaRemota> GravarClienteAsync(PessoaRemota pedido, CancellationToken cancellationToken)
@@ -132,6 +140,7 @@ public sealed class OrcamentoService
         atual.DeletedAt = null;
         atual.UpdatedAt = DateTime.UtcNow;
         atual.PendenteEnvio = true;
+        await EnderecosPessoa.SubstituirAsync(_db, atual.Id, pedido.Enderecos, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         try
         {
@@ -142,7 +151,8 @@ public sealed class OrcamentoService
             // O cliente fica no hub e o ciclo reenvia quando a API voltar.
         }
 
-        return MapearPessoa(atual);
+        var gravados = await _db.PessoaEnderecos.Where(item => item.PessoaId == atual.Id).ToListAsync(cancellationToken);
+        return MapearPessoa(atual, gravados);
     }
 
     public async Task EnviarClientesPendentesAsync(CancellationToken cancellationToken)
@@ -169,7 +179,8 @@ public sealed class OrcamentoService
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, $"{endereco}/api/clientes");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            request.Content = JsonContent.Create(MapearPessoa(pessoa), options: JsonLote.Opcoes);
+            var enderecos = await _db.PessoaEnderecos.Where(item => item.PessoaId == pessoa.Id).ToListAsync(cancellationToken);
+            request.Content = JsonContent.Create(MapearPessoa(pessoa, enderecos), options: JsonLote.Opcoes);
             using var resposta = await http.SendAsync(request, cancellationToken);
             if (resposta.IsSuccessStatusCode)
                 pessoa.PendenteEnvio = false;
@@ -333,7 +344,7 @@ public sealed class OrcamentoService
         }).ToList()
     };
 
-    private static PessoaRemota MapearPessoa(EspelhoPessoa pessoa) => new()
+    private static PessoaRemota MapearPessoa(EspelhoPessoa pessoa, IEnumerable<EspelhoPessoaEndereco> enderecos) => new()
     {
         Id = pessoa.Id,
         Nome = pessoa.Nome,
@@ -341,6 +352,7 @@ public sealed class OrcamentoService
         Telefone = pessoa.Telefone,
         TelefoneSecundario = pessoa.TelefoneSecundario,
         Foto = pessoa.Foto,
+        Enderecos = pessoa.Papel == "cliente" ? enderecos.Select(EnderecosPessoa.Mapear).ToList() : null,
         UpdatedAt = pessoa.UpdatedAt,
         DeletedAt = pessoa.DeletedAt
     };

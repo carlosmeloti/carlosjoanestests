@@ -24,11 +24,31 @@ public static class MauiProgram
 		builder.Services.AddTransient<LoginViewModel>();
 		builder.Services.AddTransient<LoginPage>();
 		builder.Services.AddTransient<UsuariosViewModel>();
+		builder.Services.AddTransient<ClientesViewModel>();
+		builder.Services.AddTransient<ProdutosViewModel>();
+		builder.Services.AddTransient<FornecedoresViewModel>();
+		builder.Services.AddTransient<FidelidadeViewModel>();
+		builder.Services.AddTransient<FiscalViewModel>();
+		builder.Services.AddTransient<EtiquetasViewModel>();
+		builder.Services.AddTransient<ImpressaoEtiquetaViewModel>();
+		builder.Services.AddTransient<NotaFiscalViewModel>();
+		AjustarRadiosNoWindows();
 
 #if DEBUG
 		builder.Logging.AddDebug();
 #endif
 
 		return builder.Build();
+	}
+
+	private static void AjustarRadiosNoWindows()
+	{
+#if WINDOWS
+		Microsoft.Maui.Handlers.RadioButtonHandler.Mapper.AppendToMapping("LarguraDoConteudo", (handler, _) =>
+		{
+			handler.PlatformView.MinWidth = 0;
+			handler.PlatformView.MinHeight = 0;
+		});
+#endif
 	}
 }

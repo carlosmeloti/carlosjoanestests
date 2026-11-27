@@ -3,8 +3,10 @@ using System.Globalization;
 using System.IO;
 using System.Windows.Media.Imaging;
 using AcaiPos.Application.Formatting;
+using AcaiPos.Application.Services;
 using AcaiPos.Application.Sync;
 using AcaiPos.Desktop.Behaviors;
+using AcaiPos.Desktop.Imagens;
 using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
 using AcaiPos.PreVenda;
@@ -46,6 +48,15 @@ public sealed class LinhaCarrinho : ObservableObject
         : HasDiscount ? $"Desconto {DiscountAmount:C}" : "Desconto";
     public bool MostrarDescontoLeitura => HasDiscount && !PodeEditarDesconto;
     public bool MostrarFaixaDesconto => PodeEditarDesconto || MostrarDescontoLeitura;
+    public string UnitarioGrade => UnitPrice.ToString("N2", CultureInfo.CurrentCulture);
+    public string TotalGrade => Subtotal.ToString("N2", CultureInfo.CurrentCulture);
+    public string DescontoGradeTexto => _descontoPercentual && HasDiscount
+        ? $"desconto {_percentual.ToString("0.##", CultureInfo.CurrentCulture)}%"
+        : "desconto";
+    public string DescontoGradeValor => HasDiscount
+        ? (-DiscountAmount).ToString("N2", CultureInfo.CurrentCulture)
+        : string.Empty;
+    public bool MostrarDescontoGradeToque => PodeEditarDesconto && !MostrarCampoPercentual;
 
     public decimal UnitPrice
     {
@@ -106,6 +117,7 @@ public sealed class LinhaCarrinho : ObservableObject
             {
                 RaisePropertyChanged(nameof(MostrarDescontoLeitura));
                 RaisePropertyChanged(nameof(MostrarFaixaDesconto));
+                RaisePropertyChanged(nameof(MostrarDescontoGradeToque));
             }
         }
     }
@@ -113,13 +125,21 @@ public sealed class LinhaCarrinho : ObservableObject
     public bool IsEditingQuantity
     {
         get => _isEditingQuantity;
-        set => SetProperty(ref _isEditingQuantity, value);
+        set
+        {
+            if (SetProperty(ref _isEditingQuantity, value))
+                RaisePropertyChanged(nameof(EmEdicao));
+        }
     }
 
     public bool IsEditingPrice
     {
         get => _isEditingPrice;
-        set => SetProperty(ref _isEditingPrice, value);
+        set
+        {
+            if (SetProperty(ref _isEditingPrice, value))
+                RaisePropertyChanged(nameof(EmEdicao));
+        }
     }
 
     public bool IsEditingDiscount
@@ -128,9 +148,14 @@ public sealed class LinhaCarrinho : ObservableObject
         set
         {
             if (SetProperty(ref _isEditingDiscount, value))
+            {
                 NotificarModoDesconto();
+                RaisePropertyChanged(nameof(EmEdicao));
+            }
         }
     }
+
+    public bool EmEdicao => IsEditingQuantity || IsEditingPrice || IsEditingDiscount;
 
     public string QuantityText
     {
@@ -261,6 +286,8 @@ public sealed class LinhaCarrinho : ObservableObject
         RaisePropertyChanged(nameof(PercentualDesconto));
         RaisePropertyChanged(nameof(MostrarCampoReais));
         RaisePropertyChanged(nameof(MostrarCampoPercentual));
+        RaisePropertyChanged(nameof(DescontoGradeTexto));
+        RaisePropertyChanged(nameof(MostrarDescontoGradeToque));
     }
 
     private void NotificarValores()
@@ -271,6 +298,10 @@ public sealed class LinhaCarrinho : ObservableObject
         RaisePropertyChanged(nameof(MostrarFaixaDesconto));
         RaisePropertyChanged(nameof(Subtotal));
         RaisePropertyChanged(nameof(SubtotalLabel));
+        RaisePropertyChanged(nameof(UnitarioGrade));
+        RaisePropertyChanged(nameof(TotalGrade));
+        RaisePropertyChanged(nameof(DescontoGradeTexto));
+        RaisePropertyChanged(nameof(DescontoGradeValor));
     }
 }
 
@@ -328,6 +359,102 @@ public sealed class CartaoPessoa
     public BitmapImage? Foto { get; init; }
     public string Inicial { get; init; } = "?";
     public string Contato { get; init; } = string.Empty;
+    public IReadOnlyList<EnderecoRemoto> Enderecos { get; init; } = [];
+}
+
+public sealed class EnderecoClienteLinha : ObservableObject
+{
+    private readonly Action<EnderecoClienteLinha> _marcarEntrega;
+    private string _apelido = string.Empty;
+    private string _logradouro = string.Empty;
+    private string _numero = string.Empty;
+    private string _complemento = string.Empty;
+    private string _bairro = string.Empty;
+    private string _cidade = string.Empty;
+    private string _uf = string.Empty;
+    private string _cep = string.Empty;
+    private bool _entrega;
+    private readonly Action<string>? _avisar;
+
+    public EnderecoClienteLinha(Action<EnderecoClienteLinha> marcarEntrega, EnderecoRemoto? origem = null, Action<string>? avisar = null)
+    {
+        _marcarEntrega = marcarEntrega;
+        _avisar = avisar;
+        BuscarCepCommand = new RelayCommand(async _ => await BuscarCepAsync());
+        if (origem is not null)
+        {
+            Id = origem.Id == Guid.Empty ? Guid.NewGuid() : origem.Id;
+            _apelido = origem.Apelido ?? string.Empty;
+            _logradouro = origem.Logradouro;
+            _numero = origem.Numero;
+            _complemento = origem.Complemento ?? string.Empty;
+            _bairro = origem.Bairro;
+            _cidade = origem.Cidade;
+            _uf = origem.Uf;
+            _cep = origem.Cep;
+            Ibge = origem.Ibge;
+            _entrega = origem.Entrega;
+        }
+
+        TiposEndereco = string.IsNullOrWhiteSpace(_apelido) || TiposPadrao.Contains(_apelido)
+            ? TiposPadrao
+            : [..TiposPadrao, _apelido];
+    }
+
+    private static readonly string[] TiposPadrao = ["Casa", "Trabalho", "Evento"];
+
+    public Guid Id { get; } = Guid.NewGuid();
+    public RelayCommand BuscarCepCommand { get; }
+    public IReadOnlyList<string> TiposEndereco { get; }
+
+    private async Task BuscarCepAsync()
+    {
+        try
+        {
+            var endereco = await new ConectividadeService().PesquisaEnderecoPorCep(Cep);
+            if (endereco is null)
+            {
+                _avisar?.Invoke("CEP não encontrado.");
+                return;
+            }
+
+            endereco.Aplicar(
+                valor => Logradouro = valor,
+                valor => Complemento = valor,
+                valor => Bairro = valor,
+                valor => Cidade = valor,
+                valor => Uf = valor);
+            Ibge = endereco.Ibge;
+            _avisar?.Invoke("Endereço localizado.");
+        }
+        catch (Exception ex)
+        {
+            _avisar?.Invoke(ex is DomainException dominio ? dominio.Message : "Não foi possível consultar o CEP.");
+        }
+    }
+
+    public string Apelido { get => _apelido; set => SetProperty(ref _apelido, value); }
+    public string Logradouro { get => _logradouro; set => SetProperty(ref _logradouro, value); }
+    public string Numero { get => _numero; set => SetProperty(ref _numero, value); }
+    public string Complemento { get => _complemento; set => SetProperty(ref _complemento, value); }
+    public string Bairro { get => _bairro; set => SetProperty(ref _bairro, value); }
+    public string Cidade { get => _cidade; set => SetProperty(ref _cidade, value); }
+    public string Uf { get => _uf; set => SetProperty(ref _uf, value); }
+    public string Cep { get => _cep; set => SetProperty(ref _cep, value); }
+    public string? Ibge { get; private set; }
+
+    public bool Entrega
+    {
+        get => _entrega;
+        set
+        {
+            if (!SetProperty(ref _entrega, value) || !value)
+                return;
+            _marcarEntrega(this);
+        }
+    }
+
+    public void LimparEntrega() => SetProperty(ref _entrega, false);
 }
 
 public sealed class PessoaPainel : ObservableObject
@@ -349,6 +476,8 @@ public sealed class PessoaPainel : ObservableObject
     private BitmapImage? _fotoAtual;
     private Guid? _editandoId;
     private int _pagina;
+    private bool _listarTodos;
+    private bool _ajustandoBusca;
 
     public PessoaPainel(PreVendaViewModel dono)
     {
@@ -363,10 +492,24 @@ public sealed class PessoaPainel : ObservableObject
         FecharCommand = new RelayCommand(_ => Fechar());
         AnteriorCommand = new RelayCommand(_ => MudarPagina(-1), _ => _pagina > 0);
         ProximoCommand = new RelayCommand(_ => MudarPagina(1), _ => TemProxima);
+        TodosCommand = new RelayCommand(_ => ListarTodos());
         CancelarEdicaoCommand = new RelayCommand(_ => { Editando = false; Mostrar(); });
+        IncluirEnderecoCommand = new RelayCommand(_ => Enderecos.Add(new EnderecoClienteLinha(MarcarEntrega, avisar: Avisar)));
+        RemoverEnderecoCommand = new RelayCommand(p =>
+        {
+            if (p is EnderecoClienteLinha linha)
+                Enderecos.Remove(linha);
+        });
     }
 
+    private void Avisar(string mensagem) => _dono.StatusMessage = mensagem;
+
     public ObservableCollection<CartaoPessoa> Itens { get; }
+    public ObservableCollection<EnderecoClienteLinha> Enderecos { get; } = [];
+    public RelayCommand IncluirEnderecoCommand { get; }
+    public RelayCommand RemoverEnderecoCommand { get; }
+
+    public PessoaRemota? Cliente(Guid id) => _clientes.FirstOrDefault(item => item.Id == id);
     public RelayCommand NovoCommand { get; }
     public RelayCommand EditarCommand { get; }
     public RelayCommand EscolherCommand { get; }
@@ -376,6 +519,7 @@ public sealed class PessoaPainel : ObservableObject
     public RelayCommand FecharCommand { get; }
     public RelayCommand AnteriorCommand { get; }
     public RelayCommand ProximoCommand { get; }
+    public RelayCommand TodosCommand { get; }
     public RelayCommand CancelarEdicaoCommand { get; }
 
     public bool Aberto { get => _aberto; private set => SetProperty(ref _aberto, value); }
@@ -391,7 +535,7 @@ public sealed class PessoaPainel : ObservableObject
     public string TextoLimpar => _ehCliente ? "Sem cliente" : "Sem vendedor";
     public string PaginaTexto => $"Página {_pagina + 1}";
     public bool TemProxima { get; private set; }
-    public string AvisoLista => _ehCliente && string.IsNullOrWhiteSpace(Busca)
+    public string AvisoLista => _ehCliente && !_listarTodos && string.IsNullOrWhiteSpace(Busca)
         ? "Busque por nome, documento ou telefone."
         : Itens.Count == 0 ? "Nenhuma pessoa encontrada." : string.Empty;
 
@@ -400,8 +544,9 @@ public sealed class PessoaPainel : ObservableObject
         get => _busca;
         set
         {
-            if (!SetProperty(ref _busca, value))
+            if (!SetProperty(ref _busca, value) || _ajustandoBusca)
                 return;
+            _listarTodos = false;
             _pagina = 0;
             Mostrar();
         }
@@ -427,6 +572,7 @@ public sealed class PessoaPainel : ObservableObject
         Titulo = cliente ? "Cliente" : "Vendedor";
         Editando = false;
         _pagina = 0;
+        _listarTodos = false;
         Busca = string.Empty;
         Aberto = true;
         RaisePropertyChanged(nameof(EmLinhas));
@@ -444,7 +590,7 @@ public sealed class PessoaPainel : ObservableObject
     {
         var termo = Busca.Trim();
         IEnumerable<PessoaRemota> consulta = _ehCliente ? _clientes : _vendedores;
-        if (_ehCliente && string.IsNullOrWhiteSpace(termo))
+        if (_ehCliente && string.IsNullOrWhiteSpace(termo) && !_listarTodos)
             consulta = [];
         else if (!string.IsNullOrWhiteSpace(termo))
         {
@@ -468,6 +614,19 @@ public sealed class PessoaPainel : ObservableObject
         RaisePropertyChanged(nameof(EmLinhas));
     }
 
+    private void ListarTodos()
+    {
+        if (!_ehCliente)
+            return;
+
+        _listarTodos = true;
+        _pagina = 0;
+        _ajustandoBusca = true;
+        Busca = string.Empty;
+        _ajustandoBusca = false;
+        Mostrar();
+    }
+
     private void MudarPagina(int delta)
     {
         _pagina = Math.Max(0, _pagina + delta);
@@ -485,6 +644,9 @@ public sealed class PessoaPainel : ObservableObject
         TelefoneSecundario = cartao?.TelefoneSecundario ?? string.Empty;
         _foto = cartao?.FotoBytes;
         FotoAtual = cartao?.Foto;
+        Enderecos.Clear();
+        foreach (var endereco in cartao?.Enderecos ?? [])
+            Enderecos.Add(new EnderecoClienteLinha(MarcarEntrega, endereco, Avisar));
         Editando = true;
     }
 
@@ -499,7 +661,24 @@ public sealed class PessoaPainel : ObservableObject
                 Documento = Documento,
                 Telefone = Telefone,
                 TelefoneSecundario = TelefoneSecundario,
-                Foto = _foto
+                Foto = _foto,
+                Enderecos = Enderecos
+                    .Where(item => !string.IsNullOrWhiteSpace(item.Logradouro))
+                    .Select(item => new EnderecoRemoto
+                    {
+                        Id = item.Id,
+                        Apelido = item.Apelido,
+                        Logradouro = item.Logradouro,
+                        Numero = item.Numero,
+                        Complemento = item.Complemento,
+                        Bairro = item.Bairro,
+                        Cidade = item.Cidade,
+                        Uf = item.Uf,
+                        Cep = item.Cep,
+                        Ibge = item.Ibge,
+                        Entrega = item.Entrega
+                    })
+                    .ToList()
             });
             _dono.StatusMessage = "Cliente gravado.";
             Editando = false;
@@ -522,15 +701,16 @@ public sealed class PessoaPainel : ObservableObject
         if (dialogo.ShowDialog() != true)
             return;
 
-        var bytes = File.ReadAllBytes(dialogo.FileName);
-        if (bytes.Length > PessoaRegras.FotoMaxima)
+        try
         {
-            _dono.StatusMessage = "A foto deve ter no máximo 256 KB.";
-            return;
+            var bytes = RedutorDeImagem.CaberNaFicha(File.ReadAllBytes(dialogo.FileName));
+            _foto = bytes;
+            FotoAtual = Imagem(bytes);
         }
-
-        _foto = bytes;
-        FotoAtual = Imagem(bytes);
+        catch (Exception ex) when (ex is DomainException or IOException or UnauthorizedAccessException)
+        {
+            _dono.StatusMessage = ex is DomainException dominio ? dominio.Message : "Não foi possível ler a imagem.";
+        }
     }
 
     private void Escolher(CartaoPessoa? cartao)
@@ -561,8 +741,18 @@ public sealed class PessoaPainel : ObservableObject
             FotoBytes = pessoa.Foto,
             Foto = Imagem(pessoa.Foto),
             Inicial = inicial,
-            Contato = contato
+            Contato = contato,
+            Enderecos = pessoa.Enderecos ?? []
         };
+    }
+
+    private void MarcarEntrega(EnderecoClienteLinha escolhido)
+    {
+        foreach (var endereco in Enderecos)
+        {
+            if (!ReferenceEquals(endereco, escolhido))
+                endereco.LimparEntrega();
+        }
     }
 
     private static BitmapImage? Imagem(byte[]? bytes)

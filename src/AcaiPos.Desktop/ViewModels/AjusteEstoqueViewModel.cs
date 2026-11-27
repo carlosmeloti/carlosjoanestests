@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using AcaiPos.Application.Abstractions;
 using AcaiPos.Application.Models;
 using AcaiPos.Application.Services;
+using AcaiPos.Desktop.Printing;
 using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Enums;
 
@@ -15,19 +17,33 @@ public sealed class AjusteEstoqueViewModel : ObservableObject
     private readonly CatalogService _catalogo;
     private readonly Action<string>? _avisar;
     private readonly Func<Task>? _aposAjuste;
-    private string _busca = string.Empty;
+    private readonly PesquisaAjusteViewModel _pesquisa;
+    private string _termo = string.Empty;
+    private CriterioBuscaEstoque _criterio = CriterioBuscaEstoque.Nome;
+    private int _resultadoIndice = -1;
+    private Guid? _categoriaId = Guid.Empty;
+    private bool _somenteAtivos;
+    private bool _buscou;
     private string _motivo = string.Empty;
     private string _observacao = string.Empty;
     private string _mensagem = string.Empty;
     private bool _entradaSelecionada = true;
     private bool _zeragemLigada;
 
-    public AjusteEstoqueViewModel(CatalogService catalogo, Action<string>? avisar, Func<Task>? aposAjuste)
+    public AjusteEstoqueViewModel(
+        CatalogService catalogo,
+        ICurrentSession sessao,
+        SpoolerTextPrinter bobina,
+        Action<string>? avisar,
+        Func<Task>? aposAjuste)
     {
         _catalogo = catalogo;
         _avisar = avisar;
         _aposAjuste = aposAjuste;
+        _pesquisa = new PesquisaAjusteViewModel(catalogo, sessao, bobina, avisar);
         BuscarCommand = new RelayCommand(async _ => await BuscarAsync());
+        LimparResultadosCommand = new RelayCommand(_ => LimparResultados());
+        MoverResultadoCommand = new RelayCommand(MoverResultado, _ => Resultados.Count > 0);
         AdicionarCommand = new RelayCommand(p => Adicionar(p as ProductManageDto));
         RemoverCommand = new RelayCommand(p => Remover(p as LinhaAjusteEstoque));
         DefinirEntradaCommand = new RelayCommand(_ => EntradaSelecionada = true);
@@ -37,10 +53,14 @@ public sealed class AjusteEstoqueViewModel : ObservableObject
         ConfirmarCommand = new RelayCommand(async _ => await ConfirmarAsync());
     }
 
+    public ObservableCollection<CategoryManageDto> Categorias { get; } = [];
     public ObservableCollection<ProductManageDto> Resultados { get; } = [];
     public ObservableCollection<LinhaAjusteEstoque> Linhas { get; } = [];
+    public PesquisaAjusteViewModel Pesquisa => _pesquisa;
 
     public RelayCommand BuscarCommand { get; }
+    public RelayCommand LimparResultadosCommand { get; }
+    public RelayCommand MoverResultadoCommand { get; }
     public RelayCommand AdicionarCommand { get; }
     public RelayCommand RemoverCommand { get; }
     public RelayCommand DefinirEntradaCommand { get; }
@@ -49,11 +69,61 @@ public sealed class AjusteEstoqueViewModel : ObservableObject
     public RelayCommand DesligarZeragemCommand { get; }
     public RelayCommand ConfirmarCommand { get; }
 
-    public string Busca
+    public string Termo
     {
-        get => _busca;
-        set => SetProperty(ref _busca, value);
+        get => _termo;
+        set => SetProperty(ref _termo, value);
     }
+
+    public bool BuscaPorNome
+    {
+        get => _criterio == CriterioBuscaEstoque.Nome;
+        set
+        {
+            if (value)
+                DefinirCriterio(CriterioBuscaEstoque.Nome);
+        }
+    }
+
+    public bool BuscaPorSku
+    {
+        get => _criterio == CriterioBuscaEstoque.Sku;
+        set
+        {
+            if (value)
+                DefinirCriterio(CriterioBuscaEstoque.Sku);
+        }
+    }
+
+    public bool BuscaPorEan
+    {
+        get => _criterio == CriterioBuscaEstoque.Ean;
+        set
+        {
+            if (value)
+                DefinirCriterio(CriterioBuscaEstoque.Ean);
+        }
+    }
+
+    public int ResultadoIndice
+    {
+        get => _resultadoIndice;
+        set => SetProperty(ref _resultadoIndice, value);
+    }
+
+    public Guid? CategoriaId
+    {
+        get => _categoriaId;
+        set => SetProperty(ref _categoriaId, value);
+    }
+
+    public bool SomenteAtivos
+    {
+        get => _somenteAtivos;
+        set => SetProperty(ref _somenteAtivos, value);
+    }
+
+    public string ResultadosVazios => _buscou && Resultados.Count == 0 ? "Visible" : "Collapsed";
 
     public string Motivo
     {
@@ -85,19 +155,88 @@ public sealed class AjusteEstoqueViewModel : ObservableObject
         private set => SetProperty(ref _zeragemLigada, value);
     }
 
+    public async Task CarregarAsync()
+    {
+        var selecionada = CategoriaId;
+        Categorias.Clear();
+        Categorias.Add(new CategoryManageDto(Guid.Empty, "Todas", null, 0, true));
+        foreach (var categoria in await _catalogo.GetManagedCategoriesAsync())
+        {
+            if (categoria.IsActive)
+                Categorias.Add(categoria);
+        }
+
+        CategoriaId = Categorias.Any(categoria => categoria.Id == selecionada) ? selecionada : Guid.Empty;
+    }
+
     private async Task BuscarAsync()
     {
         try
         {
             Resultados.Clear();
-            foreach (var produto in await _catalogo.GetManagedProductsAsync(search: Busca, includeInactive: false))
+            foreach (var produto in await _catalogo.GetManagedProductsAsync(
+                         CategoriaId,
+                         includeInactive: !SomenteAtivos,
+                         nome: _criterio == CriterioBuscaEstoque.Nome ? Termo : null,
+                         sku: _criterio == CriterioBuscaEstoque.Sku ? Termo : null,
+                         ean: _criterio == CriterioBuscaEstoque.Ean ? Termo : null))
                 Resultados.Add(produto);
-            Mensagem = Resultados.Count == 0 ? "Nenhum produto encontrado." : string.Empty;
+
+            ResultadoIndice = -1;
+            _buscou = true;
+            MoverResultadoCommand.RaiseCanExecuteChanged();
+            RaisePropertyChanged(nameof(ResultadosVazios));
+            if (Mensagem == "Nenhum produto encontrado.")
+                Mensagem = string.Empty;
         }
         catch (DomainException ex)
         {
             Mensagem = ex.Message;
         }
+    }
+
+    private void LimparResultados()
+    {
+        Resultados.Clear();
+        ResultadoIndice = -1;
+        _buscou = false;
+        MoverResultadoCommand.RaiseCanExecuteChanged();
+        RaisePropertyChanged(nameof(ResultadosVazios));
+    }
+
+    private void MoverResultado(object? parametro)
+    {
+        if (Resultados.Count == 0)
+            return;
+
+        var passo = parametro switch
+        {
+            int numero => numero,
+            string texto when int.TryParse(texto, out var lido) => lido,
+            _ => 0
+        };
+        if (passo == 0)
+            return;
+
+        var indice = ResultadoIndice < 0
+            ? passo > 0 ? 0 : Resultados.Count - 1
+            : ResultadoIndice + passo;
+        if (indice < 0)
+            indice = 0;
+        if (indice >= Resultados.Count)
+            indice = Resultados.Count - 1;
+        ResultadoIndice = indice;
+    }
+
+    private void DefinirCriterio(CriterioBuscaEstoque criterio)
+    {
+        if (_criterio == criterio)
+            return;
+
+        _criterio = criterio;
+        RaisePropertyChanged(nameof(BuscaPorNome));
+        RaisePropertyChanged(nameof(BuscaPorSku));
+        RaisePropertyChanged(nameof(BuscaPorEan));
     }
 
     private void Adicionar(ProductManageDto? produto)
@@ -152,6 +291,13 @@ public sealed class AjusteEstoqueViewModel : ObservableObject
             Mensagem = $"Erro: {ex.Message}";
         }
     }
+}
+
+public enum CriterioBuscaEstoque
+{
+    Nome,
+    Sku,
+    Ean
 }
 
 public sealed class LinhaAjusteEstoque : ObservableObject

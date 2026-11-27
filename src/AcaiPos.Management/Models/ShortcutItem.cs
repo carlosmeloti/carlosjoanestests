@@ -7,6 +7,8 @@ public partial class ShortcutItem : ObservableObject
 {
     public required string Title { get; init; }
 
+    public string? Acao { get; init; }
+
     public IReadOnlyList<ShortcutItem> Children { get; init; } = [];
 
     public bool HasChildren => Children.Count > 0;

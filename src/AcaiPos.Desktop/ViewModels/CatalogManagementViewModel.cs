@@ -1,9 +1,14 @@
 using System.Collections.ObjectModel;
+using System.Windows.Media;
 using AcaiPos.Application.Models;
 using AcaiPos.Application.Services;
+using AcaiPos.Desktop.Converters;
+using AcaiPos.Desktop.Imagens;
 using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
+using AcaiPos.Domain.Fiscal;
+using Microsoft.Win32;
 
 namespace AcaiPos.Desktop.ViewModels;
 
@@ -17,6 +22,7 @@ public sealed class CatalogManagementViewModel : ObservableObject
     private readonly CatalogService _catalogService;
     private readonly InscricaoTerminalService _inscricao;
     private readonly ConfiguracaoService _configuracao;
+    private readonly NfceService _nfce;
     private readonly Action<string>? _notify;
     private readonly Func<Task>? _onCatalogChanged;
     private readonly List<ProductManageDto> _resultadosProdutos = [];
@@ -49,6 +55,8 @@ public sealed class CatalogManagementViewModel : ObservableObject
     private string _productCfop = "5102";
     private int _productOrigem;
     private string _productCsosn = "102";
+    private string _productIcmsCst = "40";
+    private decimal _productAliquotaIcms;
     private string _productCest = string.Empty;
     private string _productPisCst = "49";
     private string _productCofinsCst = "49";
@@ -62,6 +70,10 @@ public sealed class CatalogManagementViewModel : ObservableObject
     private string _ajusteObservacao = string.Empty;
     private decimal _ajusteQuantidade;
     private string _ajusteMensagem = string.Empty;
+    private OpcaoSituacaoDto? _csosnSelecionado;
+    private OpcaoSituacaoDto? _icmsSelecionado;
+    private OpcaoSituacaoDto? _pisSelecionado;
+    private OpcaoSituacaoDto? _cofinsSelecionado;
 
     /// <summary>
     /// Liga os comandos de abas, busca e edição de categorias e produtos.
@@ -70,14 +82,17 @@ public sealed class CatalogManagementViewModel : ObservableObject
         CatalogService catalogService,
         InscricaoTerminalService inscricao,
         ConfiguracaoService configuracao,
+        NfceService nfce,
         Action<string>? notify = null,
         Func<Task>? onCatalogChanged = null)
     {
         _catalogService = catalogService;
         _inscricao = inscricao;
         _configuracao = configuracao;
+        _nfce = nfce;
         _notify = notify;
         _onCatalogChanged = onCatalogChanged;
+        RecarregarSituacoes();
 
         ShowProductsTabCommand = new RelayCommand(_ => ActiveTab = "Products");
         ShowCategoriesTabCommand = new RelayCommand(_ => ActiveTab = "Categories");
@@ -104,18 +119,23 @@ public sealed class CatalogManagementViewModel : ObservableObject
         LigarZeragemCommand = new RelayCommand(_ => ZeragemLigada = true);
         DesligarZeragemCommand = new RelayCommand(_ => ZeragemLigada = false);
         ConfirmarAjusteCommand = new RelayCommand(async _ => await ConfirmarAjusteAsync());
+        AdicionarImagemCommand = new RelayCommand(_ => AdicionarImagem(), _ => PodeIncluirImagem);
+        RemoverImagemCommand = new RelayCommand(p => RemoverImagem(p as FotoProdutoItem), _ => PodeAlterarImagens);
+        MarcarVitrineCommand = new RelayCommand(p => MarcarVitrine(p as FotoProdutoItem), _ => PodeAlterarImagens);
+        SalvarImagensCommand = new RelayCommand(async _ => await SalvarImagensAsync(), _ => PodeAlterarImagens);
     }
 
     public bool CadastroMestreTravado { get; private set; }
     public bool CadastroMestreLivre => !CadastroMestreTravado;
     public string AvisoCadastro => CadastroMestreTravado
-        ? "Cadastro mestre na central. Neste terminal só o preço de venda muda no formulário. O estoque é ajustado à parte."
+        ? "Cadastro mestre na central. Nome, preço de tabela, fisco e imagens ficam travados. O preço de venda muda no formulário e o estoque é ajustado à parte."
         : string.Empty;
 
     public ObservableCollection<CategoryManageDto> ManagedCategories { get; } = [];
     public ObservableCollection<CategoryManageDto> FilterCategoryOptions { get; } = [];
     public ObservableCollection<ProductManageDto> ManagedProducts { get; } = [];
     public ObservableCollection<ProductCategoryOption> ProductCategoryOptions { get; } = [];
+    public ObservableCollection<FotoProdutoItem> FotosProduto { get; } = [];
 
     public RelayCommand ShowProductsTabCommand { get; }
     public RelayCommand ShowCategoriesTabCommand { get; }
@@ -148,8 +168,16 @@ public sealed class CatalogManagementViewModel : ObservableObject
     public RelayCommand LigarZeragemCommand { get; }
     public RelayCommand DesligarZeragemCommand { get; }
     public RelayCommand ConfirmarAjusteCommand { get; }
+    public RelayCommand AdicionarImagemCommand { get; }
+    public RelayCommand RemoverImagemCommand { get; }
+    public RelayCommand MarcarVitrineCommand { get; }
+    public RelayCommand SalvarImagensCommand { get; }
 
     public bool PodeAjustarEstoque => _editingProductId is not null;
+    public bool PodeEditarImagens => _editingProductId is not null;
+    public bool PodeAlterarImagens => PodeEditarImagens && !CadastroMestreTravado;
+    public bool AvisoSalvarImagemAntes => !PodeEditarImagens && !CadastroMestreTravado;
+    public bool PodeIncluirImagem => PodeAlterarImagens && FotosProduto.Count < ProductImage.Maximo;
 
     public string AjusteVisivel
     {
@@ -344,6 +372,94 @@ public sealed class CatalogManagementViewModel : ObservableObject
         set => SetProperty(ref _productCsosn, value);
     }
 
+    public string ProductIcmsCst
+    {
+        get => _productIcmsCst;
+        set
+        {
+            if (SetProperty(ref _productIcmsCst, value))
+                RaisePropertyChanged(nameof(ExigeAliquotaIcms));
+        }
+    }
+
+    public decimal ProductAliquotaIcms
+    {
+        get => _productAliquotaIcms;
+        set => SetProperty(ref _productAliquotaIcms, value);
+    }
+
+    public ObservableCollection<OpcaoSituacaoDto> OpcoesCsosn { get; } = [];
+    public ObservableCollection<OpcaoSituacaoDto> OpcoesIcms { get; } = [];
+    public ObservableCollection<OpcaoSituacaoDto> OpcoesPis { get; } = [];
+    public ObservableCollection<OpcaoSituacaoDto> OpcoesCofins { get; } = [];
+    public bool RegimeNormal { get; private set; }
+    public bool Simples => !RegimeNormal;
+    public bool ExigeAliquotaIcms => RegimeNormal && ProductIcmsCst == "00";
+
+    public OpcaoSituacaoDto? CsosnSelecionado
+    {
+        get => _csosnSelecionado;
+        set
+        {
+            if (SetProperty(ref _csosnSelecionado, value) && value is not null)
+                ProductCsosn = value.Codigo;
+        }
+    }
+
+    public OpcaoSituacaoDto? IcmsSelecionado
+    {
+        get => _icmsSelecionado;
+        set
+        {
+            if (SetProperty(ref _icmsSelecionado, value) && value is not null)
+                ProductIcmsCst = value.Codigo;
+        }
+    }
+
+    public OpcaoSituacaoDto? PisSelecionado
+    {
+        get => _pisSelecionado;
+        set
+        {
+            if (SetProperty(ref _pisSelecionado, value) && value is not null)
+                ProductPisCst = value.Codigo;
+        }
+    }
+
+    public OpcaoSituacaoDto? CofinsSelecionado
+    {
+        get => _cofinsSelecionado;
+        set
+        {
+            if (SetProperty(ref _cofinsSelecionado, value) && value is not null)
+                ProductCofinsCst = value.Codigo;
+        }
+    }
+
+    public void RecarregarSituacoes()
+    {
+        var crt = _nfce.CrtAtual();
+        RegimeNormal = TabelaFiscal.RegimeNormal(crt);
+        Preencher(OpcoesCsosn, TabelaFiscal.Csosn, crt);
+        Preencher(OpcoesIcms, TabelaFiscal.Icms, crt);
+        Preencher(OpcoesPis, TabelaFiscal.Pis, crt);
+        Preencher(OpcoesCofins, TabelaFiscal.Cofins, crt);
+        CsosnSelecionado = OpcoesCsosn.FirstOrDefault(item => item.Codigo == ProductCsosn);
+        IcmsSelecionado = OpcoesIcms.FirstOrDefault(item => item.Codigo == ProductIcmsCst);
+        PisSelecionado = OpcoesPis.FirstOrDefault(item => item.Codigo == ProductPisCst);
+        CofinsSelecionado = OpcoesCofins.FirstOrDefault(item => item.Codigo == ProductCofinsCst);
+        RaisePropertyChanged(nameof(RegimeNormal));
+        RaisePropertyChanged(nameof(Simples));
+        RaisePropertyChanged(nameof(ExigeAliquotaIcms));
+    }
+
+    private void Preencher(ObservableCollection<OpcaoSituacaoDto> destino, string tipo, int crt)
+    {
+        destino.Clear();
+        foreach (var item in _nfce.ListarSituacoes(crt, tipo))
+            destino.Add(item);
+    }
+
     public string ProductCest
     {
         get => _productCest;
@@ -393,6 +509,7 @@ public sealed class CatalogManagementViewModel : ObservableObject
         RaisePropertyChanged(nameof(CadastroMestreTravado));
         RaisePropertyChanged(nameof(CadastroMestreLivre));
         RaisePropertyChanged(nameof(AvisoCadastro));
+        AtualizarComandosImagem();
         await CarregarPadraoFiscalAsync();
         await LoadCategoriesAsync();
         LimparResultadosProdutos();
@@ -641,11 +758,14 @@ public sealed class CatalogManagementViewModel : ObservableObject
         ProductCfop = dados.Cfop;
         ProductOrigem = dados.Origem;
         ProductCsosn = dados.Csosn;
+        ProductIcmsCst = dados.IcmsCst;
+        ProductAliquotaIcms = dados.AliquotaIcms;
         ProductCest = dados.Cest ?? string.Empty;
         ProductPisCst = dados.PisCst;
         ProductCofinsCst = dados.CofinsCst;
         ProductIbsCbsCst = dados.IbsCbsCst;
         ProductCClassTrib = dados.CClassTrib;
+        RecarregarSituacoes();
     }
 
     /// <summary>
@@ -665,6 +785,8 @@ public sealed class CatalogManagementViewModel : ObservableObject
         ProductIsActive = true;
         AplicarCamposFiscais(_padraoFiscal);
         FecharAjuste();
+        FotosProduto.Clear();
+        AtualizarComandosImagem();
         RaisePropertyChanged(nameof(ProductEditorTitle));
         RaisePropertyChanged(nameof(PodeAjustarEstoque));
         AbrirAjusteCommand.RaiseCanExecuteChanged();
@@ -680,6 +802,8 @@ public sealed class CatalogManagementViewModel : ObservableObject
             return;
 
         _editingProductId = product.Id;
+        FotosProduto.Clear();
+        AtualizarComandosImagem();
         FecharAjuste();
         RaisePropertyChanged(nameof(PodeAjustarEstoque));
         AbrirAjusteCommand.RaiseCanExecuteChanged();
@@ -696,14 +820,18 @@ public sealed class CatalogManagementViewModel : ObservableObject
         ProductCfop = product.Cfop;
         ProductOrigem = product.Origem;
         ProductCsosn = product.Csosn;
+        ProductIcmsCst = product.IcmsCst;
+        ProductAliquotaIcms = product.AliquotaIcms;
         ProductCest = product.Cest ?? string.Empty;
         ProductPisCst = product.PisCst;
         ProductCofinsCst = product.CofinsCst;
         ProductIbsCbsCst = product.IbsCbsCst;
         ProductCClassTrib = product.CClassTrib;
+        RecarregarSituacoes();
 
         RaisePropertyChanged(nameof(ProductEditorTitle));
         EditorMessage = $"Editando produto {product.Name}.";
+        _ = CarregarImagensAsync(product.Id);
     }
 
     /// <summary>
@@ -731,7 +859,9 @@ public sealed class CatalogManagementViewModel : ObservableObject
                 ProductPisCst,
                 ProductCofinsCst,
                 ProductIbsCbsCst,
-                ProductCClassTrib);
+                ProductCClassTrib,
+                ProductIcmsCst,
+                ProductAliquotaIcms);
 
             if (_editingProductId is null)
                 await _catalogService.CreateProductAsync(request);
@@ -855,11 +985,163 @@ public sealed class CatalogManagementViewModel : ObservableObject
                 selected.Contains(category.Id)));
         }
     }
+
+    private async Task CarregarImagensAsync(Guid productId)
+    {
+        try
+        {
+            var imagens = await _catalogService.ListarImagensAsync(productId);
+            if (_editingProductId != productId)
+                return;
+
+            FotosProduto.Clear();
+            foreach (var imagem in imagens)
+                FotosProduto.Add(new FotoProdutoItem(imagem.Conteudo, imagem.EhVitrine));
+            AtualizarComandosImagem();
+        }
+        catch (DomainException ex)
+        {
+            EditorMessage = ex.Message;
+        }
+    }
+
+    private void AdicionarImagem()
+    {
+        if (!PodeIncluirImagem)
+            return;
+
+        var dialogo = new OpenFileDialog
+        {
+            Filter = "Imagens|*.jpg;*.jpeg;*.png;*.bmp",
+            Multiselect = true,
+            Title = "Imagens do produto"
+        };
+        if (dialogo.ShowDialog() != true)
+            return;
+
+        var incluidas = 0;
+        foreach (var caminho in dialogo.FileNames)
+        {
+            if (FotosProduto.Count >= ProductImage.Maximo)
+                break;
+
+            try
+            {
+                FotosProduto.Add(new FotoProdutoItem(RedutorDeImagem.ParaJpeg(caminho), ehVitrine: false));
+                incluidas++;
+            }
+            catch (DomainException ex)
+            {
+                EditorMessage = ex.Message;
+            }
+        }
+
+        AtualizarComandosImagem();
+        if (incluidas > 0)
+            EditorMessage = incluidas == 1 ? "Imagem incluída. Salve as imagens." : $"{incluidas} imagens incluídas. Salve as imagens.";
+    }
+
+    private void RemoverImagem(FotoProdutoItem? foto)
+    {
+        if (foto is null || !PodeAlterarImagens)
+        {
+            AvisarImagemCentral();
+            return;
+        }
+
+        FotosProduto.Remove(foto);
+        AtualizarComandosImagem();
+    }
+
+    private void MarcarVitrine(FotoProdutoItem? foto)
+    {
+        if (foto is null || !PodeAlterarImagens)
+        {
+            AvisarImagemCentral();
+            return;
+        }
+
+        foreach (var item in FotosProduto)
+            item.EhVitrine = ReferenceEquals(item, foto);
+    }
+
+    private void AvisarImagemCentral()
+    {
+        if (CadastroMestreTravado)
+            EditorMessage = "As imagens vêm da central. Este caixa não altera a foto.";
+    }
+
+    private async Task SalvarImagensAsync()
+    {
+        if (CadastroMestreTravado)
+        {
+            AvisarImagemCentral();
+            return;
+        }
+
+        if (_editingProductId is not Guid productId)
+        {
+            EditorMessage = "Salve o produto antes de incluir imagens.";
+            return;
+        }
+
+        try
+        {
+            await _catalogService.SalvarImagensAsync(
+                productId,
+                FotosProduto.Select(item => new ImagemProdutoPedido(item.Conteudo, item.EhVitrine)).ToList());
+            EditorMessage = "Imagens salvas.";
+            _notify?.Invoke("Imagens salvas.");
+            if (_onCatalogChanged is not null)
+                await _onCatalogChanged();
+        }
+        catch (DomainException ex)
+        {
+            EditorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            EditorMessage = $"Erro ao salvar imagens: {ex.Message}";
+        }
+    }
+
+    private void AtualizarComandosImagem()
+    {
+        RaisePropertyChanged(nameof(PodeEditarImagens));
+        RaisePropertyChanged(nameof(PodeAlterarImagens));
+        RaisePropertyChanged(nameof(AvisoSalvarImagemAntes));
+        RaisePropertyChanged(nameof(PodeIncluirImagem));
+        AdicionarImagemCommand.RaiseCanExecuteChanged();
+        RemoverImagemCommand.RaiseCanExecuteChanged();
+        MarcarVitrineCommand.RaiseCanExecuteChanged();
+        SalvarImagensCommand.RaiseCanExecuteChanged();
+    }
 }
 
 /// <summary>
 /// Categoria marcável no formulário de produto.
 /// </summary>
+public sealed class FotoProdutoItem : ObservableObject
+{
+    private bool _ehVitrine;
+
+    public FotoProdutoItem(string conteudo, bool ehVitrine)
+    {
+        Conteudo = conteudo;
+        _ehVitrine = ehVitrine;
+        Previa = Base64ImagemConverter.Criar(conteudo, 160);
+    }
+
+    public string Conteudo { get; }
+    public ImageSource? Previa { get; }
+
+    public bool EhVitrine
+    {
+        get => _ehVitrine;
+        set => SetProperty(ref _ehVitrine, value);
+    }
+}
+
 public sealed class ProductCategoryOption : ObservableObject
 {
     private bool _isSelected;

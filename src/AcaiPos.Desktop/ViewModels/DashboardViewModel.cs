@@ -15,6 +15,15 @@ public sealed class OperadorPainel
 }
 
 /// <summary>
+/// Vendedor no gráfico de comissão do painel.
+/// </summary>
+public sealed class VendedorPainel
+{
+    public string Nome { get; init; } = string.Empty;
+    public string Resumo { get; init; } = string.Empty;
+}
+
+/// <summary>
 /// Estado visual do painel de desempenho do caixa.
 /// </summary>
 public sealed class DashboardViewModel : ObservableObject
@@ -39,7 +48,10 @@ public sealed class DashboardViewModel : ObservableObject
     private bool _temFormas;
     private bool _temProdutos;
     private bool _temOperadores;
+    private bool _temVendedores;
     private bool _seriePorHora = true;
+    private IndiceVendedor _indiceVendedor = IndiceVendedor.Comissao;
+    private IReadOnlyList<VendedorDesempenho> _baseVendedores = [];
 
     public DashboardViewModel(DashboardService service, Action<string> status)
     {
@@ -47,15 +59,19 @@ public sealed class DashboardViewModel : ObservableObject
         _status = status;
         SelecionarPeriodoCommand = new RelayCommand(async p => await SelecionarAsync(p?.ToString()), _ => !_carregando);
         AtualizarCommand = new RelayCommand(async _ => await CarregarAsync(), _ => !_carregando);
+        OrdenarVendedoresCommand = new RelayCommand(p => OrdenarVendedores(p?.ToString()));
     }
 
     public RelayCommand SelecionarPeriodoCommand { get; }
     public RelayCommand AtualizarCommand { get; }
+    public RelayCommand OrdenarVendedoresCommand { get; }
 
     public IReadOnlyList<PontoGrafico> Serie { get; private set; } = [];
     public IReadOnlyList<PontoGrafico> Fatias { get; private set; } = [];
     public IReadOnlyList<PontoGrafico> Produtos { get; private set; } = [];
+    public IReadOnlyList<PontoGrafico> VendedoresBarras { get; private set; } = [];
     public IReadOnlyList<OperadorPainel> Operadores { get; private set; } = [];
+    public IReadOnlyList<VendedorPainel> Vendedores { get; private set; } = [];
 
     public string FaturamentoTexto => _faturamentoTexto;
     public string VendasTexto => _vendasTexto;
@@ -72,7 +88,13 @@ public sealed class DashboardViewModel : ObservableObject
     public bool TemFormas => _temFormas;
     public bool TemProdutos => _temProdutos;
     public bool TemOperadores => _temOperadores;
+    public bool TemVendedores => _temVendedores;
     public bool SeriePorHora => _seriePorHora;
+    public bool BarrasEmMoeda => _indiceVendedor != IndiceVendedor.Produtos;
+    public bool OrdenadoPorComissao => _indiceVendedor == IndiceVendedor.Comissao;
+    public bool OrdenadoPorVendas => _indiceVendedor == IndiceVendedor.Vendas;
+    public bool OrdenadoPorProdutos => _indiceVendedor == IndiceVendedor.Produtos;
+    public bool OrdenadoPorTicket => _indiceVendedor == IndiceVendedor.Ticket;
     public bool EhHoje => _periodo == PeriodoPainel.Hoje;
     public bool EhSete => _periodo == PeriodoPainel.SeteDias;
     public bool EhTrinta => _periodo == PeriodoPainel.TrintaDias;
@@ -163,14 +185,16 @@ public sealed class DashboardViewModel : ObservableObject
                 : $"{ponto.Complemento} · {ponto.Valor.ToString("C", Cultura)}"
         }).ToList();
 
+        var totalFormas = painel.Formas.Sum(f => f.Valor);
         Fatias = painel.Formas.Select((fatia, indice) => new PontoGrafico
         {
             Rotulo = fatia.Nome,
             Valor = (double)fatia.Valor,
             Indice = indice,
-            Texto = fatia.Valor.ToString("C", Cultura)
+            Texto = fatia.Valor.ToString("C", Cultura),
+            Detalhe = totalFormas <= 0 ? "0%" : (fatia.Valor / totalFormas * 100m).ToString("0.0", Cultura) + "%"
         }).ToList();
-        _totalFormasTexto = painel.Formas.Sum(f => f.Valor).ToString("C", Cultura);
+        _totalFormasTexto = totalFormas.ToString("C", Cultura);
         _temFormas = Fatias.Count > 0;
 
         Produtos = painel.Produtos.Select((produto, indice) => new PontoGrafico
@@ -192,13 +216,15 @@ public sealed class DashboardViewModel : ObservableObject
             Participacao = topo <= 0 ? 0 : (double)(operador.Total / topo)
         }).ToList();
         _temOperadores = Operadores.Count > 0;
+        _baseVendedores = painel.Vendedores;
+        PublicarVendedores();
 
         PublicarConteudo();
     }
 
     private void LimparNumeros()
     {
-        Aplicar(new PainelDesempenho(0, 0, 0, 0, 0, null, _periodo == PeriodoPainel.Hoje, [], [], [], []));
+        Aplicar(new PainelDesempenho(0, 0, 0, 0, 0, null, _periodo == PeriodoPainel.Hoje, [], [], [], [], []));
     }
 
     private void PublicarPeriodo()
@@ -235,5 +261,65 @@ public sealed class DashboardViewModel : ObservableObject
         RaisePropertyChanged(nameof(Fatias));
         RaisePropertyChanged(nameof(Produtos));
         RaisePropertyChanged(nameof(Operadores));
+        RaisePropertyChanged(nameof(Vendedores));
+        RaisePropertyChanged(nameof(VendedoresBarras));
+        RaisePropertyChanged(nameof(TemVendedores));
+        RaisePropertyChanged(nameof(BarrasEmMoeda));
+        RaisePropertyChanged(nameof(OrdenadoPorComissao));
+        RaisePropertyChanged(nameof(OrdenadoPorVendas));
+        RaisePropertyChanged(nameof(OrdenadoPorProdutos));
+        RaisePropertyChanged(nameof(OrdenadoPorTicket));
     }
+
+    private void OrdenarVendedores(string? valor)
+    {
+        _indiceVendedor = valor switch
+        {
+            "Vendas" => IndiceVendedor.Vendas,
+            "Produtos" => IndiceVendedor.Produtos,
+            "Ticket" => IndiceVendedor.Ticket,
+            _ => IndiceVendedor.Comissao
+        };
+        PublicarVendedores();
+        RaisePropertyChanged(nameof(BarrasEmMoeda));
+        RaisePropertyChanged(nameof(OrdenadoPorComissao));
+        RaisePropertyChanged(nameof(OrdenadoPorVendas));
+        RaisePropertyChanged(nameof(OrdenadoPorProdutos));
+        RaisePropertyChanged(nameof(OrdenadoPorTicket));
+    }
+
+    private void PublicarVendedores()
+    {
+        var ordenados = _baseVendedores
+            .OrderByDescending(ValorIndice)
+            .ThenBy(v => v.Nome, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        VendedoresBarras = ordenados.Select((vendedor, indice) => new PontoGrafico
+        {
+            Rotulo = vendedor.Nome,
+            Valor = (double)ValorIndice(vendedor),
+            Indice = indice,
+            Texto = Resumo(vendedor)
+        }).ToList();
+        Vendedores = ordenados.Select(vendedor => new VendedorPainel
+        {
+            Nome = vendedor.Nome,
+            Resumo = Resumo(vendedor)
+        }).ToList();
+        _temVendedores = ordenados.Count > 0;
+        RaisePropertyChanged(nameof(Vendedores));
+        RaisePropertyChanged(nameof(VendedoresBarras));
+        RaisePropertyChanged(nameof(TemVendedores));
+    }
+
+    private decimal ValorIndice(VendedorDesempenho vendedor) => _indiceVendedor switch
+    {
+        IndiceVendedor.Vendas => vendedor.Vendas,
+        IndiceVendedor.Produtos => vendedor.Quantidade,
+        IndiceVendedor.Ticket => vendedor.TicketMedio,
+        _ => vendedor.Comissao
+    };
+
+    private static string Resumo(VendedorDesempenho vendedor)
+        => $"{vendedor.Comissao.ToString("C", Cultura)} · {vendedor.Vendas.ToString("C", Cultura)} · {vendedor.Quantidade.ToString("0.###", Cultura)} un · {vendedor.TicketMedio.ToString("C", Cultura)}";
 }

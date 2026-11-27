@@ -1,4 +1,5 @@
 using AcaiPos.Application.Abstractions;
+using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +17,7 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductCategory> ProductCategories => Set<ProductCategory>();
+    public DbSet<ProductImage> ProductImages => Set<ProductImage>();
     public DbSet<CashRegister> CashRegisters => Set<CashRegister>();
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
     public DbSet<Sale> Sales => Set<Sale>();
@@ -31,9 +33,12 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     public DbSet<SyncError> SyncErrors => Set<SyncError>();
     public DbSet<InscricaoTerminal> InscricoesTerminais => Set<InscricaoTerminal>();
     public DbSet<Cliente> Clientes => Set<Cliente>();
+    public DbSet<ClienteEndereco> EnderecosCliente => Set<ClienteEndereco>();
     public DbSet<Vendedor> Vendedores => Set<Vendedor>();
     public DbSet<Pedido> Pedidos => Set<Pedido>();
     public DbSet<PedidoItem> PedidoItens => Set<PedidoItem>();
+    public DbSet<CodigoCrt> CodigosCrt => Set<CodigoCrt>();
+    public DbSet<SituacaoTributaria> SituacoesTributarias => Set<SituacaoTributaria>();
 
     IQueryable<User> IPosDbContext.Users => Users;
     IQueryable<Store> IPosDbContext.Stores => Stores;
@@ -41,6 +46,7 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     IQueryable<Category> IPosDbContext.Categories => Categories;
     IQueryable<Product> IPosDbContext.Products => Products;
     IQueryable<ProductCategory> IPosDbContext.ProductCategories => ProductCategories;
+    IQueryable<ProductImage> IPosDbContext.ProductImages => ProductImages;
     IQueryable<CashRegister> IPosDbContext.CashRegisters => CashRegisters;
     IQueryable<CashMovement> IPosDbContext.CashMovements => CashMovements;
     IQueryable<Sale> IPosDbContext.Sales => Sales;
@@ -56,9 +62,12 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     IQueryable<SyncError> IPosDbContext.SyncErrors => SyncErrors;
     IQueryable<InscricaoTerminal> IPosDbContext.InscricoesTerminais => InscricoesTerminais;
     IQueryable<Cliente> IPosDbContext.Clientes => Clientes;
+    IQueryable<ClienteEndereco> IPosDbContext.EnderecosCliente => EnderecosCliente;
     IQueryable<Vendedor> IPosDbContext.Vendedores => Vendedores;
     IQueryable<Pedido> IPosDbContext.Pedidos => Pedidos;
     IQueryable<PedidoItem> IPosDbContext.PedidoItens => PedidoItens;
+    IQueryable<CodigoCrt> IPosDbContext.CodigosCrt => CodigosCrt;
+    IQueryable<SituacaoTributaria> IPosDbContext.SituacoesTributarias => SituacoesTributarias;
 
     public void LoadProductCategories(Product product)
         => Entry(product).Collection(p => p.Categories).Load();
@@ -66,6 +75,21 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     public new void Add<T>(T entity) where T : class => Set<T>().Add(entity);
 
     public new void Remove<T>(T entity) where T : class => Set<T>().Remove(entity);
+
+    public void ForcarPendencia(AuditableEntity entidade)
+        => ForcarColuna(entidade, nameof(AuditableEntity.SyncStatus));
+
+    public void ForcarPendencia(SyncOperation operacao)
+        => ForcarColuna(operacao, nameof(SyncOperation.Status));
+
+    private void ForcarColuna(object entidade, string coluna)
+    {
+        var entrada = Entry(entidade);
+        if (entrada.State is EntityState.Added or EntityState.Detached)
+            return;
+
+        entrada.Property(coluna).IsModified = true;
+    }
 
     public void DescartarInclusoesPendentes()
     {
@@ -83,6 +107,7 @@ public sealed class PosDbContext : DbContext, IPosDbContext
     public void RecarregarCatalogoLocal()
     {
         RecarregarRastreados<Product>();
+        RecarregarRastreados<ProductImage>();
         RecarregarRastreados<Category>();
         RecarregarRastreados<FormaPagamento>();
         RecarregarRastreados<Cliente>();

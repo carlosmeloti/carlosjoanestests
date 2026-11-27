@@ -219,6 +219,30 @@ public sealed class SyncHttpTransporte : ISyncTransporte
         return new ResultadoPreco(false, null, (int)resposta.StatusCode, definitiva ? mensagem : "Falha de rede.");
     }
 
+    public async Task<ResultadoImagens> EnviarImagensAsync(
+        string enderecoApi,
+        Guid terminalId,
+        string segredo,
+        ImagensProdutoRemotas imagens,
+        CancellationToken cancellationToken = default)
+    {
+        using var resposta = await EnviarJsonAsync(enderecoApi, terminalId, segredo, "/api/catalogo/imagens", imagens, cancellationToken);
+        if (resposta is null)
+            return new ResultadoImagens(false, null, null, "Falha de rede.");
+        if (resposta.StatusCode == HttpStatusCode.OK)
+        {
+            var corpo = await JsonSerializer.DeserializeAsync<ImagensProdutoRemotas>(
+                await resposta.Content.ReadAsStreamAsync(cancellationToken),
+                JsonLote.Opcoes,
+                cancellationToken);
+            return new ResultadoImagens(corpo is not null, corpo, 200, corpo is null ? "Resposta vazia." : null);
+        }
+
+        var mensagem = await LerMensagemAsync(resposta, cancellationToken);
+        var definitiva = resposta.StatusCode == HttpStatusCode.BadRequest;
+        return new ResultadoImagens(false, null, (int)resposta.StatusCode, definitiva ? mensagem : "Falha de rede.");
+    }
+
     public async Task<PessoaRemota?> EnviarPessoaAsync(
         string enderecoApi,
         Guid terminalId,

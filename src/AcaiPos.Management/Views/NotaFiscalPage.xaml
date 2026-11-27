@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Management.ViewModels"
+             xmlns:controls="clr-namespace:AcaiPos.Management.Controls"
+             x:Class="AcaiPos.Management.Views.NotaFiscalPage"
+             x:Name="Pagina"
+             x:DataType="vm:NotaFiscalViewModel"
+             BackgroundColor="{StaticResource BgDeep}"
+             Title="Notas fiscais">
+    <ContentPage.Resources>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="FontFamily" Value="Segoe UI" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style x:Key="Titulo" TargetType="Label">
+            <Setter Property="FontFamily" Value="Bahnschrift" />
+            <Setter Property="FontSize" Value="28" />
+            <Setter Property="TextColor" Value="{StaticResource Accent}" />
+        </Style>
+        <Style x:Key="Secao" TargetType="Label">
+            <Setter Property="FontFamily" Value="Bahnschrift" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextColor" Value="{StaticResource TextMuted}" />
+        </Style>
+        <Style x:Key="Cartao" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{StaticResource BgPanel}" />
+            <Setter Property="Stroke" Value="{StaticResource Stroke}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Padding" Value="18" />
+        </Style>
+        <Style x:Key="BotaoEditar" TargetType="Button">
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="BackgroundColor" Value="{StaticResource BgTile}" />
+            <Setter Property="FontFamily" Value="Segoe UI" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup Name="CommonStates">
+                        <VisualState Name="Normal" />
+                        <VisualState Name="PointerOver">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                <Setter Property="TextColor" Value="{StaticResource BgDeep}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState Name="Pressed">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{StaticResource AccentDark}" />
+                                <Setter Property="TextColor" Value="{StaticResource BgDeep}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{StaticResource BgPanel}" />
+                                <Setter Property="TextColor" Value="{StaticResource TextMuted}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" Padding="28,18,28,16" RowSpacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                <Label Text="Notas fiscais" Style="{StaticResource Titulo}" />
+                <Label Text="Entrada pelo XML da NFe modelo 55" TextColor="{StaticResource TextMuted}" />
+            </VerticalStackLayout>
+            <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                <Button Text="Abrir XML" Style="{StaticResource PrimaryButton}" Command="{Binding AbrirCommand}" />
+                <Button Text="Início" Command="{Binding VoltarCommand}" />
+            </HorizontalStackLayout>
+        </Grid>
+
+        <Border Grid.Row="1" Style="{StaticResource Cartao}" StrokeShape="RoundRectangle 16">
+            <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="18" RowDefinitions="Auto,Auto" RowSpacing="12">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="EMITENTE" Style="{StaticResource Secao}" />
+                    <Label Text="{Binding Emitente}" FontFamily="Bahnschrift" FontSize="18" />
+                    <Label Text="{Binding EmitenteCnpj}" TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="4">
+                    <Label Text="DESTINATÁRIO" Style="{StaticResource Secao}" />
+                    <Label Text="{Binding Destinatario}" FontFamily="Bahnschrift" FontSize="18" />
+                    <Label Text="{Binding DestinatarioDocumento}" TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+                <Border Grid.Column="2" BackgroundColor="{Binding StatusCor}" Padding="14,8" StrokeThickness="0" StrokeShape="RoundRectangle 12" VerticalOptions="Start">
+                    <Label Text="{Binding Situacao}" TextColor="{StaticResource BgDeep}" FontFamily="Bahnschrift" FontSize="13" />
+                </Border>
+                <Grid Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="NÚMERO" Style="{StaticResource Secao}" />
+                        <Label Text="{Binding Numero}" FontFamily="Bahnschrift" FontSize="20" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                        <Label Text="SÉRIE" Style="{StaticResource Secao}" />
+                        <Label Text="{Binding Serie}" FontFamily="Bahnschrift" FontSize="20" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" Spacing="2">
+                        <Label Text="EMISSÃO" Style="{StaticResource Secao}" />
+                        <Label Text="{Binding Emissao}" FontFamily="Bahnschrift" FontSize="20" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="3" Spacing="2">
+                        <Label Text="TOTAL" Style="{StaticResource Secao}" />
+                        <Label Text="{Binding Total}" FontFamily="Bahnschrift" FontSize="20" TextColor="{StaticResource Accent}" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2"
+                IsVisible="{Binding TemNota}"
+                Padding="14,2"
+                StrokeThickness="1"
+                Stroke="Transparent"
+                BackgroundColor="Transparent">
+            <Grid ColumnDefinitions="110,*,96,148,72,96,124,96,96" ColumnSpacing="10">
+                <Label Text="CÓDIGO" Style="{StaticResource Secao}" VerticalOptions="End" />
+                <Label Grid.Column="1" Text="DESCRIÇÃO" Style="{StaticResource Secao}" VerticalOptions="End" />
+                <Label Grid.Column="2" Text="NCM" Style="{StaticResource Secao}" VerticalOptions="End" />
+                <Label Grid.Column="3" Text="GTIN" Style="{StaticResource Secao}" VerticalOptions="End" />
+                <Label Grid.Column="4" Text="QTD" Style="{StaticResource Secao}" VerticalOptions="End" />
+                <Label Grid.Column="5" Text="CUSTO" Style="{StaticResource Secao}" VerticalOptions="End" />
+                <Label Grid.Column="6" Text="SITUAÇÃO" Style="{StaticResource Secao}" VerticalOptions="End" />
+                <Label Grid.Column="7" Text="RECEBER" Style="{StaticResource Secao}" HorizontalTextAlignment="Center" VerticalOptions="End" />
+            </Grid>
+        </Border>
+
+        <ScrollView x:Name="ListaHost" Grid.Row="3" VerticalScrollBarVisibility="Never" HorizontalScrollBarVisibility="Never">
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding PaginaItens}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ItemNotaLinha">
+                        <Border BackgroundColor="{StaticResource BgElevated}"
+                                Stroke="{StaticResource Stroke}"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12"
+                                Padding="14,8"
+                                HorizontalOptions="Fill">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding Selecionado}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="#3A2824" />
+                                    <Setter Property="Stroke" Value="{StaticResource Accent}" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding BindingContext.SelecionarCommand, Source={x:Reference Pagina}}"
+                                                      CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Grid ColumnDefinitions="110,*,96,148,72,96,124,96,96" ColumnSpacing="10">
+                                <Label Text="{Binding Codigo}" InputTransparent="True" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                <Label Grid.Column="1" Text="{Binding Nome}" InputTransparent="True" FontFamily="Bahnschrift" FontSize="15" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                <Label Grid.Column="2" Text="{Binding NcmGrade}" InputTransparent="True" VerticalOptions="Center" />
+                                <Label Grid.Column="3" Text="{Binding Gtin}" InputTransparent="True" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                <Label Grid.Column="4" Text="{Binding Quantidade}" InputTransparent="True" VerticalOptions="Center" />
+                                <Label Grid.Column="5" Text="{Binding Custo}" InputTransparent="True" VerticalOptions="Center" />
+                                <Label Grid.Column="6" Text="{Binding Situacao}" InputTransparent="True" VerticalOptions="Center" TextColor="{StaticResource TextMuted}" LineBreakMode="TailTruncation" />
+                                <controls:CaixaMarcacao Grid.Column="7" IsChecked="{Binding Receber}" />
+                                <Button Grid.Column="8"
+                                        Text="Editar"
+                                        Style="{StaticResource BotaoEditar}"
+                                        IsEnabled="{Binding PodeEditar}"
+                                        Command="{Binding BindingContext.EditarCommand, Source={x:Reference Pagina}}"
+                                        CommandParameter="{Binding .}"
+                                        HorizontalOptions="Fill"
+                                        VerticalOptions="Center" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding TemNota}" ColumnSpacing="12">
+            <Button Text="Anterior"
+                    Style="{StaticResource PagerButton}"
+                    Command="{Binding AnteriorCommand}"
+                    IsEnabled="{Binding PodeAnterior}" />
+            <Label Grid.Column="1" Text="{Binding TextoPagina}" HorizontalOptions="Center" VerticalOptions="Center" TextColor="{StaticResource TextMuted}" />
+            <Button Grid.Column="2"
+                    Text="Próxima"
+                    Style="{StaticResource PagerButton}"
+                    Command="{Binding ProximaCommand}"
+                    IsEnabled="{Binding PodeProxima}" />
+        </Grid>
+
+        <VerticalStackLayout Grid.Row="5" Spacing="8">
+            <Label Text="{Binding Chave}" TextColor="{StaticResource TextMuted}" FontSize="12" />
+            <Label Text="{Binding Mensagem}" TextColor="{StaticResource Warning}" />
+            <HorizontalStackLayout Spacing="8">
+                <Button Text="Confirmar recebimento"
+                        Style="{StaticResource PrimaryButton}"
+                        IsVisible="{Binding PodeConfirmar}"
+                        Clicked="OnConfirmar" />
+                <Button Text="Cancelar recebimento"
+                        BackgroundColor="{StaticResource Warning}"
+                        TextColor="{StaticResource BgDeep}"
+                        IsVisible="{Binding PodeCancelar}"
+                        Clicked="OnCancelar" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+        <controls:ConsultaEmAndamento Grid.RowSpan="6" />
+    </Grid>
+</ContentPage>

@@ -52,7 +52,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuer = true,
             ValidIssuer = Politicas.Emissor,
             ValidateAudience = true,
-            ValidAudiences = [Politicas.AudienciaTerminal, Politicas.AudienciaPessoa],
+            ValidAudiences = [Politicas.AudienciaTerminal, Politicas.AudienciaPessoa, Politicas.AudienciaContador],
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
             ValidateLifetime = true,
@@ -66,12 +66,22 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(
         Politicas.TerminalOuPessoa,
         policy => policy.RequireClaim(Politicas.ClaimUso, Politicas.UsoTerminal, Politicas.UsoPessoa));
+    options.AddPolicy(Politicas.Contador, policy => policy.RequireClaim(Politicas.ClaimUso, Politicas.UsoContador));
 });
 var limiteCredencial = builder.Environment.IsEnvironment("Testing") ? 10_000 : 10;
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("tokens", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "local",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limiteCredencial,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+    options.AddPolicy("publico", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
             httpContext.Connection.RemoteIpAddress?.ToString() ?? "local",
             _ => new FixedWindowRateLimiterOptions
@@ -89,10 +99,22 @@ builder.Services.AddScoped<IUnitOfWork, CentralUnitOfWork>();
 builder.Services.AddScoped<IInscricaoService, InscricaoService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<SessaoService>();
+builder.Services.AddScoped<ContadorService>();
+builder.Services.AddSingleton<DesafiosContador>();
 builder.Services.AddScoped<UsuariosService>();
 builder.Services.AddScoped<ILoteService, LoteService>();
 builder.Services.AddScoped<ICatalogoService, CatalogoService>();
 builder.Services.AddScoped<PessoasService>();
+builder.Services.AddHttpClient(nameof(AcaiPos.Api.WhatsApp.WhatsAppEnvio));
+builder.Services.AddScoped<AcaiPos.Api.WhatsApp.ICobrancaPix, AcaiPos.Api.WhatsApp.CobrancaPixLocal>();
+builder.Services.AddScoped<AcaiPos.Api.WhatsApp.IWhatsAppEnvio, AcaiPos.Api.WhatsApp.WhatsAppEnvio>();
+builder.Services.AddScoped<AcaiPos.Api.WhatsApp.WhatsAppServico>();
+    builder.Services.AddScoped<CashbackServico>();
+    builder.Services.AddScoped<EntradaNFeService>();
+    builder.Services.AddScoped<GestaoCadastroService>();
+    builder.Services.AddScoped<EtiquetaGestaoService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<CashbackExpiracao>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -133,6 +155,14 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
     db.Database.EnsureCreated();
     CatalogoSchema.GarantirAsync(db).GetAwaiter().GetResult();
+    WhatsAppSchema.GarantirAsync(db).GetAwaiter().GetResult();
+    DocumentoFiscalSchema.GarantirAsync(db).GetAwaiter().GetResult();
+    LojaSchema.GarantirAsync(db).GetAwaiter().GetResult();
+    EtiquetaSchema.GarantirAsync(db).GetAwaiter().GetResult();
+    EmpresaSchema.GarantirAsync(db).GetAwaiter().GetResult();
+    EntradaNFeSchema.GarantirAsync(db).GetAwaiter().GetResult();
+    CashbackSchema.GarantirAsync(db).GetAwaiter().GetResult();
+    FiscalSchema.GarantirAsync(db).GetAwaiter().GetResult();
 }
 
 app.MapGet("/", () => Results.Redirect("/swagger"));

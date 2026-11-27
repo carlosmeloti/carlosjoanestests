@@ -9,6 +9,8 @@ namespace AcaiPos.Desktop.Views;
 
 public partial class PedidosView : UserControl
 {
+    private const double LarguraMinimaGrade = 1194;
+
     public PedidosView()
     {
         InitializeComponent();
@@ -22,6 +24,21 @@ public partial class PedidosView : UserControl
                     BuscaPedido.Focus();
             }), DispatcherPriority.Background);
         };
+    }
+
+    private void GradePedidos_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width <= 0)
+            return;
+        var largura = Math.Max(e.NewSize.Width, LarguraMinimaGrade);
+        if (double.IsNaN(FaixaCabecalho.Width) || Math.Abs(FaixaCabecalho.Width - largura) > 0.5)
+            FaixaCabecalho.Width = largura;
+    }
+
+    private void GradePedidos_OnScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.HorizontalChange != 0)
+            RolagemCabecalho.ScrollToHorizontalOffset(e.HorizontalOffset);
     }
 
     private void BuscaPedido_OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -72,6 +89,17 @@ public partial class PedidosView : UserControl
         var lista = (ListBox)sender;
         if (lista.SelectedItem is not null)
             lista.ScrollIntoView(lista.SelectedItem);
+    }
+
+    private void ListaPedidos_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not ListBox lista || lista.SelectedItem is null || !lista.IsVisible)
+            return;
+        lista.Dispatcher.BeginInvoke(() =>
+        {
+            if (lista.SelectedItem is not null)
+                lista.ScrollIntoView(lista.SelectedItem);
+        }, DispatcherPriority.Background);
     }
 
     private void BlocosPedidos_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

@@ -43,6 +43,32 @@
             </Setter>
         </Style>
 
+        <Style x:Key="OlhoDetalhe" TargetType="Button">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip" Value="Mais detalhes"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="Panel.ZIndex" Value="2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent" CornerRadius="8">
+                            <TextBlock Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                       Foreground="{StaticResource BrushTextMuted}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="NumeroPainel" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource FontDisplay}"/>
             <Setter Property="FontSize" Value="26"/>
@@ -206,7 +232,7 @@
                                                 Visibility="{Binding TemSerie, Converter={StaticResource BoolToVis}}">
                         <controls:GraficoDesempenho.Style>
                             <Style TargetType="controls:GraficoDesempenho">
-                                <Setter Property="Formato" Value="Colunas"/>
+                                <Setter Property="Formato" Value="Linha"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding SeriePorHora}" Value="True">
                                         <Setter Property="Formato" Value="Area"/>
@@ -218,6 +244,7 @@
                     <TextBlock Grid.Row="1" Text="Sem vendas neste período" Style="{StaticResource MutedText}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding TemSerie, Converter={StaticResource InverseBoolToVis}}"/>
+                    <Button Grid.Row="1" Style="{StaticResource OlhoDetalhe}"/>
                 </Grid>
             </Border>
 
@@ -256,7 +283,14 @@
                                             </Grid.ColumnDefinitions>
                                             <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding Indice, Converter={StaticResource IndiceCor}}"/>
                                             <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                                                <TextBlock Text="{Binding Rotulo}" Foreground="{StaticResource BrushTextPrimary}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Rotulo}" Foreground="{StaticResource BrushTextPrimary}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Detalhe}" Style="{StaticResource MutedText}" FontSize="13" Margin="6,0,0,0"/>
+                                                </Grid>
                                                 <TextBlock Text="{Binding Texto}" Style="{StaticResource MutedText}" FontSize="12"/>
                                             </StackPanel>
                                         </Grid>
@@ -268,6 +302,7 @@
                     <TextBlock Grid.Row="1" Text="Sem vendas neste período" Style="{StaticResource MutedText}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding TemFormas, Converter={StaticResource InverseBoolToVis}}"/>
+                    <Button Grid.Row="1" Style="{StaticResource OlhoDetalhe}"/>
 
                     <StackPanel Grid.Row="2" Margin="0,10,0,0">
                         <TextBlock Text="Operadores" Foreground="{StaticResource BrushTextPrimary}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
@@ -303,19 +338,124 @@
             </Border>
         </Grid>
 
-        <Border Grid.Row="3" Style="{StaticResource Cartao}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-                <TextBlock Text="Produtos em destaque" Foreground="{StaticResource BrushTextPrimary}" FontSize="16" FontWeight="SemiBold"/>
-                <controls:GraficoDesempenho Grid.Row="1" Margin="0,6,0,0" Formato="Barras" Pontos="{Binding Produtos}"
-                                            Visibility="{Binding TemProdutos, Converter={StaticResource BoolToVis}}"/>
-                <TextBlock Grid.Row="1" Text="Sem vendas neste período" Style="{StaticResource MutedText}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Visibility="{Binding TemProdutos, Converter={StaticResource InverseBoolToVis}}"/>
-            </Grid>
-        </Border>
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="1.2*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Cartao}" Margin="0,0,12,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Produtos em destaque" Foreground="{StaticResource BrushTextPrimary}" FontSize="16" FontWeight="SemiBold"/>
+                    <controls:GraficoDesempenho Grid.Row="1" Margin="0,6,28,0" Formato="Barras" Pontos="{Binding Produtos}"
+                                                Visibility="{Binding TemProdutos, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Grid.Row="1" Text="Sem vendas neste período" Style="{StaticResource MutedText}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding TemProdutos, Converter={StaticResource InverseBoolToVis}}"/>
+                    <Button Grid.Row="1" Style="{StaticResource OlhoDetalhe}"/>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Cartao}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Vendedores" Foreground="{StaticResource BrushTextPrimary}" FontSize="16" FontWeight="SemiBold"/>
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Comissão" Command="{Binding OrdenarVendedoresCommand}" CommandParameter="Comissao">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ChipPeriodo}">
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="Padding" Value="8,4"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OrdenadoPorComissao}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource BrushAccent}"/>
+                                            <Setter Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="Vendas" Command="{Binding OrdenarVendedoresCommand}" CommandParameter="Vendas">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ChipPeriodo}">
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="Padding" Value="8,4"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OrdenadoPorVendas}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource BrushAccent}"/>
+                                            <Setter Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="Produtos" Command="{Binding OrdenarVendedoresCommand}" CommandParameter="Produtos">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ChipPeriodo}">
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="Padding" Value="8,4"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OrdenadoPorProdutos}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource BrushAccent}"/>
+                                            <Setter Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="Ticket" Command="{Binding OrdenarVendedoresCommand}" CommandParameter="Ticket">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource ChipPeriodo}">
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="Padding" Value="8,4"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding OrdenadoPorTicket}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource BrushAccent}"/>
+                                            <Setter Property="Foreground" Value="White"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+                    <controls:GraficoDesempenho Grid.Row="2" Margin="0,4,28,0" Formato="Colunas" Pontos="{Binding VendedoresBarras}"
+                                                EixoMoeda="{Binding BarrasEmMoeda}"
+                                                Visibility="{Binding TemVendedores, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Grid.Row="2" Text="Sem vendas com atendente neste período" Style="{StaticResource MutedText}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                               Visibility="{Binding TemVendedores, Converter={StaticResource InverseBoolToVis}}"/>
+                    <Button Grid.Row="2" Style="{StaticResource OlhoDetalhe}"/>
+                    <StackPanel Grid.Row="3" Margin="0,4,32,0" Visibility="{Binding TemVendedores, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Text="Comissão · Vendas · Produtos · Ticket" Style="{StaticResource MutedText}" FontSize="11" Margin="0,0,0,2"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="64">
+                            <ItemsControl ItemsSource="{Binding Vendedores}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.1*"/>
+                                                <ColumnDefinition Width="2.2*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Nome}" Foreground="{StaticResource BrushTextPrimary}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Resumo}" Style="{StaticResource MutedText}" FontSize="12"
+                                                       TextTrimming="CharacterEllipsis" HorizontalAlignment="Right" ToolTip="{Binding Resumo}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

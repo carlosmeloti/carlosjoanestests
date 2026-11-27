@@ -1,3 +1,5 @@
+using AcaiPos.Management.Imagens;
+
 namespace AcaiPos.Management.Services;
 
 public sealed class SessaoAtual
@@ -10,9 +12,13 @@ public sealed class SessaoAtual
     public IReadOnlyList<string> Permissoes { get; private set; } = [];
 
     public bool PodeGerirUsuarios => Permissoes.Contains("usuarios.gerir", StringComparer.Ordinal);
+    public bool PodeConsultarFidelidade => Permissoes.Contains("fidelidade.consultar", StringComparer.Ordinal);
+    public bool PodeGerirFidelidade => Permissoes.Contains("fidelidade.gerir", StringComparer.Ordinal);
+    public bool PodeGerirCatalogo => Permissoes.Contains("catalogo.gerir", StringComparer.Ordinal);
 
     public void Aplicar(string enderecoApi, SessaoRemota sessao)
     {
+        ImagemLogo.Limpar();
         EnderecoApi = enderecoApi.Trim().TrimEnd('/');
         Token = sessao.AccessToken;
         Nome = sessao.Nome;
@@ -42,7 +48,3 @@ public sealed class UsuarioGestaoItem
     public bool IsActive { get; set; }
 }
 
-public sealed class UsuariosGestao
-{
-    public List<UsuarioGestaoItem> Usuarios { get; set; } = [];
-}

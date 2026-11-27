@@ -15,6 +15,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IDisposable
         builder.UseSetting("Sync:ChaveAssinatura", new string('k', 48));
         builder.UseSetting("Sync:ChaveAdmin", "chave-admin-teste");
         builder.UseSetting("Sync:TokenMinutos", "15");
+        builder.UseSetting("WhatsApp:VerifyToken", "verificar-teste");
+        builder.UseSetting("WhatsApp:AppSecret", "segredo-app-teste");
+        builder.UseSetting("WhatsApp:PixSegredo", "segredo-pix-teste");
     }
 
     protected override void Dispose(bool disposing)

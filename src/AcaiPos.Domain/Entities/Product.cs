@@ -22,6 +22,8 @@ public class Product : AuditableEntity
     public string CofinsCst { get; private set; } = "49";
     public string IbsCbsCst { get; private set; } = "000";
     public string CClassTrib { get; private set; } = "000001";
+    public string IcmsCst { get; private set; } = "40";
+    public decimal AliquotaIcms { get; private set; }
     public bool IsActive { get; private set; } = true;
 
     public IReadOnlyCollection<ProductCategory> Categories => _categories;
@@ -33,7 +35,7 @@ public class Product : AuditableEntity
 
     public static Product Create(
         string name,
-        string sku,
+        string? sku,
         IReadOnlyCollection<Guid> categoryIds,
         decimal salePrice,
         string? barcode = null,
@@ -48,37 +50,33 @@ public class Product : AuditableEntity
         string pisCst = "49",
         string cofinsCst = "49",
         string ibsCbsCst = "000",
-        string cClassTrib = "000001")
+        string cClassTrib = "000001",
+        string icmsCst = "40",
+        decimal aliquotaIcms = 0)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("Nome do produto é obrigatório.");
-        if (string.IsNullOrWhiteSpace(sku))
-            throw new DomainException("SKU é obrigatório.");
-        if (salePrice < 0)
-            throw new DomainException("Preço de venda não pode ser negativo.");
         if (stockQuantity < 0)
             throw new DomainException("Estoque não pode ser negativo.");
 
         var product = new Product
         {
-            Name = name.Trim(),
-            Sku = sku.Trim().ToUpperInvariant(),
+            Name = ExigirNome(name),
+            Sku = NormalizarSku(sku),
             Barcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim(),
-            SalePrice = decimal.Round(salePrice, 2),
+            SalePrice = ExigirPrecoVenda(salePrice),
             CostPrice = costPrice.HasValue ? decimal.Round(costPrice.Value, 2) : null,
             StockQuantity = stockQuantity,
             UnitOfMeasure = string.IsNullOrWhiteSpace(unitOfMeasure) ? "UN" : unitOfMeasure.Trim().ToUpperInvariant(),
             IsActive = true
         };
 
-        product.DefinirDadosFiscais(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib);
+        product.DefinirDadosFiscais(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib, icmsCst, aliquotaIcms);
         product.SetCategories(categoryIds);
         return product;
     }
 
     public void Update(
         string name,
-        string sku,
+        string? sku,
         IReadOnlyCollection<Guid> categoryIds,
         decimal salePrice,
         string? barcode,
@@ -94,34 +92,32 @@ public class Product : AuditableEntity
         string? cofinsCst = null,
         string? ibsCbsCst = null,
         string? cClassTrib = null,
+        string? icmsCst = null,
+        decimal aliquotaIcms = 0,
         bool atualizarDadosFiscais = false)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("Nome do produto é obrigatório.");
-        if (string.IsNullOrWhiteSpace(sku))
-            throw new DomainException("SKU é obrigatório.");
-        if (salePrice < 0)
-            throw new DomainException("Preço de venda não pode ser negativo.");
-
-        Name = name.Trim();
-        Sku = sku.Trim().ToUpperInvariant();
-        SalePrice = decimal.Round(salePrice, 2);
+        Name = ExigirNome(name);
+        Sku = NormalizarSku(sku);
+        SalePrice = ExigirPrecoVenda(salePrice);
         Barcode = string.IsNullOrWhiteSpace(barcode) ? null : barcode.Trim();
         CostPrice = costPrice.HasValue ? decimal.Round(costPrice.Value, 2) : null;
         UnitOfMeasure = string.IsNullOrWhiteSpace(unitOfMeasure) ? "UN" : unitOfMeasure.Trim().ToUpperInvariant();
         IsActive = isActive;
         if (atualizarDadosFiscais)
-            DefinirDadosFiscais(ncm, cfop, origem ?? Origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib);
+            DefinirDadosFiscais(ncm, cfop, origem ?? Origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib, icmsCst, aliquotaIcms);
         SetCategories(categoryIds);
+        MarkUpdated();
+    }
+
+    public void LiberarReferencia()
+    {
+        Sku = string.Empty;
         MarkUpdated();
     }
 
     public void DefinirPrecoVenda(decimal salePrice)
     {
-        if (salePrice < 0)
-            throw new DomainException("Preço de venda não pode ser negativo.");
-
-        SalePrice = decimal.Round(salePrice, 2);
+        SalePrice = ExigirPrecoVenda(salePrice);
         MarkUpdated();
     }
 
@@ -134,9 +130,11 @@ public class Product : AuditableEntity
         string? pisCst,
         string? cofinsCst,
         string? ibsCbsCst = null,
-        string? cClassTrib = null)
+        string? cClassTrib = null,
+        string? icmsCst = null,
+        decimal aliquotaIcms = 0)
     {
-        var dados = DadosFiscaisProduto.Normalizar(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib);
+        var dados = DadosFiscaisProduto.Normalizar(ncm, cfop, origem, csosn, cest, pisCst, cofinsCst, ibsCbsCst, cClassTrib, icmsCst, aliquotaIcms);
         Ncm = dados.Ncm;
         Cfop = dados.Cfop;
         Origem = dados.Origem;
@@ -146,6 +144,8 @@ public class Product : AuditableEntity
         CofinsCst = dados.CofinsCst;
         IbsCbsCst = dados.IbsCbsCst;
         CClassTrib = dados.CClassTrib;
+        IcmsCst = dados.IcmsCst;
+        AliquotaIcms = dados.AliquotaIcms;
     }
 
     public void SetCategories(IEnumerable<Guid> categoryIds)
@@ -154,9 +154,6 @@ public class Product : AuditableEntity
             .Where(id => id != Guid.Empty)
             .Distinct()
             .ToList();
-
-        if (ids.Count == 0)
-            throw new DomainException("Selecione ao menos uma categoria.");
 
         foreach (var link in _categories.Where(link => !ids.Contains(link.CategoryId)).ToList())
             _categories.Remove(link);
@@ -199,5 +196,25 @@ public class Product : AuditableEntity
     public void AplicarSaldoRecebido(decimal quantidade)
     {
         StockQuantity = quantidade;
+    }
+
+    private static string ExigirNome(string? name)
+    {
+        var nome = (name ?? string.Empty).Trim();
+        if (nome.Length < 3)
+            throw new DomainException("Nome do produto deve ter ao menos 3 caracteres.");
+
+        return nome;
+    }
+
+    private static string NormalizarSku(string? sku)
+        => string.IsNullOrWhiteSpace(sku) ? string.Empty : sku.Trim().ToUpperInvariant();
+
+    private static decimal ExigirPrecoVenda(decimal salePrice)
+    {
+        if (salePrice <= 0)
+            throw new DomainException("Informe o preço de venda.");
+
+        return decimal.Round(salePrice, 2);
     }
 }

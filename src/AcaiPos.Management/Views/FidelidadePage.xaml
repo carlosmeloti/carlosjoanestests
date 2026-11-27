@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Management.ViewModels"
+             xmlns:svc="clr-namespace:AcaiPos.Management.Services"
+             xmlns:controls="clr-namespace:AcaiPos.Management.Controls"
+             x:Class="AcaiPos.Management.Views.FidelidadePage"
+             x:Name="Pagina"
+             x:DataType="vm:FidelidadeViewModel"
+             BackgroundColor="{StaticResource BgDeep}"
+             Title="Fidelização">
+    <Grid>
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="16">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <Label Text="Fidelização" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource Accent}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Atualizar" Command="{Binding CarregarCommand}" />
+                <Button Grid.Column="2" Text="Voltar" Command="{Binding VoltarCommand}" />
+            </Grid>
+
+            <Border BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Programa" FontSize="18" FontAttributes="Bold" />
+                    <Label Text="Nome" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding Nome}" />
+                    <Label Text="Descrição" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding Descricao}" />
+                    <HorizontalStackLayout Spacing="16">
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding Ativo}" />
+                            <Label Text="Ativo" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding BloquearResgate}" />
+                            <Label Text="Bloquear resgate com o programa desligado" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </HorizontalStackLayout>
+                    <Label Text="Tratamento na nota" Style="{StaticResource MutedLabel}" />
+                    <Picker ItemsSource="{Binding Tratamentos}" SelectedItem="{Binding Tratamento}" />
+                    <Label Text="Percentual" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding Percentual}" Keyboard="Numeric" />
+                    <Label Text="Mínimo da compra" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding MinimoCompra}" Keyboard="Numeric" />
+                    <Label Text="Teto por venda" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding Teto}" Keyboard="Numeric" />
+                    <Label Text="Dias para liberar" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding DiasLiberacao}" Keyboard="Numeric" />
+                    <Label Text="Dias de validade" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding DiasValidade}" Keyboard="Numeric" />
+                    <Label Text="Percentual máximo de resgate" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding PercentualResgate}" Keyboard="Numeric" />
+                    <Label Text="Mínimo para resgatar" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding MinimoResgate}" Keyboard="Numeric" />
+                    <Button Text="Salvar programa" Style="{StaticResource PrimaryButton}" Command="{Binding SalvarCommand}" IsVisible="{Binding PodeGerir}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Carteira" FontSize="18" FontAttributes="Bold" />
+                    <Entry Text="{Binding Termo}" Placeholder="Nome, telefone ou documento" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="Pesquisar" Command="{Binding PesquisarCommand}" />
+                        <Button Text="Listar todos" Command="{Binding ListarTodosCommand}" />
+                    </HorizontalStackLayout>
+                    <CollectionView ItemsSource="{Binding Clientes}" HeightRequest="160">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="svc:ClienteFidelidade">
+                                <Button Text="{Binding Nome}"
+                                        Command="{Binding BindingContext.AbrirCarteiraCommand, Source={x:Reference Pagina}}"
+                                        CommandParameter="{Binding .}" />
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                    <controls:Paginador BindingContext="{Binding GradeClientes}" />
+                    <Label Text="{Binding Carteira}" />
+                    <CollectionView ItemsSource="{Binding Lancamentos}" HeightRequest="180">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="svc:LancamentoFidelidade">
+                                <Label Text="{Binding Resumo}" Margin="0,4" />
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                    <controls:Paginador BindingContext="{Binding GradeExtrato}" />
+                    <Label Text="Ajuste" Style="{StaticResource MutedLabel}" IsVisible="{Binding PodeGerir}" />
+                    <Entry Text="{Binding AjusteValor}" Keyboard="Numeric" IsVisible="{Binding PodeGerir}" />
+                    <Entry Text="{Binding AjusteMotivo}" Placeholder="Motivo do ajuste" IsVisible="{Binding PodeGerir}" />
+                    <Button Text="Lançar ajuste" Command="{Binding AjustarCommand}" IsVisible="{Binding PodeGerir}" HorizontalOptions="Start" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Indicadores dos últimos 30 dias" FontSize="18" FontAttributes="Bold" />
+                    <Label Text="{Binding Relatorio}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label Text="{Binding Mensagem}" TextColor="{StaticResource Warning}" />
+        </VerticalStackLayout>
+    </ScrollView>
+    <controls:ConsultaEmAndamento />
+    </Grid>
+</ContentPage>

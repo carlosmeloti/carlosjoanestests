@@ -26,6 +26,8 @@ public sealed class ProdutoHub
     public decimal SalePrice { get; set; }
     public decimal StockQuantity { get; set; }
     public bool IsActive { get; set; } = true;
+    public string? ImagemVitrine { get; set; }
+    public bool TemImagem => !string.IsNullOrWhiteSpace(ImagemVitrine);
 }
 
 public sealed class FormaHub

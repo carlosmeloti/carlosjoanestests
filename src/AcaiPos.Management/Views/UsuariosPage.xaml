@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:AcaiPos.Management.ViewModels"
              xmlns:svc="clr-namespace:AcaiPos.Management.Services"
+             xmlns:controls="clr-namespace:AcaiPos.Management.Controls"
              x:Class="AcaiPos.Management.Views.UsuariosPage"
              x:Name="Pagina"
              x:DataType="vm:UsuariosViewModel"
@@ -15,21 +16,25 @@
                 StrokeThickness="1"
                 StrokeShape="RoundRectangle 8"
                 Padding="16">
-            <Grid RowDefinitions="Auto,*">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <Grid ColumnDefinitions="*,Auto">
                     <Label Text="Usuários da loja"
                            FontSize="22"
                            FontAttributes="Bold"
                            TextColor="{StaticResource Accent}"
                            VerticalOptions="Center" />
                     <Button Grid.Column="1"
-                            Text="Atualizar"
-                            Command="{Binding CarregarCommand}" />
-                    <Button Grid.Column="2"
                             Text="Voltar"
                             Command="{Binding VoltarCommand}" />
                 </Grid>
-                <CollectionView Grid.Row="1" ItemsSource="{Binding Usuarios}" Margin="0,16,0,0">
+                <controls:BarraPesquisa Grid.Row="1"
+                                        Margin="0,12,0,0"
+                                        Termo="{Binding Termo}"
+                                        Campo="{Binding Campo}"
+                                        DocumentoHabilitado="False"
+                                        PesquisarCommand="{Binding PesquisarCommand}"
+                                        ListarTodosCommand="{Binding ListarTodosCommand}" />
+                <CollectionView Grid.Row="2" ItemsSource="{Binding Usuarios}" Margin="0,12,0,0">
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="svc:UsuarioGestaoItem">
                             <Grid Padding="0,8" ColumnDefinitions="2*,*,*,Auto,Auto">
@@ -44,7 +49,15 @@
                             </Grid>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
+                    <CollectionView.EmptyView>
+                        <Label Text="{Binding BindingContext.Grade.Vazio, Source={x:Reference Pagina}}"
+                               TextColor="{StaticResource TextMuted}"
+                               Margin="0,12" />
+                    </CollectionView.EmptyView>
                 </CollectionView>
+                <controls:Paginador Grid.Row="3"
+                                    Margin="0,12,0,0"
+                                    BindingContext="{Binding Grade}" />
             </Grid>
         </Border>
 
@@ -79,6 +92,7 @@
                 </VerticalStackLayout>
             </ScrollView>
         </Border>
+        <controls:ConsultaEmAndamento Grid.ColumnSpan="2" />
     </Grid>
 
 </ContentPage>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Management.ViewModels"
+             xmlns:svc="clr-namespace:AcaiPos.Management.Services"
+             xmlns:controls="clr-namespace:AcaiPos.Management.Controls"
+             x:Class="AcaiPos.Management.Views.ClientesPage"
+             x:Name="Pagina"
+             x:DataType="vm:ClientesViewModel"
+             BackgroundColor="{StaticResource BgDeep}"
+             Title="Clientes">
+
+    <Grid Padding="24" ColumnDefinitions="*,360" ColumnSpacing="16">
+        <Border BackgroundColor="{StaticResource BgPanel}"
+                Stroke="{StaticResource Stroke}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 8"
+                Padding="16">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="Clientes"
+                           FontSize="22"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource Accent}"
+                           VerticalOptions="Center" />
+                    <Button Grid.Column="1"
+                            Text="Voltar"
+                            Command="{Binding VoltarCommand}" />
+                </Grid>
+                <controls:BarraPesquisa Grid.Row="1"
+                                        Margin="0,12,0,0"
+                                        Termo="{Binding Termo}"
+                                        Campo="{Binding Campo}"
+                                        DocumentoHabilitado="True"
+                                        RotuloDocumento="CPF"
+                                        PesquisarCommand="{Binding PesquisarCommand}"
+                                        ListarTodosCommand="{Binding ListarTodosCommand}" />
+                <CollectionView Grid.Row="2" ItemsSource="{Binding Clientes}" Margin="0,12,0,0">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="svc:ClienteGestao">
+                            <Grid Padding="0,8" ColumnDefinitions="2*,*,*,Auto">
+                                <Label Text="{Binding Nome}" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding Documento}" VerticalOptions="Center" />
+                                <Label Grid.Column="2" Text="{Binding Telefone}" VerticalOptions="Center" />
+                                <Button Grid.Column="3"
+                                        Text="Editar"
+                                        Command="{Binding BindingContext.EditarCommand, Source={x:Reference Pagina}}"
+                                        CommandParameter="{Binding .}" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                    <CollectionView.EmptyView>
+                        <Label Text="{Binding BindingContext.Grade.Vazio, Source={x:Reference Pagina}}"
+                               TextColor="{StaticResource TextMuted}"
+                               Margin="0,12" />
+                    </CollectionView.EmptyView>
+                </CollectionView>
+                <controls:Paginador Grid.Row="3"
+                                    Margin="0,12,0,0"
+                                    BindingContext="{Binding Grade}" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Column="1"
+                BackgroundColor="{StaticResource BgPanel}"
+                Stroke="{StaticResource Stroke}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 8"
+                Padding="16">
+            <ScrollView>
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding TituloEditor}" FontSize="20" FontAttributes="Bold" />
+                    <Button Text="Novo cliente" Command="{Binding NovoCommand}" HorizontalOptions="Start" />
+                    <Label Text="Nome" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding Nome}" />
+                    <Label Text="CPF ou CNPJ" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding Documento}">
+                        <Entry.Behaviors>
+                            <controls:DigitosBehavior />
+                        </Entry.Behaviors>
+                    </Entry>
+                    <Label Text="Telefone" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding Telefone}">
+                        <Entry.Behaviors>
+                            <controls:DigitosBehavior />
+                        </Entry.Behaviors>
+                    </Entry>
+                    <Label Text="Telefone secundário" Style="{StaticResource MutedLabel}" />
+                    <Entry Text="{Binding TelefoneSecundario}">
+                        <Entry.Behaviors>
+                            <controls:DigitosBehavior />
+                        </Entry.Behaviors>
+                    </Entry>
+                    <Label Text="{Binding Mensagem}" TextColor="{StaticResource Warning}" />
+                    <Button Text="Salvar"
+                            Style="{StaticResource PrimaryButton}"
+                            Command="{Binding SalvarCommand}" />
+                </VerticalStackLayout>
+            </ScrollView>
+        </Border>
+        <controls:ConsultaEmAndamento Grid.ColumnSpan="2" />
+    </Grid>
+
+</ContentPage>

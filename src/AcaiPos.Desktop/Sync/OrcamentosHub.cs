@@ -9,11 +9,16 @@ public sealed class OrcamentosHub
 {
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
-    public async Task<IReadOnlyList<OrcamentoRemoto>> AbertosAsync(string endereco, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<OrcamentoRemoto>> AbertosAsync(
+        string endereco,
+        DateTime de,
+        DateTime ate,
+        CancellationToken cancellationToken = default)
     {
         var baseUrl = Normalizar(endereco);
+        var consulta = $"{baseUrl}/api/orcamentos?de={de:yyyy-MM-dd}&ate={ate:yyyy-MM-dd}";
         var lista = await _http.GetFromJsonAsync<List<OrcamentoRemoto>>(
-            $"{baseUrl}/api/orcamentos",
+            consulta,
             JsonLote.Opcoes,
             cancellationToken);
         return lista ?? [];

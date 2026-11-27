@@ -16,3 +16,4 @@ Antes de mudar este fluxo, leia `docs/fluxos/02-sincronizacao-pdv.md`. O hub nã
 - O cursor avança para `DateTime.UtcNow` do PDV, não para o maior `UpdatedAt` do pacote. Resposta nula ou erro de rede não avança.
 - Pessoas: `Cliente` e `Vendedor`, cursores `ClientesLidoEm` e `VendedoresLidoEm`. A `UpdatedAt` mais nova vence a linha inteira.
 - Usuários: `GET /api/usuarios`, cursor `UsuariosLidoEm`. Traz `pinHash`, não senha. O login do caixa continua usuário e PIN no SQLite. Login central com o mesmo username desloca o login local e reescreve `OperatorId`.
+- Fila de saída: venda, caixa, movimento de caixa, movimento de estoque e documento fiscal. Cada um é um `POST /api/lotes`. O XML da NFC-e vai no documento, não na venda. Rejeitada ou sem XML não sai. Contingência autorizada depois, e o cancelamento, sobem de novo no mesmo `Id`.

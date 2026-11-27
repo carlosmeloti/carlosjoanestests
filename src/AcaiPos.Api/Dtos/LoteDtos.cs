@@ -8,6 +8,7 @@ public sealed class LoteRequest
     public List<CaixaLote> Caixas { get; set; } = [];
     public List<MovimentoCaixaLote> MovimentacoesCaixa { get; set; } = [];
     public List<MovimentoEstoqueLote> MovimentacoesEstoque { get; set; } = [];
+    public List<DocumentoFiscalLote> DocumentosFiscais { get; set; } = [];
 }
 
 public sealed class VendaLote
@@ -33,6 +34,10 @@ public sealed class VendaLote
     public string? ClienteNome { get; set; }
     public Guid? VendedorId { get; set; }
     public string? VendedorNome { get; set; }
+    public decimal Comissao { get; set; }
+    public decimal CashbackValor { get; set; }
+    public Guid? CashbackReservaId { get; set; }
+    public TratamentoFiscalCashback? CashbackTratamento { get; set; }
     public DateTime? CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public List<ItemLote> Itens { get; set; } = [];
@@ -96,6 +101,33 @@ public sealed class MovimentoCaixaLote
     public DateTime? CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
+}
+
+public sealed class DocumentoFiscalLote
+{
+    public Guid Id { get; set; }
+    public Guid? SaleId { get; set; }
+    public Guid StoreId { get; set; }
+    public Guid TerminalId { get; set; }
+    public int Modelo { get; set; }
+    public int Serie { get; set; }
+    public int Numero { get; set; }
+    public string? Chave { get; set; }
+    public int TipoEmissao { get; set; }
+    public StatusDocumentoFiscal Status { get; set; }
+    public string? Protocolo { get; set; }
+    public string? ProtocoloCancelamento { get; set; }
+    public string? CStat { get; set; }
+    public string? Motivo { get; set; }
+    public string? QrCode { get; set; }
+    public string? UrlChave { get; set; }
+    public string? Xml { get; set; }
+    public string? XmlEvento { get; set; }
+    public DateTime? EmitidoEm { get; set; }
+    public DateTime? AutorizadoEm { get; set; }
+    public DateTime? CanceladoEm { get; set; }
+    public DateTime? CreatedAt { get; set; }
+    public DateTime? UpdatedAt { get; set; }
 }
 
 public sealed class MovimentoEstoqueLote

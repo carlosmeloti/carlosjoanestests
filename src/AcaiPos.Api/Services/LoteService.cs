@@ -12,20 +12,23 @@ public sealed class LoteService : ILoteService
 {
     private readonly ILoteRepository _lotes;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly CentralDbContext _db;
-    private readonly ILogger<LoteService> _logger;
+        private readonly CentralDbContext _db;
+        private readonly ILogger<LoteService> _logger;
+        private readonly CashbackServico _cashback;
 
-    public LoteService(
-        ILoteRepository lotes,
-        IUnitOfWork unitOfWork,
-        CentralDbContext db,
-        ILogger<LoteService> logger)
-    {
-        _lotes = lotes;
-        _unitOfWork = unitOfWork;
-        _db = db;
-        _logger = logger;
-    }
+        public LoteService(
+            ILoteRepository lotes,
+            IUnitOfWork unitOfWork,
+            CentralDbContext db,
+            ILogger<LoteService> logger,
+            CashbackServico cashback)
+        {
+            _lotes = lotes;
+            _unitOfWork = unitOfWork;
+            _db = db;
+            _logger = logger;
+            _cashback = cashback;
+        }
 
     public async Task<ResultadoLote> ReceberAsync(
         Guid terminalId,
@@ -48,7 +51,8 @@ public sealed class LoteService : ILoteService
             {
                 foreach (var venda in lote.Vendas)
                 {
-                    await UpsertVendaAsync(venda, cancellationToken);
+                    var gravada = await UpsertVendaAsync(venda, cancellationToken);
+                    await _cashback.ConciliarVendaAsync(gravada, cancellationToken);
                     aceitos.Add(new ItemAceito(nameof(SyncAggregateType.Sale), venda.Id));
                 }
 
@@ -69,6 +73,12 @@ public sealed class LoteService : ILoteService
                     await UpsertEstoqueAsync(storeId, movimento, cancellationToken);
                     aceitos.Add(new ItemAceito(nameof(SyncAggregateType.StockMovement), movimento.Id));
                 }
+
+                foreach (var documento in lote.DocumentosFiscais)
+                {
+                    await UpsertDocumentoAsync(documento, cancellationToken);
+                    aceitos.Add(new ItemAceito(nameof(SyncAggregateType.DocumentoFiscal), documento.Id));
+                }
             }, cancellationToken);
 
             foreach (var item in aceitos)
@@ -87,7 +97,7 @@ public sealed class LoteService : ILoteService
         }
     }
 
-    private async Task UpsertVendaAsync(VendaLote venda, CancellationToken cancellationToken)
+    private async Task<Sale> UpsertVendaAsync(VendaLote venda, CancellationToken cancellationToken)
     {
         var agora = DateTime.UtcNow;
         var itens = venda.Itens.Select(item => SaleItem.Restaurar(
@@ -115,7 +125,7 @@ public sealed class LoteService : ILoteService
         var existente = await _lotes.ObterVendaAsync(venda.Id, cancellationToken);
         if (existente is null)
         {
-            _lotes.Adicionar(Sale.Restaurar(
+            var criada = Sale.Restaurar(
                 venda.Id,
                 venda.CashRegisterId,
                 venda.TerminalId,
@@ -140,8 +150,13 @@ public sealed class LoteService : ILoteService
                 venda.ClienteId,
                 venda.ClienteNome,
                 venda.VendedorId,
-                venda.VendedorNome));
-            return;
+                venda.VendedorNome,
+                venda.Comissao,
+                venda.CashbackValor,
+                venda.CashbackReservaId,
+                venda.CashbackTratamento);
+            _lotes.Adicionar(criada);
+            return criada;
         }
 
         existente.AplicarEspelho(
@@ -168,7 +183,12 @@ public sealed class LoteService : ILoteService
             venda.ClienteId,
             venda.ClienteNome,
             venda.VendedorId,
-            venda.VendedorNome);
+            venda.VendedorNome,
+            venda.Comissao,
+            venda.CashbackValor,
+            venda.CashbackReservaId,
+            venda.CashbackTratamento);
+        return existente;
     }
 
     private async Task UpsertCaixaAsync(CaixaLote caixa, CancellationToken cancellationToken)
@@ -293,6 +313,75 @@ public sealed class LoteService : ILoteService
             movimento.MovimentoManualId);
     }
 
+    private async Task UpsertDocumentoAsync(DocumentoFiscalLote documento, CancellationToken cancellationToken)
+    {
+        var agora = DateTime.UtcNow;
+        var emitidoEm = documento.EmitidoEm ?? agora;
+        var criadoEm = documento.CreatedAt ?? agora;
+        var atualizadoEm = documento.UpdatedAt ?? agora;
+        var existente = await _lotes.ObterDocumentoAsync(documento.Id, cancellationToken);
+        if (existente is not null && _db.Entry(existente).Property<Guid>("StoreId").CurrentValue != documento.StoreId)
+            throw new DomainException("Lote de outra loja.");
+
+        if (existente is null)
+        {
+            var criado = DocumentoFiscal.Restaurar(
+                documento.Id,
+                documento.SaleId,
+                documento.Modelo,
+                documento.Serie,
+                documento.Numero,
+                documento.Chave,
+                documento.TipoEmissao,
+                documento.Status,
+                documento.Protocolo,
+                documento.CStat,
+                documento.Motivo,
+                documento.QrCode,
+                documento.UrlChave,
+                documento.Xml ?? string.Empty,
+                documento.ProtocoloCancelamento,
+                documento.XmlEvento,
+                emitidoEm,
+                documento.AutorizadoEm,
+                documento.CanceladoEm,
+                criadoEm,
+                atualizadoEm);
+            _lotes.Adicionar(criado);
+            MarcarLoja(criado, documento.StoreId, documento.TerminalId);
+            return;
+        }
+
+        existente.AplicarEspelho(
+            documento.SaleId,
+            documento.Modelo,
+            documento.Serie,
+            documento.Numero,
+            documento.Chave,
+            documento.TipoEmissao,
+            documento.Status,
+            documento.Protocolo,
+            documento.CStat,
+            documento.Motivo,
+            documento.QrCode,
+            documento.UrlChave,
+            documento.Xml ?? string.Empty,
+            documento.ProtocoloCancelamento,
+            documento.XmlEvento,
+            emitidoEm,
+            documento.AutorizadoEm,
+            documento.CanceladoEm,
+            criadoEm,
+            atualizadoEm);
+        MarcarLoja(existente, documento.StoreId, documento.TerminalId);
+    }
+
+    private void MarcarLoja(DocumentoFiscal documento, Guid storeId, Guid terminalId)
+    {
+        _db.Entry(documento).Property("StoreId").CurrentValue = storeId;
+        _db.Entry(documento).Property("TerminalId").CurrentValue = terminalId;
+    }
+
     private async Task SomarDeltaDoProdutoAsync(
         Guid storeId,
         Guid productId,
@@ -302,10 +391,10 @@ public sealed class LoteService : ILoteService
         if (delta == 0 || productId == Guid.Empty)
             return;
 
-        var produto = await _db.Products.FirstOrDefaultAsync(
-            item => item.Id == productId && EF.Property<Guid>(item, "LojaId") == storeId,
+        var saldo = await _db.SaldosLoja.FirstOrDefaultAsync(
+            item => item.ProductId == productId && item.LojaId == storeId,
             cancellationToken);
-        produto?.AplicarDeltaEspelho(delta);
+        saldo?.Somar(delta, DateTime.UtcNow);
     }
 
     private static string? Validar(LoteRequest lote, Guid terminalId, Guid storeId)
@@ -313,7 +402,8 @@ public sealed class LoteService : ILoteService
         if (lote.Vendas.Count == 0
             && lote.Caixas.Count == 0
             && lote.MovimentacoesCaixa.Count == 0
-            && lote.MovimentacoesEstoque.Count == 0)
+            && lote.MovimentacoesEstoque.Count == 0
+            && lote.DocumentosFiscais.Count == 0)
             return "Lote vazio.";
 
         if (IdsRepetidos(lote))
@@ -339,6 +429,16 @@ public sealed class LoteService : ILoteService
         {
             if (movimento.TerminalId != terminalId)
                 return "Lote de outra loja.";
+        }
+
+        foreach (var documento in lote.DocumentosFiscais)
+        {
+            if (documento.StoreId != storeId || documento.TerminalId != terminalId)
+                return "Lote de outra loja.";
+            if (string.IsNullOrWhiteSpace(documento.Xml))
+                return "Documento fiscal exige o XML.";
+            if (documento.Status == StatusDocumentoFiscal.Rejeitada)
+                return "Documento fiscal rejeitado não entra no lote.";
         }
 
         return null;
@@ -397,7 +497,8 @@ public sealed class LoteService : ILoteService
         return Repete(lote.Vendas.Select(item => item.Id))
             || Repete(lote.Caixas.Select(item => item.Id))
             || Repete(lote.MovimentacoesCaixa.Select(item => item.Id))
-            || Repete(lote.MovimentacoesEstoque.Select(item => item.Id));
+            || Repete(lote.MovimentacoesEstoque.Select(item => item.Id))
+            || Repete(lote.DocumentosFiscais.Select(item => item.Id));
     }
 
     private static bool Repete(IEnumerable<Guid> ids)

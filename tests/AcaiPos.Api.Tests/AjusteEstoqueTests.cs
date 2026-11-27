@@ -77,6 +77,45 @@ public class AjusteEstoqueTests
         Assert.Equal(-5m, cenario.Db.Products.Single(item => item.Id == cenario.ProdutoId).StockQuantity);
     }
 
+    [Fact]
+    public async Task Consulta_Lista_A_Entrada_E_Omite_A_Zeragem()
+    {
+        await using var cenario = await CenarioAsync(-5m);
+        await cenario.Servico.AjustarEstoqueAsync(cenario.Pedido(StockMovementType.Entry, 2m, zerar: true, "Compra", "Nota"));
+
+        var hoje = DateTime.Today;
+        var entradas = await cenario.Servico.ConsultarAjustesAsync(hoje, hoje, StockMovementType.Entry);
+        var saidas = await cenario.Servico.ConsultarAjustesAsync(hoje, hoje, StockMovementType.Exit);
+
+        var consulta = Assert.Single(entradas);
+        Assert.Empty(saidas);
+        Assert.Equal("Compra", consulta.Motivo);
+        Assert.Equal("Nota", consulta.Observacao);
+        Assert.Equal(1, consulta.QuantidadeItens);
+
+        var relatorio = await cenario.Servico.ObterAjusteAsync(consulta.Id);
+        Assert.NotNull(relatorio);
+        Assert.Equal(StockMovementType.Entry, relatorio.Tipo);
+        var item = Assert.Single(relatorio.Itens);
+        Assert.Equal(2m, item.Quantidade);
+        Assert.StartsWith("Açaí", item.Nome);
+
+        var semDetalhe = new AjusteEstoqueImpressao(
+            "01",
+            "Loja",
+            relatorio with { Observacao = null },
+            new DateTime(2026, 11, 10, 12, 0, 0));
+        var texto = new AcaiPos.Application.Tickets.AjusteEstoqueTextFormatter().Format(semDetalhe);
+        Assert.Contains("ENTRADA", texto);
+        Assert.Contains("Compra", texto);
+        Assert.DoesNotContain("Detalhes", texto);
+
+        var comDetalhe = new AcaiPos.Application.Tickets.AjusteEstoqueTextFormatter().Format(
+            semDetalhe with { Relatorio = relatorio });
+        Assert.Contains("Detalhes", comDetalhe);
+        Assert.Contains("Nota", comDetalhe);
+    }
+
     private static async Task<Cenario> CenarioAsync(decimal saldo)
     {
         var caminho = Path.Combine(Path.GetTempPath(), $"acaipos-ajuste-{Guid.NewGuid():N}.db");

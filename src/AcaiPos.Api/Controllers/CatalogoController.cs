@@ -72,6 +72,23 @@ public sealed class CatalogoController : ControllerBase
     }
 
     [Authorize(Policy = Politicas.Terminal)]
+    [HttpPost("imagens")]
+    [EndpointSummary("Grava as fotos de um produto quando o conjunto é mais recente que o da central.")]
+    public async Task<IActionResult> Imagens(ImagensProdutoCatalogo pedido, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var imagens = await _service.AplicarImagensAsync(LojaDoToken(), pedido, cancellationToken);
+            return Ok(imagens);
+        }
+        catch (Exception ex) when (ex is RecusaApiException or DomainException)
+        {
+            var recusa = ex as RecusaApiException;
+            return StatusCode(recusa?.StatusCode ?? StatusCodes.Status400BadRequest, new { mensagem = ex.Message });
+        }
+    }
+
+    [Authorize(Policy = Politicas.Terminal)]
     [HttpPost("precos")]
     [EndpointSummary("Grava só o preço de venda quando ele é mais recente que o da central.")]
     public async Task<IActionResult> Preco(PrecoCatalogo pedido, CancellationToken cancellationToken)

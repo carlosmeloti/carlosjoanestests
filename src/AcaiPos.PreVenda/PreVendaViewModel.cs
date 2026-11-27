@@ -90,7 +90,7 @@ public sealed partial class PreVendaViewModel : ObservableObject
         CancelDiscountEditCommand = new RelayCommand(p => CancelarDesconto(p as LinhaCarrinho));
         DiscountMoneyModeCommand = new RelayCommand(p => DefinirModoDesconto(p as LinhaCarrinho, false));
         DiscountPercentModeCommand = new RelayCommand(p => DefinirModoDesconto(p as LinhaCarrinho, true));
-        ClearCartCommand = new RelayCommand(_ => LimparCarrinho(), _ => Cart.Count > 0);
+        ClearCartCommand = new RelayCommand(_ => LimparCarrinho(), _ => Cart.Count > 0 || _clienteId is not null || _vendedorId is not null);
         AbrirClienteCommand = new RelayCommand(_ => Pessoas.AbrirCliente());
         AbrirVendedorCommand = new RelayCommand(_ => Pessoas.AbrirVendedor());
         FinalizarCommand = new RelayCommand(_ => AbrirFechamento(), _ => Cart.Count > 0);
@@ -118,6 +118,11 @@ public sealed partial class PreVendaViewModel : ObservableObject
         LimparFiltrosPedidoCommand = new RelayCommand(_ => LimparFiltrosPedido());
         FecharDetalhePedidoCommand = new RelayCommand(_ => PedidoSelecionado = null);
         DetalhePedidoCommand = new RelayCommand(p => AbrirDetalhePedido(p as LinhaPedidoPreVenda));
+        AlterarPedidoCommand = new RelayCommand(
+            p => AlterarPedido(p as LinhaPedidoPreVenda),
+            p => p is LinhaPedidoPreVenda linha ? linha.PodeAlterar : PedidoSelecionado is { PodeAlterar: true });
+        GravarAlteracoesPedidoCommand = new RelayCommand(async _ => await GravarAlteracoesPedidoAsync(), _ => _pedidoEmAlteracao is not null && Cart.Count > 0);
+        CancelarAlteracaoPedidoCommand = new RelayCommand(async _ => await CancelarAlteracaoPedidoAsync(), _ => _pedidoEmAlteracao is not null);
         InformarFormaPedidoCommand = new RelayCommand(async _ => await InformarFormaPedidoAsync(), _ => PedidoSelecionado is not null);
         CancelarFechamentoCommand = new RelayCommand(_ => FechamentoAberto = false);
         ImprimirCommand = new RelayCommand(_ => Imprimir(CupomTexto));
@@ -130,11 +135,7 @@ public sealed partial class PreVendaViewModel : ObservableObject
             CupomTexto = OrcamentoTexto.Montar(CotacaoSelecionada.Origem);
             CupomAberto = true;
         }, _ => CotacaoSelecionada is not null);
-        _pedidosRelogio.Tick += async (_, _) =>
-        {
-            if (Tela == "Orders")
-                await CarregarPedidosAsync();
-        };
+        _pedidosRelogio.Tick += async (_, _) => await CarregarPedidosAsync();
         AtualizarTrilha();
     }
 
@@ -193,6 +194,9 @@ public sealed partial class PreVendaViewModel : ObservableObject
     public RelayCommand LimparFiltrosPedidoCommand { get; }
     public RelayCommand FecharDetalhePedidoCommand { get; }
     public RelayCommand DetalhePedidoCommand { get; }
+    public RelayCommand AlterarPedidoCommand { get; }
+    public RelayCommand GravarAlteracoesPedidoCommand { get; }
+    public RelayCommand CancelarAlteracaoPedidoCommand { get; }
     public RelayCommand CancelarPedidoCommand { get; }
     public RelayCommand InformarFormaPedidoCommand { get; }
     public RelayCommand CancelarFechamentoCommand { get; }
@@ -281,10 +285,8 @@ public sealed partial class PreVendaViewModel : ObservableObject
             RaisePropertyChanged(nameof(QuotesScreenVisibility));
             RaisePropertyChanged(nameof(OrdersScreenVisibility));
             RaisePropertyChanged(nameof(SettingsScreenVisibility));
-            if (value == "Orders")
+            if (value == "Orders" && !_pedidosRelogio.IsEnabled)
                 _pedidosRelogio.Start();
-            else
-                _pedidosRelogio.Stop();
         }
     }
 
@@ -384,6 +386,69 @@ public sealed partial class PreVendaViewModel : ObservableObject
         }
     }
 
+    public IReadOnlyList<int> OpcoesBlocosPorLinha { get; } = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    public bool FotoEsquerda
+    {
+        get => _ajustes.LerPosicao() == PosicaoFotoBloco.Esquerda;
+        set
+        {
+            if (value)
+                DefinirPosicaoFoto(PosicaoFotoBloco.Esquerda);
+        }
+    }
+
+    public bool FotoAcima
+    {
+        get => _ajustes.LerPosicao() == PosicaoFotoBloco.Acima;
+        set
+        {
+            if (value)
+                DefinirPosicaoFoto(PosicaoFotoBloco.Acima);
+        }
+    }
+
+    public bool FotoDireita
+    {
+        get => _ajustes.LerPosicao() == PosicaoFotoBloco.Direita;
+        set
+        {
+            if (value)
+                DefinirPosicaoFoto(PosicaoFotoBloco.Direita);
+        }
+    }
+
+    public int BlocosPorLinha
+    {
+        get => _ajustes.BlocosPorLinha is < 1 or > 8 ? 4 : _ajustes.BlocosPorLinha;
+        set
+        {
+            var colunas = value is < 1 or > 8 ? 4 : value;
+            if (_ajustes.BlocosPorLinha == colunas)
+                return;
+            _ajustes.BlocosPorLinha = colunas;
+            _ajustes.Gravar();
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(BlocoAlto));
+        }
+    }
+
+    public bool BlocoAlto =>
+        BlocosPorLinha == 1 && _ajustes.LerPosicao() is PosicaoFotoBloco.Esquerda or PosicaoFotoBloco.Direita;
+
+    private void DefinirPosicaoFoto(PosicaoFotoBloco posicao)
+    {
+        if (_ajustes.LerPosicao() == posicao && _ajustes.PosicaoFoto is not null)
+            return;
+
+        _ajustes.GravarPosicao(posicao);
+        _ajustes.Gravar();
+        RaisePropertyChanged(nameof(FotoEsquerda));
+        RaisePropertyChanged(nameof(FotoAcima));
+        RaisePropertyChanged(nameof(FotoDireita));
+        RaisePropertyChanged(nameof(BlocoAlto));
+    }
+
     public bool ExibirListaCompleta
     {
         get => _ajustes.ExibirListaCompleta;
@@ -436,6 +501,19 @@ public sealed partial class PreVendaViewModel : ObservableObject
             if (_ajustes.ExibirFormaPagamento == value)
                 return;
             _ajustes.ExibirFormaPagamento = value;
+            _ajustes.Gravar();
+            RaisePropertyChanged();
+        }
+    }
+
+    public bool CarrinhoEmGrade
+    {
+        get => _ajustes.CarrinhoEmGrade;
+        set
+        {
+            if (_ajustes.CarrinhoEmGrade == value)
+                return;
+            _ajustes.CarrinhoEmGrade = value;
             _ajustes.Gravar();
             RaisePropertyChanged();
         }
@@ -508,6 +586,8 @@ public sealed partial class PreVendaViewModel : ObservableObject
             _vendedorNome = nome;
             RaisePropertyChanged(nameof(VendedorBotao));
         }
+
+        ClearCartCommand.RaiseCanExecuteChanged();
     }
 
     public async Task<PessoaRemota> GravarClienteAsync(PessoaRemota pedido)
@@ -547,6 +627,8 @@ public sealed partial class PreVendaViewModel : ObservableObject
             IsAuthenticated = true;
             Tela = "Sale";
             await CarregarTudoAsync();
+            if (!_pedidosRelogio.IsEnabled)
+                _pedidosRelogio.Start();
             StatusMessage = "Catálogo pronto.";
         }
         catch (Exception ex)
@@ -557,6 +639,7 @@ public sealed partial class PreVendaViewModel : ObservableObject
 
     private void Sair()
     {
+        _pedidosRelogio.Stop();
         IsAuthenticated = false;
         _permissoes.Clear();
         LimparCarrinho();
@@ -1017,6 +1100,10 @@ public sealed partial class PreVendaViewModel : ObservableObject
     {
         Cart.Clear();
         _orcamentoId = null;
+        _pedidoEmAlteracao = null;
+        _descontoExtraPedido = 0;
+        _acrescimoPedido = 0;
+        NotificarAlteracaoPedido();
         _clienteId = null;
         _clienteNome = null;
         _vendedorId = null;
@@ -1041,6 +1128,7 @@ public sealed partial class PreVendaViewModel : ObservableObject
         ClearCartCommand.RaiseCanExecuteChanged();
         FinalizarCommand.RaiseCanExecuteChanged();
         GravarPedidoCommand.RaiseCanExecuteChanged();
+        GravarAlteracoesPedidoCommand.RaiseCanExecuteChanged();
     }
 
     private void AbrirFechamento()

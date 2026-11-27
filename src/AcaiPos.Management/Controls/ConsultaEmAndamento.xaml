@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="AcaiPos.Management.Controls.ConsultaEmAndamento"
+             IsVisible="{Binding Ocupado}"
+             HorizontalOptions="Fill"
+             VerticalOptions="Fill"
+             InputTransparent="False">
+    <Grid BackgroundColor="#B30F1419">
+        <Border BackgroundColor="{StaticResource BgElevated}"
+                Stroke="{StaticResource Stroke}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 8"
+                Padding="28,22"
+                HorizontalOptions="Center"
+                VerticalOptions="Center">
+            <VerticalStackLayout Spacing="12" HorizontalOptions="Center">
+                <ActivityIndicator IsRunning="{Binding Ocupado}"
+                                   Color="{StaticResource Accent}"
+                                   WidthRequest="36"
+                                   HeightRequest="36" />
+                <Label Text="Consultando..."
+                       HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentView>

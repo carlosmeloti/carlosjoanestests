@@ -4,25 +4,25 @@ overview: A API central confirma o pedido e o hub desce na hora. O cliente escol
 todos:
   - id: canal-docs
     content: Adicionar CanalPedido.WhatsApp e atualizar 03-pedidos, a regra acai-pos e um doc curto docs/integracoes/whatsapp.md, com forma pretendida e PIX agora ou no ato
-    status: pending
+    status: completed
   - id: caixa-entrada
-    content: "Na AcaiPos.Api, persistir mensagem e pedido WhatsApp no MySQL, com preço do catálogo, idempotência e consulta da loja pelo token do hub"
-    status: pending
+    content: Na AcaiPos.Api, persistir mensagem e pedido WhatsApp no MySQL, com preço do catálogo, idempotência e consulta da loja pelo token do hub
+    status: completed
   - id: pix
     content: Cobrança PIX só quando a forma escolhida for PIX, na confirmação ou no ato, com webhook que marca a cobrança sem segurar o pedido e txid na venda quando o PIX tiver caído
-    status: pending
+    status: completed
   - id: cardapio
     content: Página pública /cardapio/{lojaId} com produtos, adicional, entrega ou retirada, e a lista de formas habilitadas da loja vinda do MySQL
-    status: pending
+    status: completed
   - id: robo
     content: Webhook da Cloud API, vínculo phone_number_id→loja, conversa que oferece as formas da loja e envia o QR só quando a forma for PIX agora
-    status: pending
+    status: completed
   - id: descida
     content: O hub puxa todo pedido confirmado e a atualização do PIX, e devolve status; a API central envia o WhatsApp
-    status: pending
+    status: completed
   - id: grade
     content: Filtro WhatsApp no PDV e na pré-venda, contagem de Recebido, a forma pretendida na coluna e o aviso de levar maquineta na entrega com cartão
-    status: pending
+    status: completed
 isProject: false
 ---
 

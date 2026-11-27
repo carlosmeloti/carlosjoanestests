@@ -39,4 +39,10 @@ public sealed class LoteRepository : ILoteRepository
 
     public void Adicionar(StockMovement movimento)
         => _db.Add(movimento);
+
+    public Task<DocumentoFiscal?> ObterDocumentoAsync(Guid id, CancellationToken cancellationToken)
+        => _db.DocumentosFiscais.FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+    public void Adicionar(DocumentoFiscal documento)
+        => _db.Add(documento);
 }

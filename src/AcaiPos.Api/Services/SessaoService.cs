@@ -73,13 +73,19 @@ public sealed class SessaoService
             .ToList();
         if (permitidos.Count == 0)
             return invalido;
-        if (permitidos.Count > 1)
-            return new ResultadoSessao(null, "Usuário vinculado a mais de uma loja.", StatusCodes.Status400BadRequest);
+
+        var lojas = permitidos.Select(item => item.LojaId).ToList();
+        var lojaId = await _db.Stores
+            .Where(item => lojas.Contains(item.Id))
+            .OrderBy(item => item.CreatedAt)
+            .Select(item => item.Id)
+            .FirstAsync(cancellationToken);
+        var escolhido = permitidos.First(item => item.LojaId == lojaId);
 
         _db.Entry(usuario).Property("FalhasAcesso").CurrentValue = 0;
         _db.Entry(usuario).Property("BloqueadoAte").CurrentValue = null;
         await _db.SaveChangesAsync(cancellationToken);
-        return new ResultadoSessao(Emitir(usuario, permitidos[0]), null, StatusCodes.Status200OK);
+        return new ResultadoSessao(Emitir(usuario, escolhido), null, StatusCodes.Status200OK);
     }
 
     private SessaoResponse Emitir(User usuario, VinculoLoja vinculo)

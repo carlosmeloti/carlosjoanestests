@@ -13,6 +13,14 @@ public enum PeriodoPainel
     TrintaDias
 }
 
+public enum IndiceVendedor
+{
+    Comissao,
+    Vendas,
+    Produtos,
+    Ticket
+}
+
 public sealed record PontoDesempenho(string Rotulo, decimal Valor, string? Complemento = null);
 
 public sealed record FatiaDesempenho(string Nome, decimal Valor);
@@ -20,6 +28,13 @@ public sealed record FatiaDesempenho(string Nome, decimal Valor);
 public sealed record ProdutoDesempenho(string Nome, decimal Faturamento, decimal Quantidade);
 
 public sealed record OperadorDesempenho(string Nome, int Vendas, decimal Total);
+
+public sealed record VendedorDesempenho(
+    string Nome,
+    decimal Comissao,
+    decimal Vendas,
+    decimal Quantidade,
+    decimal TicketMedio);
 
 public sealed record PainelDesempenho(
     decimal Faturamento,
@@ -32,7 +47,8 @@ public sealed record PainelDesempenho(
     IReadOnlyList<PontoDesempenho> Serie,
     IReadOnlyList<FatiaDesempenho> Formas,
     IReadOnlyList<ProdutoDesempenho> Produtos,
-    IReadOnlyList<OperadorDesempenho> Operadores);
+    IReadOnlyList<OperadorDesempenho> Operadores,
+    IReadOnlyList<VendedorDesempenho> Vendedores);
 
 /// <summary>
 /// Lê o desempenho do terminal autenticado no SQLite do caixa.
@@ -129,6 +145,27 @@ public sealed class DashboardService
             .Take(5)
             .ToList();
 
+        var quantidadePorVenda = itens
+            .GroupBy(i => i.SaleId)
+            .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+        var vendedores = concluidas
+            .Where(s => s.VendedorId is Guid id && id != Guid.Empty)
+            .GroupBy(s => s.VendedorId!.Value)
+            .Select(g =>
+            {
+                var total = g.Sum(s => s.Total);
+                var nome = g.OrderByDescending(s => s.SoldAt)
+                    .Select(s => s.VendedorNome)
+                    .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? "—";
+                return new VendedorDesempenho(
+                    nome,
+                    g.Sum(s => s.Comissao),
+                    total,
+                    g.Sum(s => quantidadePorVenda.GetValueOrDefault(s.Id)),
+                    decimal.Round(total / g.Count(), 2));
+            })
+            .ToList();
+
         return Task.FromResult(new PainelDesempenho(
             faturamento,
             concluidas.Count,
@@ -140,7 +177,8 @@ public sealed class DashboardService
             serie,
             formas,
             produtos,
-            operadores));
+            operadores,
+            vendedores));
     }
 
     private static List<PontoDesempenho> PorHora(List<Sale> vendas)

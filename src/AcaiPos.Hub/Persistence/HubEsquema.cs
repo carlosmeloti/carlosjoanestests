@@ -13,6 +13,7 @@ internal static class HubEsquema
 
         await ColunaAsync(connection, "Produtos", "Barcode", "TEXT NULL", cancellationToken);
         await ColunaAsync(connection, "Produtos", "CategoryIdsJson", "TEXT NULL", cancellationToken);
+        await ColunaAsync(connection, "Produtos", "ImagemVitrine", "TEXT NULL", cancellationToken);
         await ColunaAsync(connection, "Pessoas", "Telefone", "TEXT NULL", cancellationToken);
         await ColunaAsync(connection, "Pessoas", "TelefoneSecundario", "TEXT NULL", cancellationToken);
         await ColunaAsync(connection, "Pessoas", "Foto", "BLOB NULL", cancellationToken);
@@ -81,6 +82,35 @@ internal static class HubEsquema
                 "MotivoCancelamento" TEXT NULL,
                 "CriadoEm" TEXT NOT NULL,
                 "UpdatedAt" TEXT NOT NULL
+            );
+            """, cancellationToken);
+        await ColunaAsync(connection, "Pedidos", "LevaMaquineta", "INTEGER NOT NULL DEFAULT 0", cancellationToken);
+        await ColunaAsync(connection, "Pedidos", "MomentoPix", "INTEGER NOT NULL DEFAULT 0", cancellationToken);
+        await ColunaAsync(connection, "Pedidos", "CobrancaPix", "INTEGER NOT NULL DEFAULT 0", cancellationToken);
+        await ColunaAsync(connection, "Pedidos", "ReferenciaPix", "TEXT NULL", cancellationToken);
+        await ColunaAsync(connection, "Pedidos", "FinalizadoEm", "TEXT NULL", cancellationToken);
+        await ExecutarAsync(connection, """
+            CREATE TABLE IF NOT EXISTS "PessoaEnderecos" (
+                "Id" TEXT NOT NULL CONSTRAINT "PK_PessoaEnderecos" PRIMARY KEY,
+                "PessoaId" TEXT NOT NULL,
+                "Apelido" TEXT NULL,
+                "Logradouro" TEXT NOT NULL,
+                "Numero" TEXT NOT NULL,
+                "Complemento" TEXT NULL,
+                "Bairro" TEXT NOT NULL,
+                "Cidade" TEXT NOT NULL,
+                "Uf" TEXT NOT NULL,
+                "Cep" TEXT NOT NULL,
+                "Ibge" TEXT NULL,
+                "Entrega" INTEGER NOT NULL
+            );
+            """, cancellationToken);
+        await ExecutarAsync(connection, """CREATE INDEX IF NOT EXISTS "IX_PessoaEnderecos_PessoaId" ON "PessoaEnderecos" ("PessoaId");""", cancellationToken);
+        await ColunaAsync(connection, "PessoaEnderecos", "Ibge", "TEXT NULL", cancellationToken);
+        await ExecutarAsync(connection, """
+            CREATE TABLE IF NOT EXISTS "AjustePedido" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_AjustePedido" PRIMARY KEY,
+                "AlteracaoApartirDe" INTEGER NULL
             );
             """, cancellationToken);
         await ExecutarAsync(connection, """

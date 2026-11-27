@@ -16,6 +16,9 @@ public partial class AlphaKeypadView : UserControl
         TopRow.SizeChanged += (_, _) => MatchKeyWidth();
     }
 
+    public void SetAllowDigits(bool allow)
+        => DigitRow.Visibility = allow ? Visibility.Visible : Visibility.Collapsed;
+
     public void SetUppercase(bool uppercase)
     {
         if (_uppercase == uppercase)

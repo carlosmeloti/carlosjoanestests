@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Management.ViewModels"
+             xmlns:printing="clr-namespace:AcaiPos.Management.Printing"
+             xmlns:services="clr-namespace:AcaiPos.Management.Services"
+             x:Class="AcaiPos.Management.Views.ImpressaoEtiquetaPage"
+             x:DataType="vm:ImpressaoEtiquetaViewModel"
+             BackgroundColor="{StaticResource BgDeep}"
+             Title="Impressão de etiquetas">
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label Text="Impressão de etiquetas" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource Accent}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Voltar" Command="{Binding VoltarCommand}" />
+            </Grid>
+
+            <Border BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="A quantidade é de etiquetas. As colunas do modelo colocam várias na mesma fileira."
+                           TextColor="{StaticResource TextMuted}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="Modelo" Style="{StaticResource MutedLabel}" />
+                            <Picker ItemsSource="{Binding Modelos}"
+                                    ItemDisplayBinding="{Binding Nome}"
+                                    SelectedItem="{Binding ModeloSelecionado}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="6">
+                            <Label Text="Impressora" Style="{StaticResource MutedLabel}" />
+                            <Picker ItemsSource="{Binding Impressoras}" SelectedItem="{Binding ImpressoraSelecionada}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <Label Text="Avanço" Style="{StaticResource MutedLabel}" />
+                    <HorizontalStackLayout Spacing="16" RadioButtonGroup.GroupName="avancoEtiqueta" RadioButtonGroup.SelectedValue="{Binding Avanco}">
+                        <RadioButton Content="Etiqueta com intervalo" Value="{x:Static printing:AvancoImpressora.Etiqueta}" />
+                        <RadioButton Content="Bobina de recibo" Value="{x:Static printing:AvancoImpressora.Bobina}" />
+                    </HorizontalStackLayout>
+                    <Label Text="Na etiqueta, cada fileira é uma página com a altura da face. O intervalo e o sensor ficam na impressora. Na bobina, o vão do modelo separa as fileiras na tira."
+                           TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Produtos" FontSize="16" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry Text="{Binding Termo}" Placeholder="Termo da pesquisa" />
+                        <Button Grid.Column="1" Text="Buscar" Command="{Binding BuscarCommand}" />
+                    </Grid>
+                    <HorizontalStackLayout Spacing="16" RadioButtonGroup.GroupName="criterioEtiqueta" RadioButtonGroup.SelectedValue="{Binding Criterio}">
+                        <RadioButton Content="Nome" Value="{x:Static vm:CriterioBuscaEtiqueta.Nome}" />
+                        <RadioButton Content="SKU" Value="{x:Static vm:CriterioBuscaEtiqueta.Sku}" />
+                        <RadioButton Content="Código" Value="{x:Static vm:CriterioBuscaEtiqueta.Codigo}" />
+                    </HorizontalStackLayout>
+
+                    <Grid ColumnDefinitions="2.2*,*,*,*,Auto,Auto" ColumnSpacing="8" Padding="4,8">
+                        <Label Text="Nome" Style="{StaticResource MutedLabel}" />
+                        <Label Grid.Column="1" Text="SKU" Style="{StaticResource MutedLabel}" />
+                        <Label Grid.Column="2" Text="Código" Style="{StaticResource MutedLabel}" />
+                        <Label Grid.Column="3" Text="Preço" Style="{StaticResource MutedLabel}" />
+                        <Label Grid.Column="4" Text="Unidade" Style="{StaticResource MutedLabel}" />
+                    </Grid>
+                    <CollectionView ItemsSource="{Binding Resultados}" HeightRequest="220" SelectionMode="None">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="services:ProdutoGestao">
+                                <Grid ColumnDefinitions="2.2*,*,*,*,Auto,Auto" ColumnSpacing="8" Padding="4,6">
+                                    <Label Text="{Binding Name}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                    <Label Grid.Column="1" Text="{Binding Sku}" VerticalOptions="Center" />
+                                    <Label Grid.Column="2" Text="{Binding Barcode}" VerticalOptions="Center" />
+                                    <Label Grid.Column="3" Text="{Binding SalePrice, StringFormat='{0:C}'}" VerticalOptions="Center" />
+                                    <Label Grid.Column="4" Text="{Binding UnitOfMeasure}" VerticalOptions="Center" />
+                                    <Button Grid.Column="5" Text="Adicionar"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ImpressaoEtiquetaViewModel}}, Path=IncluirCommand}"
+                                            CommandParameter="{Binding}" />
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                    <Label Text="Nenhum produto encontrado." TextColor="{StaticResource TextMuted}" IsVisible="{Binding SemResultado}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="16">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Etiquetas a imprimir" FontSize="16" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="2*,*,120,Auto" ColumnSpacing="8" Padding="4,8">
+                        <Label Text="Produto" Style="{StaticResource MutedLabel}" />
+                        <Label Grid.Column="1" Text="SKU" Style="{StaticResource MutedLabel}" />
+                        <Label Grid.Column="2" Text="Quantidade" Style="{StaticResource MutedLabel}" />
+                    </Grid>
+                    <CollectionView ItemsSource="{Binding Fila}" HeightRequest="180" SelectionMode="None">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LinhaImpressao">
+                                <Grid ColumnDefinitions="2*,*,120,Auto" ColumnSpacing="8" Padding="4,4">
+                                    <Label Text="{Binding Nome}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                    <Label Grid.Column="1" Text="{Binding Sku}" VerticalOptions="Center" />
+                                    <Entry Grid.Column="2" Text="{Binding Quantidade}" Keyboard="Numeric" />
+                                    <Button Grid.Column="3" Text="Tirar"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:ImpressaoEtiquetaViewModel}}, Path=TirarCommand}"
+                                            CommandParameter="{Binding}" />
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                    <Button Text="Imprimir" Style="{StaticResource PrimaryButton}" Command="{Binding ImprimirCommand}" HorizontalOptions="Start" />
+                    <Label Text="{Binding Mensagem}" TextColor="{StaticResource Warning}" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

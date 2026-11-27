@@ -8,11 +8,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AcaiPos.Api.Tests;
 
-public class PessoasTests : IClassFixture<ApiFactory>
+public class PessoasTests : IDisposable
 {
-    private readonly ApiFactory _factory;
+    private readonly ApiFactory _factory = new();
 
-    public PessoasTests(ApiFactory factory) => _factory = factory;
+    public void Dispose() => _factory.Dispose();
 
     [Fact]
     public async Task Ultima_Gravacao_Vence_E_Desde_Traz_So_O_Recente()

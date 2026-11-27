@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Management.ViewModels"
+             xmlns:controls="clr-namespace:AcaiPos.Management.Controls"
+             x:Class="AcaiPos.Management.Views.EtiquetasPage"
+             x:DataType="vm:EtiquetasViewModel"
+             BackgroundColor="{StaticResource BgDeep}"
+             Title="Configuração de etiquetas">
+    <ScrollView>
+        <VerticalStackLayout Padding="24" Spacing="10">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="Configuração de etiquetas" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource Accent}" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Text="Voltar" Command="{Binding VoltarCommand}" />
+                </Grid>
+
+                <Border BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="16">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Modelo da loja" FontSize="16" FontAttributes="Bold" />
+                        <HorizontalStackLayout Spacing="8">
+                            <Button Text="Novo" Command="{Binding NovoCommand}" />
+                            <Button Text="Salvar" Style="{StaticResource PrimaryButton}" Command="{Binding SalvarCommand}" />
+                            <Button Text="Excluir" Command="{Binding ExcluirCommand}" />
+                        </HorizontalStackLayout>
+                        <Label Text="Modelos gravados" Style="{StaticResource MutedLabel}" />
+                        <Picker ItemsSource="{Binding Modelos}"
+                                ItemDisplayBinding="{Binding Nome}"
+                                SelectedItem="{Binding ModeloDaFila}" />
+                        <Label Text="Nome" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding Nome}" />
+                        <Label Text="Tamanho" Style="{StaticResource MutedLabel}" />
+                        <Picker ItemsSource="{Binding Tamanhos}"
+                                ItemDisplayBinding="{Binding Rotulo}"
+                                SelectedItem="{Binding TamanhoSelecionado}" />
+                        <Label Text="Colunas" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding ColunasTexto}" Keyboard="Numeric" />
+                        <Label Text="Espaço entre colunas (mm)" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding EspacoEntreColunas}" Keyboard="Numeric" />
+                        <Label Text="Largura do papel (mm)" Style="{StaticResource MutedLabel}" />
+                        <Label Text="Zero imprime só a largura da etiqueta, colada à esquerda do rolo. Na TM-T20X a área útil é 72 mm no rolo de 80 mm e 52 mm no rolo de 58 mm."
+                               TextColor="{StaticResource TextMuted}" />
+                        <Entry Text="{Binding LarguraPapelTexto}" Keyboard="Numeric" />
+                        <Label Text="{Binding PosicaoNoPapelAtual}" TextColor="{StaticResource TextMuted}" />
+                        <HorizontalStackLayout Spacing="6">
+                            <Button Text="Esquerda" Command="{Binding PosicionarNoPapelCommand}" CommandParameter="Esquerda" />
+                            <Button Text="Centro" Command="{Binding PosicionarNoPapelCommand}" CommandParameter="Centro" />
+                            <Button Text="Direita" Command="{Binding PosicionarNoPapelCommand}" CommandParameter="Direita" />
+                        </HorizontalStackLayout>
+                        <Label Text="Espaço até a próxima etiqueta (mm)" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding EspacoEntreEtiquetas}" Keyboard="Numeric" />
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding Padrao}" />
+                            <Label Text="Modelo padrão da loja" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <Label Text="{Binding Mensagem}" TextColor="{StaticResource Warning}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 8" Padding="16">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Campos" FontSize="16" FontAttributes="Bold" />
+                        <Label Text="Arraste um campo para a etiqueta, mova a caixa e puxe o canto azul. Toque o bloco para alinhar o conteúdo."
+                               TextColor="{StaticResource TextMuted}" />
+                        <HorizontalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Disponiveis}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PropriedadeDisponivel">
+                                    <Border Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 6" Padding="8,4" BackgroundColor="{StaticResource BgTile}">
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding Source={RelativeSource AncestorType={x:Type vm:EtiquetasViewModel}}, Path=AdicionarCommand}" CommandParameter="{Binding}" />
+                                            <DragGestureRecognizer CanDrag="True" DragStarting="OnArrastarPropriedade" />
+                                        </Border.GestureRecognizers>
+                                        <Label Text="{Binding Rotulo}" InputTransparent="true" />
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Caixas}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CaixaEditor">
+                                    <Button Text="{Binding Rotulo, StringFormat='Tirar {0}'}"
+                                            Command="{Binding Source={RelativeSource AncestorType={x:Type vm:EtiquetasViewModel}}, Path=TirarCommand}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </HorizontalStackLayout>
+                        <controls:EditorEtiqueta x:Name="Editor"
+                                                 Caixas="{Binding Caixas}"
+                                                 LarguraMm="{Binding LarguraMm}"
+                                                 AlturaMm="{Binding AlturaMm}" />
+                        <Label Text="{Binding AlinhamentoAtual}" TextColor="{StaticResource TextMuted}" />
+                        <HorizontalStackLayout Spacing="6" IsVisible="{Binding TemCaixaSelecionada}">
+                            <Button Text="Esquerda" Command="{Binding AlinharHorizontalCommand}" CommandParameter="Esquerda" />
+                            <Button Text="Centro" Command="{Binding AlinharHorizontalCommand}" CommandParameter="Centro" />
+                            <Button Text="Direita" Command="{Binding AlinharHorizontalCommand}" CommandParameter="Direita" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout Spacing="6" IsVisible="{Binding TemCaixaSelecionada}">
+                            <Button Text="Topo" Command="{Binding AlinharVerticalCommand}" CommandParameter="Topo" />
+                            <Button Text="Meio" Command="{Binding AlinharVerticalCommand}" CommandParameter="Meio" />
+                            <Button Text="Fundo" Command="{Binding AlinharVerticalCommand}" CommandParameter="Fundo" />
+                        </HorizontalStackLayout>
+                        <Label Text="{Binding AvisoBarras}" TextColor="{StaticResource Warning}" />
+                        <Label Text="{Binding AvisoColunas}" TextColor="{StaticResource Warning}" />
+                        <Label Text="Como sai na impressora" Style="{StaticResource MutedLabel}" />
+                        <Image Source="{Binding Previa}"
+                               WidthRequest="420"
+                               HeightRequest="280"
+                               Aspect="AspectFit"
+                               HorizontalOptions="Start"
+                               BackgroundColor="White" />
+                    </VerticalStackLayout>
+                </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

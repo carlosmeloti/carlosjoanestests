@@ -11,7 +11,9 @@ public readonly record struct DadosFiscaisProduto(
     string PisCst,
     string CofinsCst,
     string IbsCbsCst,
-    string CClassTrib)
+    string CClassTrib,
+    string IcmsCst,
+    decimal AliquotaIcms)
 {
     public static DadosFiscaisProduto Padrao => Normalizar(null, null, 0, null, null, null, null, null, null);
 
@@ -24,7 +26,9 @@ public readonly record struct DadosFiscaisProduto(
         string? pisCst,
         string? cofinsCst,
         string? ibsCbsCst = null,
-        string? cClassTrib = null)
+        string? cClassTrib = null,
+        string? icmsCst = null,
+        decimal aliquotaIcms = 0)
     {
         var ncmLimpo = Digitos(ncm);
         if (ncmLimpo.Length > 0 && ncmLimpo.Length != 8)
@@ -45,6 +49,15 @@ public readonly record struct DadosFiscaisProduto(
         if (cestLimpo.Length > 0 && cestLimpo.Length != 7)
             throw new DomainException("CEST deve ter 7 dígitos.");
 
+        var icmsLimpo = NormalizarCst(icmsCst, "40");
+        var aliquota = decimal.Round(aliquotaIcms, 4);
+        if (aliquota < 0)
+            throw new DomainException("Alíquota de ICMS não pode ser negativa.");
+        if (icmsLimpo == "00" && aliquota <= 0)
+            throw new DomainException("CST 00 exige alíquota de ICMS maior que zero.");
+        if (icmsLimpo == "40")
+            aliquota = 0;
+
         return new DadosFiscaisProduto(
             ncmLimpo,
             cfopLimpo,
@@ -54,7 +67,9 @@ public readonly record struct DadosFiscaisProduto(
             NormalizarCst(pisCst, "49"),
             NormalizarCst(cofinsCst, "49"),
             NormalizarCodigo(ibsCbsCst, "000", 3, "CST do IBS/CBS"),
-            NormalizarCodigo(cClassTrib, "000001", 6, "cClassTrib"));
+            NormalizarCodigo(cClassTrib, "000001", 6, "cClassTrib"),
+            icmsLimpo,
+            aliquota);
     }
 
     private static string NormalizarCodigo(string? valor, string padrao, int tamanho, string nome)

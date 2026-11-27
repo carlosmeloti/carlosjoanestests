@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using AcaiPos.Application.Sync;
+using AcaiPos.Domain.Common;
+using AcaiPos.Domain.Enums;
 using AcaiPos.Hub.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -97,6 +99,64 @@ public sealed class DescidaNuvem : BackgroundService
         await db.SaveChangesAsync(cancellationToken);
         var orcamentos = scope.ServiceProvider.GetRequiredService<OrcamentoService>();
         await orcamentos.EnviarClientesPendentesAsync(cancellationToken);
+        var pedidos = scope.ServiceProvider.GetRequiredService<PedidoService>();
+        await SincronizarWhatsAppAsync(http, endereco, token, pedidos, cancellationToken);
+    }
+
+    private async Task SincronizarWhatsAppAsync(
+        HttpClient http,
+        string endereco,
+        string token,
+        PedidoService pedidos,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var consulta = new HttpRequestMessage(HttpMethod.Get, $"{endereco}/api/whatsapp/pedidos");
+            consulta.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var resposta = await http.SendAsync(consulta, cancellationToken);
+            if (!resposta.IsSuccessStatusCode)
+                return;
+            var lote = await resposta.Content.ReadFromJsonAsync<LoteWhatsApp>(JsonLote.Opcoes, cancellationToken);
+            if (lote is null)
+                return;
+            foreach (var linha in lote.Pedidos)
+            {
+                var remoto = linha.Pedido;
+                try
+                {
+                    await pedidos.GravarAsync(remoto, cancellationToken);
+                }
+                catch (DomainException ex) when (ex.Message.Contains("já existe", StringComparison.OrdinalIgnoreCase))
+                {
+                    await pedidos.SincronizarCobrancaAsync(remoto.Id, remoto.CobrancaPix, remoto.ReferenciaPix, cancellationToken);
+                }
+
+                using var acuso = new HttpRequestMessage(HttpMethod.Post, $"{endereco}/api/whatsapp/pedidos/{remoto.Id}/acusar")
+                {
+                    Content = JsonContent.Create(new AcusoWhatsApp { VersaoCobranca = linha.VersaoCobranca }, options: JsonLote.Opcoes)
+                };
+                acuso.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using var acusado = await http.SendAsync(acuso, cancellationToken);
+            }
+
+            await using var scope = _services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<HubDbContext>();
+            var locais = await db.Pedidos.Where(item => item.Canal == CanalPedido.WhatsApp).ToListAsync(cancellationToken);
+            foreach (var local in locais)
+            {
+                using var status = new HttpRequestMessage(HttpMethod.Post, $"{endereco}/api/whatsapp/pedidos/{local.Id}/status")
+                {
+                    Content = JsonContent.Create(new StatusWhatsApp { Status = local.Status }, options: JsonLote.Opcoes)
+                };
+                status.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                using var enviado = await http.SendAsync(status, cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Pedidos de WhatsApp não desceram neste ciclo.");
+        }
     }
 
     private static async Task<string?> TokenAsync(
@@ -178,6 +238,16 @@ public sealed class DescidaNuvem : BackgroundService
             atual.DeletedAt = recebido.DeletedAt;
         }
 
+        foreach (var conjunto in catalogo.Imagens ?? [])
+        {
+            var atual = db.Produtos.Local.FirstOrDefault(item => item.Id == conjunto.ProductId)
+                ?? await db.Produtos.FirstOrDefaultAsync(item => item.Id == conjunto.ProductId, cancellationToken);
+            if (atual is null)
+                continue;
+
+            atual.ImagemVitrine = conjunto.Imagens.FirstOrDefault(item => item.EhVitrine)?.Conteudo;
+        }
+
         foreach (var recebida in catalogo.FormasPagamento)
         {
             var atual = await db.Formas.FirstOrDefaultAsync(item => item.Id == recebida.Id, cancellationToken);
@@ -247,6 +317,8 @@ public sealed class DescidaNuvem : BackgroundService
             atual.PendenteEnvio = false;
             atual.UpdatedAt = recebida.UpdatedAt;
             atual.DeletedAt = recebida.DeletedAt;
+            if (clientes)
+                await EnderecosPessoa.SubstituirAsync(db, atual.Id, recebida.Enderecos, cancellationToken);
         }
 
         return true;

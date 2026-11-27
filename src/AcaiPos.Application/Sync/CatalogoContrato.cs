@@ -35,6 +35,8 @@ public sealed class ProdutoRemoto
     public string CofinsCst { get; set; } = "49";
     public string IbsCbsCst { get; set; } = "000";
     public string CClassTrib { get; set; } = "000001";
+    public string IcmsCst { get; set; } = "40";
+    public decimal AliquotaIcms { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
 }
@@ -54,11 +56,27 @@ public sealed class FormaRemota
     public DateTime? DeletedAt { get; set; }
 }
 
+public sealed class ImagemRemota
+{
+    public Guid Id { get; set; }
+    public int Ordem { get; set; }
+    public string Conteudo { get; set; } = string.Empty;
+    public bool EhVitrine { get; set; }
+}
+
+public sealed class ImagensProdutoRemotas
+{
+    public Guid ProductId { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public List<ImagemRemota> Imagens { get; set; } = [];
+}
+
 public sealed class SemeaduraRemota
 {
     public List<CategoriaRemota> Categorias { get; set; } = [];
     public List<ProdutoRemoto> Produtos { get; set; } = [];
     public List<FormaRemota> FormasPagamento { get; set; } = [];
+    public List<ImagensProdutoRemotas> Imagens { get; set; } = [];
 }
 
 public sealed class CatalogoRecebido
@@ -66,6 +84,15 @@ public sealed class CatalogoRecebido
     public List<CategoriaRemota> Categorias { get; set; } = [];
     public List<ProdutoRemoto> Produtos { get; set; } = [];
     public List<FormaRemota> FormasPagamento { get; set; } = [];
+    public List<ImagensProdutoRemotas> Imagens { get; set; } = [];
+    public FiscalRemoto? Fiscal { get; set; }
+}
+
+public sealed class FiscalRemoto
+{
+    public int Crt { get; set; } = 1;
+    public decimal AliquotaPis { get; set; }
+    public decimal AliquotaCofins { get; set; }
 }
 
 public sealed class PrecoRemoto
@@ -85,3 +112,5 @@ public enum TipoSemeadura
 public sealed record ResultadoSemeadura(TipoSemeadura Tipo, string? Mensagem);
 
 public sealed record ResultadoPreco(bool Aceito, PrecoRemoto? Preco, int? HttpStatus, string? Mensagem);
+
+public sealed record ResultadoImagens(bool Aceito, ImagensProdutoRemotas? Imagens, int? HttpStatus, string? Mensagem);

@@ -117,14 +117,16 @@ public class PedidoTests
     }
 
     [Fact]
-    public void Numero_De_Oito_Hex_Casa_Pelo_Comeco()
+    public void Numero_De_Cinco_Hex_Casa_Pelo_Comeco()
     {
         var id = Guid.Parse("a1b2c3d4-e5f6-7890-abcd-ef1234567890");
         var numero = Pedido.NumeroDe(id);
 
-        Assert.Equal("A1B2C3D4", numero);
+        Assert.Equal("A1B2C", numero);
         Assert.True(Pedido.ConfereBusca(numero, "a1b2"));
-        Assert.True(Pedido.ConfereBusca(numero, "A1B2C3D4"));
+        Assert.True(Pedido.ConfereBusca(numero, "A1B2C"));
+        Assert.True(Pedido.ConfereBusca("A1B2C3D4", "A1B2C"));
+        Assert.False(Pedido.ConfereBusca(numero, "A1B2C3D4"));
         Assert.False(Pedido.ConfereBusca(numero, "C3D4"));
         Assert.False(Pedido.ConfereBusca(numero, "1"));
     }

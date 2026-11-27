@@ -36,7 +36,8 @@
                     <Entry Text="{Binding EnderecoApi}"
                            Placeholder="https://api.exemplo"
                            Keyboard="Url"
-                           ReturnType="Next" />
+                           ReturnType="Next"
+                           IsEnabled="{Binding PodeEditar}" />
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="6">
@@ -44,6 +45,7 @@
                     <Entry Text="{Binding UserName}"
                            Placeholder="Usuário"
                            ReturnType="Next"
+                           IsEnabled="{Binding PodeEditar}"
                            Completed="OnUserCompleted" />
                 </VerticalStackLayout>
 
@@ -54,6 +56,7 @@
                            Placeholder="Senha"
                            IsPassword="True"
                            ReturnType="Go"
+                           IsEnabled="{Binding PodeEditar}"
                            ReturnCommand="{Binding EnterCommand}" />
                 </VerticalStackLayout>
 
@@ -66,6 +69,17 @@
                         Command="{Binding EnterCommand}"
                         HorizontalOptions="Fill"
                         Margin="0,6,0,0" />
+
+                <HorizontalStackLayout Spacing="10"
+                                       IsVisible="{Binding Entrando}"
+                                       HorizontalOptions="Center">
+                    <ActivityIndicator IsRunning="{Binding Entrando}"
+                                       Color="{StaticResource Accent}"
+                                       WidthRequest="22"
+                                       HeightRequest="22" />
+                    <Label Text="Falando com a API. Aguarde."
+                           VerticalOptions="Center" />
+                </HorizontalStackLayout>
             </VerticalStackLayout>
         </Border>
     </Grid>

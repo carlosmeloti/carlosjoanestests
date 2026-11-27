@@ -12,10 +12,11 @@ public class CashRegisterTests
         cash.AddMovement(Guid.NewGuid(), CashMovementType.Supply, 50m, "Troco extra");
         cash.AddMovement(Guid.NewGuid(), CashMovementType.Withdrawal, 30m, "Sangria parcial");
 
-        cash.Close(Guid.NewGuid(), countedAmount: 200m, cashSales: 80m, supplies: 50m, withdrawals: 30m);
+        cash.Close(Guid.NewGuid(), cashSales: 80m, supplies: 50m, withdrawals: 30m);
 
-        // 100 + 80 + 50 - 30 = 200
+        // 100 + 80 + 50 - 30 = 200. O fechamento grava a gaveta, sem contagem à parte.
         Assert.Equal(200m, cash.ExpectedAmount);
+        Assert.Equal(200m, cash.CountedAmount);
         Assert.Equal(0m, cash.DifferenceAmount);
         Assert.Equal(CashRegisterStatus.Closed, cash.Status);
     }
@@ -51,7 +52,7 @@ public class CashRegisterTests
     {
         var cash = CashRegister.Open(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 100m);
         var supply = cash.AddMovement(Guid.NewGuid(), CashMovementType.Supply, 20m, "Troco");
-        cash.Close(Guid.NewGuid(), countedAmount: 120m, cashSales: 0m, supplies: 20m, withdrawals: 0m);
+        cash.Close(Guid.NewGuid(), cashSales: 0m, supplies: 20m, withdrawals: 0m);
 
         Assert.Throws<AcaiPos.Domain.Common.DomainException>(() => cash.RemoveMovement(supply));
         Assert.Contains(supply, cash.Movements);

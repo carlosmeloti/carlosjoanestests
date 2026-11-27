@@ -19,22 +19,24 @@ public static class CatalogoSchema
             {
                 await ExecutarAsync(connection, sqlite ? CategoriasSqlite : CategoriasMysql, cancellationToken);
                 await ExecutarAsync(connection, sqlite
-                    ? """CREATE UNIQUE INDEX "IX_Categories_LojaId_Name" ON "Categories" ("LojaId", "Name");"""
+                    ? """CREATE UNIQUE INDEX "IX_Categories_EmpresaId_Name" ON "Categories" ("EmpresaId", "Name");"""
                     : "SELECT 1;", cancellationToken);
             }
             if (!await ExisteAsync(connection, sqlite, "Products", cancellationToken))
             {
                 await ExecutarAsync(connection, sqlite ? ProdutosSqlite : ProdutosMysql, cancellationToken);
                 if (sqlite)
-                    await ExecutarAsync(connection, """CREATE UNIQUE INDEX "IX_Products_LojaId_Sku" ON "Products" ("LojaId", "Sku");""", cancellationToken);
+                    await ExecutarAsync(connection, """CREATE UNIQUE INDEX "IX_Products_EmpresaId_Sku" ON "Products" ("EmpresaId", "Sku");""", cancellationToken);
             }
             if (!await ExisteAsync(connection, sqlite, "ProductCategories", cancellationToken))
                 await ExecutarAsync(connection, sqlite ? VinculosSqlite : VinculosMysql, cancellationToken);
+            if (!await ExisteAsync(connection, sqlite, "ProductImages", cancellationToken))
+                await ExecutarAsync(connection, sqlite ? ImagensSqlite : ImagensMysql, cancellationToken);
             if (!await ExisteAsync(connection, sqlite, "FormasPagamento", cancellationToken))
             {
                 await ExecutarAsync(connection, sqlite ? FormasSqlite : FormasMysql, cancellationToken);
                 if (sqlite)
-                    await ExecutarAsync(connection, """CREATE UNIQUE INDEX "IX_FormasPagamento_LojaId_Descricao" ON "FormasPagamento" ("LojaId", "Descricao");""", cancellationToken);
+                    await ExecutarAsync(connection, """CREATE UNIQUE INDEX "IX_FormasPagamento_EmpresaId_Descricao" ON "FormasPagamento" ("EmpresaId", "Descricao");""", cancellationToken);
             }
 
             await ConverterFormaPagamentoAsync(connection, sqlite, cancellationToken);
@@ -49,6 +51,28 @@ public static class CatalogoSchema
                 await ColunaAsync(connection, sqlite, "StockMovements", "OperacaoId", identificador, cancellationToken);
                 await ColunaAsync(connection, sqlite, "StockMovements", "MovimentoManualId", identificador, cancellationToken);
             }
+
+            if (await ExisteAsync(connection, sqlite, "Products", cancellationToken))
+            {
+                await ColunaAsync(connection, sqlite, "Products", "IcmsCst", sqlite ? "TEXT NOT NULL DEFAULT '40'" : "varchar(2) NOT NULL DEFAULT '40'", cancellationToken);
+                await ColunaAsync(connection, sqlite, "Products", "AliquotaIcms", sqlite ? "NUMERIC NOT NULL DEFAULT 0" : "decimal(8,4) NOT NULL DEFAULT 0", cancellationToken);
+            }
+
+            if (await ExisteAsync(connection, sqlite, "Products", cancellationToken) && !sqlite)
+            {
+                await ExecutarAsync(connection, "ALTER TABLE Products MODIFY Sku varchar(40) NULL;", cancellationToken);
+                await ExecutarAsync(connection, "UPDATE Products SET Sku = NULL WHERE Sku = '';", cancellationToken);
+            }
+
+            if (!await ExisteAsync(connection, sqlite, "ClientesEnderecos", cancellationToken))
+            {
+                await ExecutarAsync(connection, sqlite ? EnderecosSqlite : EnderecosMysql, cancellationToken);
+                if (sqlite)
+                    await ExecutarAsync(connection, """CREATE INDEX "IX_ClientesEnderecos_ClienteId" ON "ClientesEnderecos" ("ClienteId");""", cancellationToken);
+            }
+
+            if (await ExisteAsync(connection, sqlite, "ClientesEnderecos", cancellationToken))
+                await ColunaAsync(connection, sqlite, "ClientesEnderecos", "Ibge", sqlite ? "TEXT NULL" : "varchar(7) NULL", cancellationToken);
         }
         finally
         {
@@ -200,12 +224,14 @@ public static class CatalogoSchema
         await ColunaAsync(connection, sqlite, "Sales", "ClienteNome", sqlite ? "TEXT NULL" : "varchar(120) NULL", cancellationToken);
         await ColunaAsync(connection, sqlite, "Sales", "VendedorId", sqlite ? "TEXT NULL" : "char(36) NULL", cancellationToken);
         await ColunaAsync(connection, sqlite, "Sales", "VendedorNome", sqlite ? "TEXT NULL" : "varchar(120) NULL", cancellationToken);
+        await ColunaAsync(connection, sqlite, "Vendedores", "Comissao", sqlite ? "TEXT NOT NULL DEFAULT '0.0'" : "decimal(18,2) NOT NULL DEFAULT 0", cancellationToken);
+        await ColunaAsync(connection, sqlite, "Sales", "Comissao", sqlite ? "TEXT NOT NULL DEFAULT '0.0'" : "decimal(18,2) NOT NULL DEFAULT 0", cancellationToken);
     }
 
     private static string PessoasSqlite(string tabela) => $"""
         CREATE TABLE "{tabela}" (
             "Id" TEXT NOT NULL CONSTRAINT "PK_{tabela}" PRIMARY KEY,
-            "LojaId" TEXT NOT NULL,
+            "EmpresaId" TEXT NOT NULL,
             "Nome" TEXT NOT NULL,
             "Documento" TEXT NULL,
             "Telefone" TEXT NULL,
@@ -221,7 +247,7 @@ public static class CatalogoSchema
     private static string PessoasMysql(string tabela) => $"""
         CREATE TABLE IF NOT EXISTS {tabela} (
             Id char(36) NOT NULL,
-            LojaId char(36) NOT NULL,
+            EmpresaId char(36) NOT NULL,
             Nome varchar(120) NOT NULL,
             Documento varchar(14) NULL,
             Telefone varchar(15) NULL,
@@ -291,7 +317,7 @@ public static class CatalogoSchema
     private const string CategoriasSqlite = """
         CREATE TABLE "Categories" (
             "Id" TEXT NOT NULL CONSTRAINT "PK_Categories" PRIMARY KEY,
-            "LojaId" TEXT NOT NULL,
+            "EmpresaId" TEXT NOT NULL,
             "Name" TEXT NOT NULL,
             "Description" TEXT NULL,
             "IsActive" INTEGER NOT NULL,
@@ -307,13 +333,10 @@ public static class CatalogoSchema
     private const string ProdutosSqlite = """
         CREATE TABLE "Products" (
             "Id" TEXT NOT NULL CONSTRAINT "PK_Products" PRIMARY KEY,
-            "LojaId" TEXT NOT NULL,
+            "EmpresaId" TEXT NOT NULL,
             "Name" TEXT NOT NULL,
-            "Sku" TEXT NOT NULL,
+            "Sku" TEXT NULL,
             "Barcode" TEXT NULL,
-            "SalePrice" TEXT NOT NULL,
-            "CostPrice" TEXT NULL,
-            "StockQuantity" TEXT NOT NULL,
             "UnitOfMeasure" TEXT NOT NULL,
             "Ncm" TEXT NOT NULL,
             "Cfop" TEXT NOT NULL,
@@ -324,6 +347,8 @@ public static class CatalogoSchema
             "CofinsCst" TEXT NOT NULL,
             "IbsCbsCst" TEXT NOT NULL,
             "CClassTrib" TEXT NOT NULL,
+            "IcmsCst" TEXT NOT NULL DEFAULT '40',
+            "AliquotaIcms" NUMERIC NOT NULL DEFAULT 0,
             "IsActive" INTEGER NOT NULL,
             "CreatedAt" TEXT NOT NULL,
             "UpdatedAt" TEXT NOT NULL,
@@ -343,7 +368,7 @@ public static class CatalogoSchema
     private const string FormasSqlite = """
         CREATE TABLE "FormasPagamento" (
             "Id" TEXT NOT NULL CONSTRAINT "PK_FormasPagamento" PRIMARY KEY,
-            "LojaId" TEXT NOT NULL,
+            "EmpresaId" TEXT NOT NULL,
             "Descricao" TEXT NOT NULL,
             "CalculaTroco" INTEGER NOT NULL,
             "IsParcela" INTEGER NOT NULL,
@@ -359,7 +384,7 @@ public static class CatalogoSchema
     private const string CategoriasMysql = """
         CREATE TABLE Categories (
             Id char(36) NOT NULL,
-            LojaId char(36) NOT NULL,
+            EmpresaId char(36) NOT NULL,
             Name varchar(80) NOT NULL,
             Description varchar(250) NULL,
             IsActive tinyint(1) NOT NULL,
@@ -370,20 +395,17 @@ public static class CatalogoSchema
             DeletedAt datetime(6) NULL,
             SyncStatus int NOT NULL,
             PRIMARY KEY (Id),
-            UNIQUE KEY IX_Categories_LojaId_Name (LojaId, Name)
+            UNIQUE KEY IX_Categories_EmpresaId_Name (EmpresaId, Name)
         );
         """;
 
     private const string ProdutosMysql = """
         CREATE TABLE Products (
             Id char(36) NOT NULL,
-            LojaId char(36) NOT NULL,
+            EmpresaId char(36) NOT NULL,
             Name varchar(120) NOT NULL,
-            Sku varchar(40) NOT NULL,
+            Sku varchar(40) NULL,
             Barcode varchar(60) NULL,
-            SalePrice decimal(18,2) NOT NULL,
-            CostPrice decimal(18,2) NULL,
-            StockQuantity decimal(18,3) NOT NULL,
             UnitOfMeasure varchar(10) NOT NULL,
             Ncm varchar(8) NOT NULL,
             Cfop varchar(4) NOT NULL,
@@ -394,13 +416,47 @@ public static class CatalogoSchema
             CofinsCst varchar(2) NOT NULL,
             IbsCbsCst varchar(3) NOT NULL,
             CClassTrib varchar(6) NOT NULL,
+            IcmsCst varchar(2) NOT NULL DEFAULT '40',
+            AliquotaIcms decimal(8,4) NOT NULL DEFAULT 0,
             IsActive tinyint(1) NOT NULL,
             CreatedAt datetime(6) NOT NULL,
             UpdatedAt datetime(6) NOT NULL,
             DeletedAt datetime(6) NULL,
             SyncStatus int NOT NULL,
             PRIMARY KEY (Id),
-            UNIQUE KEY IX_Products_LojaId_Sku (LojaId, Sku)
+            UNIQUE KEY IX_Products_EmpresaId_Sku (EmpresaId, Sku)
+        );
+        """;
+
+    private const string ImagensSqlite = """
+        CREATE TABLE "ProductImages" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_ProductImages" PRIMARY KEY,
+            "ProductId" TEXT NOT NULL,
+            "Ordem" INTEGER NOT NULL,
+            "Conteudo" TEXT NOT NULL,
+            "EhVitrine" INTEGER NOT NULL,
+            "CreatedAt" TEXT NOT NULL,
+            "UpdatedAt" TEXT NOT NULL,
+            "DeletedAt" TEXT NULL,
+            "SyncStatus" INTEGER NOT NULL,
+            CONSTRAINT "FK_ProductImages_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES "Products" ("Id") ON DELETE CASCADE
+        );
+        """;
+
+    private const string ImagensMysql = """
+        CREATE TABLE ProductImages (
+            Id char(36) NOT NULL,
+            ProductId char(36) NOT NULL,
+            Ordem int NOT NULL,
+            Conteudo mediumtext NOT NULL,
+            EhVitrine tinyint(1) NOT NULL,
+            CreatedAt datetime(6) NOT NULL,
+            UpdatedAt datetime(6) NOT NULL,
+            DeletedAt datetime(6) NULL,
+            SyncStatus int NOT NULL,
+            PRIMARY KEY (Id),
+            KEY IX_ProductImages_ProductId (ProductId),
+            CONSTRAINT FK_ProductImages_Products_ProductId FOREIGN KEY (ProductId) REFERENCES Products (Id) ON DELETE CASCADE
         );
         """;
 
@@ -415,7 +471,7 @@ public static class CatalogoSchema
     private const string FormasMysql = """
         CREATE TABLE FormasPagamento (
             Id char(36) NOT NULL,
-            LojaId char(36) NOT NULL,
+            EmpresaId char(36) NOT NULL,
             Descricao varchar(50) NOT NULL,
             CalculaTroco tinyint(1) NOT NULL,
             IsParcela tinyint(1) NOT NULL,
@@ -426,7 +482,7 @@ public static class CatalogoSchema
             UpdatedAt datetime(6) NOT NULL,
             DeletedAt datetime(6) NULL,
             PRIMARY KEY (Id),
-            UNIQUE KEY IX_FormasPagamento_LojaId_Descricao (LojaId, Descricao)
+            UNIQUE KEY IX_FormasPagamento_EmpresaId_Descricao (EmpresaId, Descricao)
         );
         """;
 
@@ -445,6 +501,14 @@ public static class CatalogoSchema
             if (sqlite)
                 await ExecutarAsync(connection, """CREATE UNIQUE INDEX "IX_VinculosLoja_UsuarioId_LojaId" ON "VinculosLoja" ("UsuarioId", "LojaId");""", cancellationToken);
         }
+
+        await ColunaAsync(
+            connection,
+            sqlite,
+            "Users",
+            "PedidosEmBlocos",
+            sqlite ? "INTEGER NOT NULL DEFAULT 0" : "tinyint(1) NOT NULL DEFAULT 0",
+            cancellationToken);
     }
 
     private const string UsuariosSqlite = """
@@ -461,7 +525,8 @@ public static class CatalogoSchema
             "SyncStatus" INTEGER NOT NULL,
             "SenhaHash" TEXT NULL,
             "FalhasAcesso" INTEGER NOT NULL DEFAULT 0,
-            "BloqueadoAte" TEXT NULL
+            "BloqueadoAte" TEXT NULL,
+            "PedidosEmBlocos" INTEGER NOT NULL DEFAULT 0
         );
         """;
 
@@ -489,6 +554,7 @@ public static class CatalogoSchema
             SenhaHash varchar(500) NULL,
             FalhasAcesso int NOT NULL DEFAULT 0,
             BloqueadoAte datetime(6) NULL,
+            PedidosEmBlocos tinyint(1) NOT NULL DEFAULT 0,
             PRIMARY KEY (Id),
             UNIQUE KEY IX_Users_Username (Username)
         );
@@ -502,6 +568,42 @@ public static class CatalogoSchema
             Papel int NOT NULL,
             PRIMARY KEY (Id),
             UNIQUE KEY IX_VinculosLoja_UsuarioId_LojaId (UsuarioId, LojaId)
+        );
+        """;
+
+    private const string EnderecosSqlite = """
+        CREATE TABLE "ClientesEnderecos" (
+            "Id" TEXT NOT NULL CONSTRAINT "PK_ClientesEnderecos" PRIMARY KEY,
+            "ClienteId" TEXT NOT NULL,
+            "Apelido" TEXT NULL,
+            "Logradouro" TEXT NOT NULL,
+            "Numero" TEXT NOT NULL,
+            "Complemento" TEXT NULL,
+            "Bairro" TEXT NOT NULL,
+            "Cidade" TEXT NOT NULL,
+            "Uf" TEXT NOT NULL,
+            "Cep" TEXT NOT NULL,
+            "Ibge" TEXT NULL,
+            "Entrega" INTEGER NOT NULL
+        );
+        """;
+
+    private const string EnderecosMysql = """
+        CREATE TABLE ClientesEnderecos (
+            Id char(36) NOT NULL,
+            ClienteId char(36) NOT NULL,
+            Apelido varchar(40) NULL,
+            Logradouro varchar(120) NOT NULL,
+            Numero varchar(20) NOT NULL,
+            Complemento varchar(60) NULL,
+            Bairro varchar(80) NOT NULL,
+            Cidade varchar(80) NOT NULL,
+            Uf varchar(2) NOT NULL,
+            Cep varchar(8) NOT NULL,
+            Ibge varchar(7) NULL,
+            Entrega tinyint(1) NOT NULL,
+            PRIMARY KEY (Id),
+            KEY IX_ClientesEnderecos_ClienteId (ClienteId)
         );
         """;
 }

@@ -126,4 +126,144 @@ public class DocumentoFiscal : AuditableEntity
         Motivo = motivo;
         MarkUpdated();
     }
+
+    public static DocumentoFiscal Restaurar(
+        Guid id,
+        Guid? saleId,
+        int modelo,
+        int serie,
+        int numero,
+        string? chave,
+        int tipoEmissao,
+        StatusDocumentoFiscal status,
+        string? protocolo,
+        string? cStat,
+        string? motivo,
+        string? qrCode,
+        string? urlChave,
+        string xml,
+        string? protocoloCancelamento,
+        string? xmlEvento,
+        DateTime emitidoEm,
+        DateTime? autorizadoEm,
+        DateTime? canceladoEm,
+        DateTime createdAt,
+        DateTime updatedAt)
+    {
+        var documento = new DocumentoFiscal();
+        documento.DefinirId(id);
+        documento.AtribuirEspelho(
+            saleId,
+            modelo,
+            serie,
+            numero,
+            chave,
+            tipoEmissao,
+            status,
+            protocolo,
+            cStat,
+            motivo,
+            qrCode,
+            urlChave,
+            xml,
+            protocoloCancelamento,
+            xmlEvento,
+            emitidoEm,
+            autorizadoEm,
+            canceladoEm,
+            createdAt,
+            updatedAt);
+        return documento;
+    }
+
+    public void AplicarEspelho(
+        Guid? saleId,
+        int modelo,
+        int serie,
+        int numero,
+        string? chave,
+        int tipoEmissao,
+        StatusDocumentoFiscal status,
+        string? protocolo,
+        string? cStat,
+        string? motivo,
+        string? qrCode,
+        string? urlChave,
+        string xml,
+        string? protocoloCancelamento,
+        string? xmlEvento,
+        DateTime emitidoEm,
+        DateTime? autorizadoEm,
+        DateTime? canceladoEm,
+        DateTime createdAt,
+        DateTime updatedAt)
+        => AtribuirEspelho(
+            saleId,
+            modelo,
+            serie,
+            numero,
+            chave,
+            tipoEmissao,
+            status,
+            protocolo,
+            cStat,
+            motivo,
+            qrCode,
+            urlChave,
+            xml,
+            protocoloCancelamento,
+            xmlEvento,
+            emitidoEm,
+            autorizadoEm,
+            canceladoEm,
+            createdAt,
+            updatedAt);
+
+    private void AtribuirEspelho(
+        Guid? saleId,
+        int modelo,
+        int serie,
+        int numero,
+        string? chave,
+        int tipoEmissao,
+        StatusDocumentoFiscal status,
+        string? protocolo,
+        string? cStat,
+        string? motivo,
+        string? qrCode,
+        string? urlChave,
+        string xml,
+        string? protocoloCancelamento,
+        string? xmlEvento,
+        DateTime emitidoEm,
+        DateTime? autorizadoEm,
+        DateTime? canceladoEm,
+        DateTime createdAt,
+        DateTime updatedAt)
+    {
+        if (serie <= 0 || numero <= 0)
+            throw new DomainException("Série e número da NFC-e são obrigatórios.");
+        if (string.IsNullOrWhiteSpace(xml))
+            throw new DomainException("XML da NFC-e é obrigatório.");
+
+        SaleId = saleId is Guid venda && venda != Guid.Empty ? venda : null;
+        Modelo = modelo <= 0 ? 65 : modelo;
+        Serie = serie;
+        Numero = numero;
+        Chave = chave;
+        TipoEmissao = tipoEmissao;
+        Status = status;
+        Protocolo = protocolo;
+        CStat = cStat;
+        Motivo = motivo;
+        QrCode = qrCode;
+        UrlChave = urlChave;
+        Xml = xml;
+        ProtocoloCancelamento = protocoloCancelamento;
+        XmlEvento = xmlEvento;
+        EmitidoEm = emitidoEm;
+        AutorizadoEm = autorizadoEm;
+        CanceladoEm = canceladoEm;
+        RestaurarTrilha(createdAt, updatedAt, null, SyncStatus.Synced);
+    }
 }

@@ -3,6 +3,7 @@ using System.Data.Common;
 using AcaiPos.Application.Abstractions;
 using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
+using AcaiPos.Domain.Fiscal;
 using AcaiPos.Infrastructure.Persistence;
 using AcaiPos.Infrastructure.Sync;
 using Microsoft.EntityFrameworkCore;
@@ -50,6 +51,10 @@ public static class DependencyInjection
         await MigrateUsuariosAsync(db);
         await MigratePedidosAsync(db);
         await MigrateEstoqueManualAsync(db);
+        await MigrateSkuOpcionalAsync(db);
+        await MigrateComissaoAsync(db);
+        await MigrateCashbackAsync(db);
+        await MigrateLogoLojaAsync(db);
         await SeedAsync(db, hasher);
     }
 
@@ -109,6 +114,31 @@ public static class DependencyInjection
             await ExecuteNonQueryAsync(
                 connection,
                 """ALTER TABLE "Sales" ADD COLUMN "SurchargeAmount" TEXT NOT NULL DEFAULT '0.0';""");
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+    }
+
+    private static async Task MigrateSkuOpcionalAsync(PosDbContext db)
+    {
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync();
+
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'IX_Products_Sku';";
+            var sql = await command.ExecuteScalarAsync() as string;
+            if (sql?.Contains("WHERE", StringComparison.OrdinalIgnoreCase) == true)
+                return;
+
+            await ExecuteNonQueryAsync(connection, """DROP INDEX IF EXISTS "IX_Products_Sku";""");
+            await ExecuteNonQueryAsync(connection, """CREATE UNIQUE INDEX "IX_Products_Sku" ON "Products" ("Sku") WHERE "Sku" <> '';""");
         }
         finally
         {
@@ -177,7 +207,7 @@ public static class DependencyInjection
                           INSERT INTO "FormasPagamento"
                               ("Id", "Descricao", "CalculaTroco", "IsParcela", "CorRgbBotao", "Ordem", "IsEnable")
                           VALUES
-                              (1, 'PIX', 0, 0, '#2F9E7A', 1, 1),
+                              (1, 'PIX', 0, 0, '#2A3642', 1, 1),
                               (2, 'Débito', 0, 0, '#2A3642', 2, 1),
                               (3, 'Crédito', 0, 0, '#2A3642', 3, 1),
                               (4, 'Dinheiro', 1, 0, '#2A3642', 4, 1);
@@ -187,7 +217,7 @@ public static class DependencyInjection
                           INSERT INTO "FormasPagamento"
                               ("Id", "Descricao", "CalculaTroco", "IsParcela", "CorRgbBotao", "Ordem", "IsEnable", "UpdatedAt")
                           VALUES
-                              ('00000000-0000-4000-8000-000000000001', 'PIX', 0, 0, '#2F9E7A', 1, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+                              ('00000000-0000-4000-8000-000000000001', 'PIX', 0, 0, '#2A3642', 1, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
                               ('00000000-0000-4000-8000-000000000002', 'Débito', 0, 0, '#2A3642', 2, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
                               ('00000000-0000-4000-8000-000000000003', 'Crédito', 0, 0, '#2A3642', 3, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
                               ('00000000-0000-4000-8000-000000000004', 'Dinheiro', 1, 0, '#2A3642', 4, 1, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
@@ -196,10 +226,31 @@ public static class DependencyInjection
                           INSERT INTO "FormasPagamento"
                               ("Id", "Descricao", "CalculaTroco", "IsParcela", "CorRgbBotao", "Ordem", "IsEnable")
                           VALUES
-                              ('00000000-0000-4000-8000-000000000001', 'PIX', 0, 0, '#2F9E7A', 1, 1),
+                              ('00000000-0000-4000-8000-000000000001', 'PIX', 0, 0, '#2A3642', 1, 1),
                               ('00000000-0000-4000-8000-000000000002', 'Débito', 0, 0, '#2A3642', 2, 1),
                               ('00000000-0000-4000-8000-000000000003', 'Crédito', 0, 0, '#2A3642', 3, 1),
                               ('00000000-0000-4000-8000-000000000004', 'Dinheiro', 1, 0, '#2A3642', 4, 1);
+                          """);
+            }
+
+            if (await HasTableAsync(connection, "FormasPagamento"))
+            {
+                var temUpdatedAt = await HasColumnAsync(connection, "FormasPagamento", "UpdatedAt");
+                await ExecuteNonQueryAsync(
+                    connection,
+                    temUpdatedAt
+                        ? """
+                          UPDATE "FormasPagamento"
+                          SET "CorRgbBotao" = '#2A3642',
+                              "UpdatedAt" = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                          WHERE upper("Descricao") = 'PIX'
+                            AND upper("CorRgbBotao") = '#2F9E7A';
+                          """
+                        : """
+                          UPDATE "FormasPagamento"
+                          SET "CorRgbBotao" = '#2A3642'
+                          WHERE upper("Descricao") = 'PIX'
+                            AND upper("CorRgbBotao") = '#2F9E7A';
                           """);
             }
 
@@ -268,6 +319,11 @@ public static class DependencyInjection
             await AddColumnIfMissingAsync(connection, "Products", "CofinsCst", "TEXT NOT NULL DEFAULT '49'");
             await AddColumnIfMissingAsync(connection, "Products", "IbsCbsCst", "TEXT NOT NULL DEFAULT '000'");
             await AddColumnIfMissingAsync(connection, "Products", "CClassTrib", "TEXT NOT NULL DEFAULT '000001'");
+            await AddColumnIfMissingAsync(connection, "Products", "IcmsCst", "TEXT NOT NULL DEFAULT '40'");
+            await AddColumnIfMissingAsync(connection, "Products", "AliquotaIcms", "NUMERIC NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "ConfiguracoesFiscais", "AliquotaPis", "NUMERIC NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "ConfiguracoesFiscais", "AliquotaCofins", "NUMERIC NOT NULL DEFAULT 0");
+            await SemearTabelaFiscalAsync(connection);
             await AddColumnIfMissingAsync(connection, "Sales", "CpfConsumidor", "TEXT NULL");
             await AddColumnIfMissingAsync(connection, "FormasPagamento", "CodigoTpag", "TEXT NOT NULL DEFAULT '99'");
             await AddColumnIfMissingAsync(connection, "Categories", "IsDefault", "INTEGER NOT NULL DEFAULT 0");
@@ -293,6 +349,8 @@ public static class DependencyInjection
                         "Cnpj" TEXT NOT NULL,
                         "InscricaoEstadual" TEXT NOT NULL,
                         "Crt" INTEGER NOT NULL,
+                        "AliquotaPis" NUMERIC NOT NULL DEFAULT 0,
+                        "AliquotaCofins" NUMERIC NOT NULL DEFAULT 0,
                         "Logradouro" TEXT NOT NULL,
                         "Numero" TEXT NOT NULL,
                         "Bairro" TEXT NOT NULL,
@@ -369,6 +427,59 @@ public static class DependencyInjection
         {
             if (shouldClose)
                 await connection.CloseAsync();
+        }
+    }
+
+    private static async Task SemearTabelaFiscalAsync(DbConnection connection)
+    {
+        await ExecuteNonQueryAsync(
+            connection,
+            """
+            CREATE TABLE IF NOT EXISTS "CodigosCrt" (
+                "Codigo" INTEGER NOT NULL CONSTRAINT "PK_CodigosCrt" PRIMARY KEY,
+                "Descricao" TEXT NOT NULL
+            );
+            """);
+        await ExecuteNonQueryAsync(
+            connection,
+            """
+            CREATE TABLE IF NOT EXISTS "SituacoesTributarias" (
+                "Tipo" TEXT NOT NULL,
+                "Codigo" TEXT NOT NULL,
+                "Crt" INTEGER NOT NULL,
+                "Descricao" TEXT NOT NULL,
+                CONSTRAINT "PK_SituacoesTributarias" PRIMARY KEY ("Tipo", "Codigo", "Crt")
+            );
+            """);
+
+        foreach (var (codigo, descricao) in TabelaFiscal.Crts)
+        {
+            await ExecuteNonQueryAsync(
+                connection,
+                """
+                INSERT INTO "CodigosCrt" ("Codigo", "Descricao")
+                SELECT $codigo, $descricao
+                WHERE NOT EXISTS (SELECT 1 FROM "CodigosCrt" WHERE "Codigo" = $codigo);
+                """,
+                ("$codigo", codigo),
+                ("$descricao", descricao));
+        }
+
+        foreach (var (tipo, codigo, crt, descricao) in TabelaFiscal.Situacoes)
+        {
+            await ExecuteNonQueryAsync(
+                connection,
+                """
+                INSERT INTO "SituacoesTributarias" ("Tipo", "Codigo", "Crt", "Descricao")
+                SELECT $tipo, $codigo, $crt, $descricao
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM "SituacoesTributarias"
+                    WHERE "Tipo" = $tipo AND "Codigo" = $codigo AND "Crt" = $crt);
+                """,
+                ("$tipo", tipo),
+                ("$codigo", codigo),
+                ("$crt", crt),
+                ("$descricao", descricao));
         }
     }
 
@@ -650,6 +761,24 @@ public static class DependencyInjection
         return result is not null and not DBNull;
     }
 
+    private static async Task ExecuteNonQueryAsync(
+        DbConnection connection,
+        string sql,
+        params (string Nome, object Valor)[] parametros)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        foreach (var (nome, valor) in parametros)
+        {
+            var parametro = command.CreateParameter();
+            parametro.ParameterName = nome;
+            parametro.Value = valor;
+            command.Parameters.Add(parametro);
+        }
+
+        await command.ExecuteNonQueryAsync();
+    }
+
     private static async Task ExecuteNonQueryAsync(DbConnection connection, string sql, DbTransaction? transaction = null)
     {
         await using var command = connection.CreateCommand();
@@ -727,8 +856,12 @@ public static class DependencyInjection
                         "Id" TEXT NOT NULL CONSTRAINT "PK_Configuracoes" PRIMARY KEY,
                         "ModoInterface" INTEGER NOT NULL,
                         "ExibirBlocosProdutos" INTEGER NOT NULL DEFAULT 1,
+                        "BlocosHorizontais" INTEGER NOT NULL DEFAULT 0,
+                        "PosicaoFotoBloco" INTEGER NOT NULL DEFAULT 0,
+                        "BlocosPorLinha" INTEGER NOT NULL DEFAULT 4,
                         "ExibirCategorias" INTEGER NOT NULL DEFAULT 1,
                         "ExibirPessoasEmLinhas" INTEGER NOT NULL DEFAULT 0,
+                        "CarrinhoEmGrade" INTEGER NOT NULL DEFAULT 0,
                         "PermitirPrecoItem" INTEGER NOT NULL DEFAULT 1,
                         "PermitirDescontoItem" INTEGER NOT NULL DEFAULT 1,
                         "ExibirSeletorCupomFiscal" INTEGER NOT NULL DEFAULT 1,
@@ -743,6 +876,8 @@ public static class DependencyInjection
                         "CofinsCstPadrao" TEXT NOT NULL DEFAULT '49',
                         "IbsCbsCstPadrao" TEXT NOT NULL DEFAULT '000',
                         "CClassTribPadrao" TEXT NOT NULL DEFAULT '000001',
+                        "IcmsCstPadrao" TEXT NOT NULL DEFAULT '40',
+                        "AliquotaIcmsPadrao" NUMERIC NOT NULL DEFAULT 0,
                         "CreatedAt" TEXT NOT NULL,
                         "UpdatedAt" TEXT NOT NULL,
                         "DeletedAt" TEXT NULL,
@@ -755,14 +890,25 @@ public static class DependencyInjection
             }
 
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirBlocosProdutos", "INTEGER NOT NULL DEFAULT 1");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "BlocosHorizontais", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "PosicaoFotoBloco", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "BlocosPorLinha", "INTEGER NOT NULL DEFAULT 4");
+            await ExecuteNonQueryAsync(
+                connection,
+                """UPDATE "Configuracoes" SET "PosicaoFotoBloco" = 1 WHERE "BlocosHorizontais" = 1 AND "PosicaoFotoBloco" = 0;""");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirCategorias", "INTEGER NOT NULL DEFAULT 1");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirPessoasEmLinhas", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "CarrinhoEmGrade", "INTEGER NOT NULL DEFAULT 0");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "PermitirPrecoItem", "INTEGER NOT NULL DEFAULT 1");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "PermitirDescontoItem", "INTEGER NOT NULL DEFAULT 1");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirSeletorCupomFiscal", "INTEGER NOT NULL DEFAULT 1");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "CupomFiscalLigado", "INTEGER NOT NULL DEFAULT 0");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "EnderecoHub", "TEXT NOT NULL DEFAULT ''");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "ModoDelivery", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "ExibirCashback", "INTEGER NULL");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "ImprimirGuiaEntrega", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "AtualizarGradePedidos", "INTEGER NOT NULL DEFAULT 1");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "AlteracaoPedidoApartirDe", "INTEGER NULL");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "NcmPadrao", "TEXT NOT NULL DEFAULT ''");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "CfopPadrao", "TEXT NOT NULL DEFAULT '5102'");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "OrigemPadrao", "INTEGER NOT NULL DEFAULT 0");
@@ -772,6 +918,28 @@ public static class DependencyInjection
             await AddColumnIfMissingAsync(connection, "Configuracoes", "CofinsCstPadrao", "TEXT NOT NULL DEFAULT '49'");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "IbsCbsCstPadrao", "TEXT NOT NULL DEFAULT '000'");
             await AddColumnIfMissingAsync(connection, "Configuracoes", "CClassTribPadrao", "TEXT NOT NULL DEFAULT '000001'");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "IcmsCstPadrao", "TEXT NOT NULL DEFAULT '40'");
+            await AddColumnIfMissingAsync(connection, "Configuracoes", "AliquotaIcmsPadrao", "NUMERIC NOT NULL DEFAULT 0");
+            await ExecuteNonQueryAsync(
+                connection,
+                """
+                CREATE TABLE IF NOT EXISTS "ProductImages" (
+                    "Id" TEXT NOT NULL CONSTRAINT "PK_ProductImages" PRIMARY KEY,
+                    "ProductId" TEXT NOT NULL,
+                    "Ordem" INTEGER NOT NULL,
+                    "Conteudo" TEXT NOT NULL,
+                    "EhVitrine" INTEGER NOT NULL,
+                    "CreatedAt" TEXT NOT NULL,
+                    "UpdatedAt" TEXT NOT NULL,
+                    "DeletedAt" TEXT NULL,
+                    "SyncStatus" INTEGER NOT NULL,
+                    CONSTRAINT "FK_ProductImages_Products_ProductId" FOREIGN KEY ("ProductId") REFERENCES "Products" ("Id") ON DELETE CASCADE
+                );
+                """);
+            await ExecuteNonQueryAsync(
+                connection,
+                """CREATE INDEX IF NOT EXISTS "IX_ProductImages_ProductId" ON "ProductImages" ("ProductId");""");
+
             if (await HasColumnAsync(connection, "Configuracoes", "EnderecoHub"))
             {
                 await ExecuteNonQueryAsync(
@@ -877,6 +1045,7 @@ public static class DependencyInjection
                         "Telefone" TEXT NULL,
                         "TelefoneSecundario" TEXT NULL,
                         "Foto" BLOB NULL,
+                        "Comissao" TEXT NOT NULL DEFAULT '0.0',
                         "CreatedAt" TEXT NOT NULL,
                         "UpdatedAt" TEXT NOT NULL,
                         "DeletedAt" TEXT NULL,
@@ -889,6 +1058,98 @@ public static class DependencyInjection
             await AddColumnIfMissingAsync(connection, "Sales", "ClienteNome", "TEXT NULL");
             await AddColumnIfMissingAsync(connection, "Sales", "VendedorId", "TEXT NULL");
             await AddColumnIfMissingAsync(connection, "Sales", "VendedorNome", "TEXT NULL");
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+    }
+
+    private static async Task MigrateCashbackAsync(PosDbContext db)
+    {
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync();
+
+        try
+        {
+            await AddColumnIfMissingAsync(connection, "Sales", "CashbackValor", "TEXT NOT NULL DEFAULT '0.0'");
+            await AddColumnIfMissingAsync(connection, "Sales", "CashbackReservaId", "TEXT NULL");
+            await AddColumnIfMissingAsync(connection, "Sales", "CashbackTratamento", "INTEGER NULL");
+            if (!await HasTableAsync(connection, "FormasPagamento"))
+                return;
+
+            await using var existe = connection.CreateCommand();
+            existe.CommandText = """SELECT COUNT(*) FROM "FormasPagamento" WHERE "Id" = '00000000-0000-4000-8000-000000000005';""";
+            var achou = Convert.ToInt32(await existe.ExecuteScalarAsync()) > 0;
+            if (achou)
+            {
+                await ExecuteNonQueryAsync(connection, """
+                    UPDATE "FormasPagamento"
+                    SET "CodigoTpag" = '19', "Descricao" = 'Cashback', "CalculaTroco" = 0, "IsEnable" = 1
+                    WHERE "Id" = '00000000-0000-4000-8000-000000000005';
+                    """);
+                return;
+            }
+
+            var temCodigo = await HasColumnAsync(connection, "FormasPagamento", "CodigoTpag");
+            var temUpdated = await HasColumnAsync(connection, "FormasPagamento", "UpdatedAt");
+            if (!temCodigo)
+                return;
+
+            var sql = temUpdated
+                ? """
+                  INSERT INTO "FormasPagamento"
+                      ("Id", "Descricao", "CalculaTroco", "IsParcela", "CorRgbBotao", "Ordem", "IsEnable", "CodigoTpag", "UpdatedAt")
+                  VALUES
+                      ('00000000-0000-4000-8000-000000000005', 'Cashback', 0, 0, '#2A3642', 5, 1, '19', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+                  """
+                : """
+                  INSERT INTO "FormasPagamento"
+                      ("Id", "Descricao", "CalculaTroco", "IsParcela", "CorRgbBotao", "Ordem", "IsEnable", "CodigoTpag")
+                  VALUES
+                      ('00000000-0000-4000-8000-000000000005', 'Cashback', 0, 0, '#2A3642', 5, 1, '19');
+                  """;
+            await ExecuteNonQueryAsync(connection, sql);
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+    }
+
+    private static async Task MigrateComissaoAsync(PosDbContext db)
+    {
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync();
+
+        try
+        {
+            await AddColumnIfMissingAsync(connection, "Vendedores", "Comissao", "TEXT NOT NULL DEFAULT '0.0'");
+            await AddColumnIfMissingAsync(connection, "Sales", "Comissao", "TEXT NOT NULL DEFAULT '0.0'");
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+    }
+
+    private static async Task MigrateLogoLojaAsync(PosDbContext db)
+    {
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync();
+
+        try
+        {
+            await AddColumnIfMissingAsync(connection, "Stores", "Logo", "TEXT NULL");
         }
         finally
         {
@@ -986,6 +1247,39 @@ public static class DependencyInjection
                     """);
                 await ExecuteNonQueryAsync(connection, """CREATE INDEX "IX_PedidoItens_PedidoId" ON "PedidoItens" ("PedidoId");""");
             }
+
+            await AddColumnIfMissingAsync(connection, "Pedidos", "LevaMaquineta", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Pedidos", "MomentoPix", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Pedidos", "CobrancaPix", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Pedidos", "ReferenciaPix", "TEXT NULL");
+            await AddColumnIfMissingAsync(connection, "Pedidos", "FinalizadoEm", "TEXT NULL");
+            await AddColumnIfMissingAsync(connection, "Pedidos", "PendenteHub", "INTEGER NOT NULL DEFAULT 0");
+            await AddColumnIfMissingAsync(connection, "Pedidos", "ErroHub", "TEXT NULL");
+
+            if (!await HasTableAsync(connection, "ClientesEnderecos"))
+            {
+                await ExecuteNonQueryAsync(
+                    connection,
+                    """
+                    CREATE TABLE "ClientesEnderecos" (
+                        "Id" TEXT NOT NULL CONSTRAINT "PK_ClientesEnderecos" PRIMARY KEY,
+                        "ClienteId" TEXT NOT NULL,
+                        "Apelido" TEXT NULL,
+                        "Logradouro" TEXT NOT NULL,
+                        "Numero" TEXT NOT NULL,
+                        "Complemento" TEXT NULL,
+                        "Bairro" TEXT NOT NULL,
+                        "Cidade" TEXT NOT NULL,
+                        "Uf" TEXT NOT NULL,
+                        "Cep" TEXT NOT NULL,
+                        "Ibge" TEXT NULL,
+                        "Entrega" INTEGER NOT NULL
+                    );
+                    """);
+                await ExecuteNonQueryAsync(connection, """CREATE INDEX "IX_ClientesEnderecos_ClienteId" ON "ClientesEnderecos" ("ClienteId");""");
+            }
+
+            await AddColumnIfMissingAsync(connection, "ClientesEnderecos", "Ibge", "TEXT NULL");
         }
         finally
         {

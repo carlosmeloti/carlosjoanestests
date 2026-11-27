@@ -36,12 +36,18 @@ public sealed class FiscalConfigViewModel : ObservableObject
     private string _justificativaContingencia = "SEFAZ indisponivel no momento da venda. Emissao em contingencia offline.";
     private bool _emitirPorPadrao;
     private string _mensagem = string.Empty;
+    private decimal _aliquotaPis;
+    private decimal _aliquotaCofins;
+    private OpcaoCrtDto? _crtSelecionado;
+    private readonly Action? _aoSalvar;
 
-    public FiscalConfigViewModel(NfceService nfceService, Action<string>? notify = null)
+    public FiscalConfigViewModel(NfceService nfceService, Action<string>? notify = null, Action? aoSalvar = null)
     {
         _nfceService = nfceService;
         _notify = notify;
+        _aoSalvar = aoSalvar;
         SaveCommand = new RelayCommand(async _ => await SalvarAsync());
+        BuscarCepCommand = new RelayCommand(async _ => await BuscarCepAsync());
         TestarSefazCommand = new RelayCommand(async _ => await TestarSefazAsync());
         EscolherCertificadoCommand = new RelayCommand(_ => EscolherCertificado());
         TransmitirCommand = new RelayCommand(async _ => await TransmitirAsync());
@@ -49,8 +55,10 @@ public sealed class FiscalConfigViewModel : ObservableObject
     }
 
     public ObservableCollection<ContingenciaPendenteDto> Pendencias { get; } = [];
+    public ObservableCollection<OpcaoCrtDto> Crts { get; } = [];
 
     public RelayCommand SaveCommand { get; }
+    public RelayCommand BuscarCepCommand { get; }
     public RelayCommand TestarSefazCommand { get; }
     public RelayCommand EscolherCertificadoCommand { get; }
     public RelayCommand TransmitirCommand { get; }
@@ -61,6 +69,17 @@ public sealed class FiscalConfigViewModel : ObservableObject
     public string Cnpj { get => _cnpj; set => SetProperty(ref _cnpj, value); }
     public string InscricaoEstadual { get => _inscricaoEstadual; set => SetProperty(ref _inscricaoEstadual, value); }
     public int Crt { get => _crt; set => SetProperty(ref _crt, value); }
+    public OpcaoCrtDto? CrtSelecionado
+    {
+        get => _crtSelecionado;
+        set
+        {
+            if (SetProperty(ref _crtSelecionado, value) && value is not null)
+                Crt = value.Codigo;
+        }
+    }
+    public decimal AliquotaPis { get => _aliquotaPis; set => SetProperty(ref _aliquotaPis, value); }
+    public decimal AliquotaCofins { get => _aliquotaCofins; set => SetProperty(ref _aliquotaCofins, value); }
     public string Logradouro { get => _logradouro; set => SetProperty(ref _logradouro, value); }
     public string Numero { get => _numero; set => SetProperty(ref _numero, value); }
     public string Bairro { get => _bairro; set => SetProperty(ref _bairro, value); }
@@ -84,13 +103,44 @@ public sealed class FiscalConfigViewModel : ObservableObject
 
     public async Task LoadAsync()
     {
+        Crts.Clear();
+        foreach (var crt in _nfceService.ListarCrts())
+            Crts.Add(crt);
+
         var config = await _nfceService.ObterAsync();
         if (config is not null)
             Aplicar(config);
+        else
+            CrtSelecionado = Crts.FirstOrDefault(item => item.Codigo == Crt) ?? Crts.FirstOrDefault();
 
         Pendencias.Clear();
         foreach (var pendencia in await _nfceService.ListarPendenciasAsync())
             Pendencias.Add(pendencia);
+    }
+
+    private async Task BuscarCepAsync()
+    {
+        try
+        {
+            var endereco = await new ConectividadeService().PesquisaEnderecoPorCep(Cep);
+            if (endereco is null)
+            {
+                Mensagem = "CEP não encontrado.";
+                return;
+            }
+
+            endereco.Aplicar(
+                valor => Logradouro = valor,
+                bairro: valor => Bairro = valor,
+                localidade: valor => Municipio = valor,
+                uf: valor => Uf = valor,
+                ibge: valor => CodigoMunicipio = valor);
+            Mensagem = "Endereço localizado.";
+        }
+        catch (Exception ex)
+        {
+            Mensagem = ex is DomainException dominio ? dominio.Message : "Não foi possível consultar o CEP.";
+        }
     }
 
     private async Task SalvarAsync()
@@ -119,11 +169,14 @@ public sealed class FiscalConfigViewModel : ObservableObject
                 string.IsNullOrWhiteSpace(CertificadoArquivo) ? null : CertificadoArquivo,
                 string.IsNullOrWhiteSpace(SenhaCertificado) ? null : SenhaCertificado,
                 JustificativaContingencia,
-                EmitirPorPadrao));
+                EmitirPorPadrao,
+                AliquotaPis,
+                AliquotaCofins));
             SenhaCertificado = string.Empty;
             Aplicar(salva);
             Mensagem = "Configuração fiscal salva.";
             _notify?.Invoke(Mensagem);
+            _aoSalvar?.Invoke();
         }
         catch (DomainException ex)
         {
@@ -199,6 +252,9 @@ public sealed class FiscalConfigViewModel : ObservableObject
         Cnpj = config.Cnpj;
         InscricaoEstadual = config.InscricaoEstadual;
         Crt = config.Crt;
+        CrtSelecionado = Crts.FirstOrDefault(item => item.Codigo == config.Crt) ?? Crts.FirstOrDefault();
+        AliquotaPis = config.AliquotaPis;
+        AliquotaCofins = config.AliquotaCofins;
         Logradouro = config.Logradouro;
         Numero = config.Numero;
         Bairro = config.Bairro;

@@ -13,12 +13,14 @@ public sealed class HubDbContext : DbContext
     public DbSet<EspelhoProduto> Produtos => Set<EspelhoProduto>();
     public DbSet<EspelhoForma> Formas => Set<EspelhoForma>();
     public DbSet<EspelhoPessoa> Pessoas => Set<EspelhoPessoa>();
+    public DbSet<EspelhoPessoaEndereco> PessoaEnderecos => Set<EspelhoPessoaEndereco>();
     public DbSet<EspelhoUsuario> Usuarios => Set<EspelhoUsuario>();
     public DbSet<CursorDescida> Cursores => Set<CursorDescida>();
     public DbSet<Orcamento> Orcamentos => Set<Orcamento>();
     public DbSet<OrcamentoItem> ItensOrcamento => Set<OrcamentoItem>();
     public DbSet<Pedido> Pedidos => Set<Pedido>();
     public DbSet<PedidoItem> ItensPedido => Set<PedidoItem>();
+    public DbSet<AjustePedidoHub> AjustesPedido => Set<AjustePedidoHub>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -56,6 +58,22 @@ public sealed class HubDbContext : DbContext
             builder.Property(x => x.Documento).HasMaxLength(14);
             builder.Property(x => x.Telefone).HasMaxLength(15);
             builder.Property(x => x.TelefoneSecundario).HasMaxLength(15);
+        });
+
+        modelBuilder.Entity<EspelhoPessoaEndereco>(builder =>
+        {
+            builder.ToTable("PessoaEnderecos");
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Apelido).HasMaxLength(40);
+            builder.Property(x => x.Logradouro).HasMaxLength(120).IsRequired();
+            builder.Property(x => x.Numero).HasMaxLength(20).IsRequired();
+            builder.Property(x => x.Complemento).HasMaxLength(60);
+            builder.Property(x => x.Bairro).HasMaxLength(80).IsRequired();
+            builder.Property(x => x.Cidade).HasMaxLength(80).IsRequired();
+            builder.Property(x => x.Uf).HasMaxLength(2).IsRequired();
+            builder.Property(x => x.Cep).HasMaxLength(8).IsRequired();
+            builder.Property(x => x.Ibge).HasMaxLength(7);
+            builder.HasIndex(x => x.PessoaId);
         });
 
         modelBuilder.Entity<EspelhoUsuario>(builder =>
@@ -98,6 +116,11 @@ public sealed class HubDbContext : DbContext
             builder.Property(x => x.Status).HasConversion<int>();
             builder.Property(x => x.TipoEntrega).HasConversion<int>();
             builder.Property(x => x.Pagamento).HasConversion<int>();
+            builder.Property(x => x.MomentoPix).HasConversion<int>();
+            builder.Property(x => x.CobrancaPix).HasConversion<int>();
+            builder.Property(x => x.ReferenciaPix).HasMaxLength(40);
+            builder.Ignore(x => x.PendenteHub);
+            builder.Ignore(x => x.ErroHub);
             builder.Property(x => x.Numero).HasMaxLength(40).IsRequired();
             builder.Property(x => x.NomePlataforma).HasMaxLength(80);
             builder.Property(x => x.ClienteNome).HasMaxLength(120);
@@ -139,7 +162,20 @@ public sealed class HubDbContext : DbContext
             builder.Property(x => x.UnitPrice).HasPrecision(18, 2);
             builder.Property(x => x.DiscountAmount).HasPrecision(18, 2);
         });
+
+        modelBuilder.Entity<AjustePedidoHub>(builder =>
+        {
+            builder.ToTable("AjustePedido");
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Id).ValueGeneratedNever();
+        });
     }
+}
+
+public sealed class AjustePedidoHub
+{
+    public int Id { get; set; }
+    public int? AlteracaoApartirDe { get; set; }
 }
 
 public sealed class EspelhoCategoria
@@ -165,6 +201,7 @@ public sealed class EspelhoProduto
     public decimal SalePrice { get; set; }
     public decimal StockQuantity { get; set; }
     public bool IsActive { get; set; } = true;
+    public string? ImagemVitrine { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
 }
@@ -178,6 +215,22 @@ public sealed class EspelhoForma
     public bool IsEnable { get; set; } = true;
     public DateTime? UpdatedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
+}
+
+public sealed class EspelhoPessoaEndereco
+{
+    public Guid Id { get; set; }
+    public Guid PessoaId { get; set; }
+    public string? Apelido { get; set; }
+    public string Logradouro { get; set; } = string.Empty;
+    public string Numero { get; set; } = string.Empty;
+    public string? Complemento { get; set; }
+    public string Bairro { get; set; } = string.Empty;
+    public string Cidade { get; set; } = string.Empty;
+    public string Uf { get; set; } = string.Empty;
+    public string Cep { get; set; } = string.Empty;
+    public string? Ibge { get; set; }
+    public bool Entrega { get; set; }
 }
 
 public sealed class EspelhoPessoa

@@ -11,6 +11,8 @@ public static class Permissao
     public const string CatalogoGerir = "catalogo.gerir";
     public const string UsuariosGerir = "usuarios.gerir";
     public const string GestaoEntrar = "gestao.entrar";
+    public const string FidelidadeConsultar = "fidelidade.consultar";
+    public const string FidelidadeGerir = "fidelidade.gerir";
 }
 
 public static class PermissoesDoPapel
@@ -25,7 +27,9 @@ public static class PermissoesDoPapel
             Permissao.VendaCancelar,
             Permissao.CatalogoGerir,
             Permissao.UsuariosGerir,
-            Permissao.GestaoEntrar
+            Permissao.GestaoEntrar,
+            Permissao.FidelidadeConsultar,
+            Permissao.FidelidadeGerir
         ],
         UserRole.Manager =>
         [
@@ -34,7 +38,8 @@ public static class PermissoesDoPapel
             Permissao.VendaDescontoItem,
             Permissao.VendaCancelar,
             Permissao.CatalogoGerir,
-            Permissao.GestaoEntrar
+            Permissao.GestaoEntrar,
+            Permissao.FidelidadeConsultar
         ],
         UserRole.AdvancedOperator =>
         [

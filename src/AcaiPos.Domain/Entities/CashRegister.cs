@@ -184,20 +184,17 @@ public class CashRegister : AuditableEntity
 
     public void Close(
         Guid closedByOperatorId,
-        decimal countedAmount,
         decimal cashSales,
         decimal supplies,
         decimal withdrawals,
         string? notes = null)
     {
         EnsureOpen();
-        if (countedAmount < 0)
-            throw new DomainException("Valor contado não pode ser negativo.");
 
-        var expected = OpeningAmount + cashSales + supplies - withdrawals;
-        ExpectedAmount = decimal.Round(expected, 2);
-        CountedAmount = decimal.Round(countedAmount, 2);
-        DifferenceAmount = CountedAmount - ExpectedAmount;
+        var expected = decimal.Round(OpeningAmount + cashSales + supplies - withdrawals, 2);
+        ExpectedAmount = expected;
+        CountedAmount = expected;
+        DifferenceAmount = 0m;
         ClosedAt = DateTime.UtcNow;
         ClosedByOperatorId = closedByOperatorId;
         ClosingNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();

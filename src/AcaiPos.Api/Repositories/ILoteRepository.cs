@@ -19,4 +19,8 @@ public interface ILoteRepository
     Task<StockMovement?> ObterEstoqueAsync(Guid id, CancellationToken cancellationToken);
 
     void Adicionar(StockMovement movimento);
+
+    Task<DocumentoFiscal?> ObterDocumentoAsync(Guid id, CancellationToken cancellationToken);
+
+    void Adicionar(DocumentoFiscal documento);
 }

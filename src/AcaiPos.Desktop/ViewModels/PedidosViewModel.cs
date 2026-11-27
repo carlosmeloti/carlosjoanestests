@@ -18,8 +18,14 @@ public sealed class PedidosViewModel : ObservableObject
     private readonly CashRegisterService _caixa;
     private readonly Action<string> _avisar;
     private readonly Func<PedidoRemoto, Task> _abrirNoPdv;
+    private readonly Func<PedidoRemoto, Task> _alterar;
+    private readonly Func<PedidoRemoto, Task> _reimprimir;
+    private readonly Func<Task<StatusPedido?>> _obterLimite;
     private readonly Func<bool, Task> _salvarBlocos;
     private readonly DispatcherTimer _timer;
+    private bool _acompanhar;
+    private bool _atualizacaoAutomatica = true;
+    private bool _tela;
     private List<PedidoRemoto> _base = [];
     private List<PedidoRemoto> _filtrados = [];
     private int _pagina;
@@ -38,13 +44,19 @@ public sealed class PedidosViewModel : ObservableObject
     private bool _filtrosVisiveis = true;
     private PedidoLinha? _selecionado;
     private string _motivo = string.Empty;
+    private string _avisoDetalhe = string.Empty;
     private string _autorizador = string.Empty;
     private string _pin = string.Empty;
     private string? _destino;
     private int _indiceGrade = -1;
     private Guid? _focoId;
+    private Guid? _focoSolicitado;
+    private int _focoGeracao;
+    private bool _reaplicarFoco;
     private bool _exibirBlocos;
     private bool _aplicandoPreferencia;
+    private bool _atualizarLimite = true;
+    private StatusPedido? _limiteAlteracao;
     private string _legendaTrilha = "Selecione um pedido";
     private bool _trilhaCancelada;
 
@@ -54,7 +66,10 @@ public sealed class PedidosViewModel : ObservableObject
         CashRegisterService caixa,
         Action<string> avisar,
         Func<PedidoRemoto, Task> abrirNoPdv,
-        Func<bool, Task> salvarBlocos)
+        Func<bool, Task> salvarBlocos,
+        Func<Task<StatusPedido?>> obterLimite,
+        Func<PedidoRemoto, Task> alterar,
+        Func<PedidoRemoto, Task> reimprimir)
     {
         _quadro = quadro;
         _vendas = vendas;
@@ -62,6 +77,9 @@ public sealed class PedidosViewModel : ObservableObject
         _avisar = avisar;
         _abrirNoPdv = abrirNoPdv;
         _salvarBlocos = salvarBlocos;
+        _obterLimite = obterLimite;
+        _alterar = alterar;
+        _reimprimir = reimprimir;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         _timer.Tick += (_, _) => _ = RecarregarAsync();
         AtualizarCommand = new RelayCommand(async _ => await RecarregarAsync());
@@ -72,6 +90,10 @@ public sealed class PedidosViewModel : ObservableObject
         AbrirCommand = new RelayCommand(async p => await AbrirAsync(p as PedidoLinha));
         DetalheCommand = new RelayCommand(p => AbrirDetalhe(p as PedidoLinha));
         FecharDetalheCommand = new RelayCommand(_ => Selecionado = null);
+        AlterarCommand = new RelayCommand(
+            async p => await AlterarAsync(p as PedidoLinha),
+            p => p is PedidoLinha linha ? linha.PodeAlterar : Selecionado is { PodeAlterar: true });
+        ReimprimirCommand = new RelayCommand(async p => await ReimprimirAsync(p as PedidoLinha));
         IrCommand = new RelayCommand(async _ => await IrAsync(), _ => PodeConfirmarDestino());
         CancelarCommand = new RelayCommand(async _ => await CancelarAsync(), _ => Selecionado is not null && Selecionado.Origem.Status != StatusPedido.Finalizado && Selecionado.Origem.Status != StatusPedido.Cancelado);
         Ciclos.Add(new CicloOpcao(null, "Todos"));
@@ -81,7 +103,7 @@ public sealed class PedidosViewModel : ObservableObject
 
     public ObservableCollection<PedidoLinha> Linhas { get; } = [];
     public ObservableCollection<PassoTrilha> Trilha { get; } = [];
-    public ObservableCollection<string> Canais { get; } = ["Todos", "Loja", "Pré-venda", "iFood", "99Food", "Zé Delivery", "Outra"];
+    public ObservableCollection<string> Canais { get; } = ["Todos", "Loja", "Pré-venda", "iFood", "99Food", "Zé Delivery", "WhatsApp", "Outra"];
     public ObservableCollection<string> StatusOpcoes { get; } = ["Todos", "Recebido", "Aceito", "Em preparo", "Pronto", "Saiu para entrega", "Finalizado", "Cancelado"];
     public ObservableCollection<string> Periodos { get; } = ["Hoje", "Ontem", "Últimos 7 dias"];
     public ObservableCollection<string> Horarios { get; } = ["Todo o dia", "Manhã", "Tarde", "Noite"];
@@ -98,6 +120,8 @@ public sealed class PedidosViewModel : ObservableObject
     public RelayCommand AbrirCommand { get; }
     public RelayCommand DetalheCommand { get; }
     public RelayCommand FecharDetalheCommand { get; }
+    public RelayCommand AlterarCommand { get; }
+    public RelayCommand ReimprimirCommand { get; }
     public RelayCommand IrCommand { get; }
     public RelayCommand CancelarCommand { get; }
 
@@ -304,6 +328,7 @@ public sealed class PedidosViewModel : ObservableObject
             RaisePropertyChanged(nameof(PedeAutorizacao));
             IrCommand.RaiseCanExecuteChanged();
             CancelarCommand.RaiseCanExecuteChanged();
+            AlterarCommand.RaiseCanExecuteChanged();
         }
     }
 
@@ -325,8 +350,20 @@ public sealed class PedidosViewModel : ObservableObject
     public string Motivo
     {
         get => _motivo;
-        set => SetProperty(ref _motivo, value);
+        set
+        {
+            if (SetProperty(ref _motivo, value) && !string.IsNullOrWhiteSpace(value))
+                DefinirAvisoDetalhe(string.Empty);
+        }
     }
+
+    public string AvisoDetalhe
+    {
+        get => _avisoDetalhe;
+        private set => DefinirAvisoDetalhe(value);
+    }
+
+    public bool TemAvisoDetalhe => !string.IsNullOrWhiteSpace(_avisoDetalhe);
 
     public string Autorizador
     {
@@ -340,17 +377,70 @@ public sealed class PedidosViewModel : ObservableObject
         set => SetProperty(ref _pin, value);
     }
 
+    public string NovosRotulo => Novos > 0 ? Novos.ToString() : string.Empty;
+
+    public void DefinirAtualizacaoAutomatica(bool ligada)
+    {
+        _atualizacaoAutomatica = ligada;
+        if (ligada && (_tela || _acompanhar))
+        {
+            if (!_timer.IsEnabled)
+                _timer.Start();
+            return;
+        }
+
+        if (!ligada)
+            _timer.Stop();
+    }
+
+    public void Acompanhar(bool ligado)
+    {
+        _acompanhar = ligado;
+        if (ligado)
+        {
+            if (_atualizacaoAutomatica && !_timer.IsEnabled)
+                _timer.Start();
+            _ = RecarregarAsync();
+            return;
+        }
+
+        if (!_tela)
+            _timer.Stop();
+    }
+
+    public void DefinirLimite(StatusPedido? limite)
+    {
+        _limiteAlteracao = Pedido.CorteAlteracao(limite);
+        if (_base.Count > 0)
+            Aplicar();
+    }
+
+    public void Focar(Guid id)
+    {
+        if (id == Guid.Empty)
+            return;
+        _focoId = id;
+        _focoSolicitado = id;
+        _focoGeracao++;
+        if (_carregando)
+            _reaplicarFoco = true;
+    }
+
     public void Ligar()
     {
-        if (!_timer.IsEnabled)
+        _tela = true;
+        _atualizarLimite = true;
+        if (_atualizacaoAutomatica && !_timer.IsEnabled)
             _timer.Start();
         _ = RecarregarAsync();
     }
 
     public void Desligar()
     {
-        _timer.Stop();
+        _tela = false;
         Selecionado = null;
+        if (!_acompanhar)
+            _timer.Stop();
     }
 
     private async Task RecarregarAsync()
@@ -359,24 +449,43 @@ public sealed class PedidosViewModel : ObservableObject
             return;
 
         _carregando = true;
+        var geracao = _focoGeracao;
         try
         {
+            if (_focoSolicitado is Guid pedido)
+                _focoId = pedido;
             var (de, ate) = Intervalo();
             var hoje = DateTime.Today;
             var inicio = de < hoje ? de : hoje;
             var fim = ate > hoje ? ate : hoje;
-            var lista = await _quadro.ListarAsync(inicio, fim);
+            var limite = _atualizarLimite ? _obterLimite() : Task.FromResult(_limiteAlteracao);
+            var listaTarefa = _quadro.ListarAsync(inicio, fim);
+            await Task.WhenAll(limite, listaTarefa);
+            if (_atualizarLimite)
+            {
+                _limiteAlteracao = limite.Result;
+                _atualizarLimite = false;
+            }
+
+            var lista = listaTarefa.Result;
             _base = lista.ToList();
             await CarregarCiclosAsync();
             Aplicar();
         }
         catch (Exception ex)
         {
-            _avisar(ex.Message);
+            if (_tela)
+                _avisar(ex.Message);
         }
         finally
         {
+            var deNovo = _reaplicarFoco || geracao != _focoGeracao;
+            _reaplicarFoco = false;
             _carregando = false;
+            if (geracao == _focoGeracao)
+                _focoSolicitado = null;
+            if (deNovo)
+                _ = RecarregarAsync();
         }
     }
 
@@ -402,6 +511,7 @@ public sealed class PedidosViewModel : ObservableObject
         EntreguesHoje = hoje.Count(item => item.Status == StatusPedido.Finalizado);
         FaturamentoHoje = hoje.Where(item => item.Pagamento == SituacaoPagamentoPedido.Pago).Sum(item => item.Total).ToString("C");
         RaisePropertyChanged(nameof(Novos));
+        RaisePropertyChanged(nameof(NovosRotulo));
         RaisePropertyChanged(nameof(Preparando));
         RaisePropertyChanged(nameof(Prontos));
         RaisePropertyChanged(nameof(EntreguesHoje));
@@ -442,6 +552,13 @@ public sealed class PedidosViewModel : ObservableObject
         };
 
         _filtrados = consulta.OrderByDescending(item => item.CriadoEm).ToList();
+        if (_focoId is Guid foco)
+        {
+            var posicao = _filtrados.FindIndex(item => item.Id == foco);
+            if (posicao >= 0)
+                _pagina = posicao / TamanhoPagina;
+        }
+
         var paginas = Math.Max(1, (int)Math.Ceiling(_filtrados.Count / (double)TamanhoPagina));
         if (_pagina >= paginas)
             _pagina = paginas - 1;
@@ -530,7 +647,7 @@ public sealed class PedidosViewModel : ObservableObject
         var foco = _focoId;
         Linhas.Clear();
         foreach (var item in _filtrados.Skip(_pagina * TamanhoPagina).Take(TamanhoPagina))
-            Linhas.Add(new PedidoLinha(item));
+            Linhas.Add(new PedidoLinha(item, _limiteAlteracao));
         var indice = -1;
         if (foco is Guid id)
         {
@@ -609,9 +726,30 @@ public sealed class PedidosViewModel : ObservableObject
         await _abrirNoPdv(linha.Origem);
     }
 
+    private async Task AlterarAsync(PedidoLinha? linha)
+    {
+        linha ??= Selecionado;
+        if (linha is not { PodeAlterar: true })
+            return;
+
+        var origem = linha.Origem;
+        if (ReferenceEquals(Selecionado, linha))
+            Selecionado = null;
+        await _alterar(origem);
+    }
+
+    private async Task ReimprimirAsync(PedidoLinha? linha)
+    {
+        if (linha is null)
+            return;
+
+        await _reimprimir(linha.Origem);
+    }
+
     private void AbrirDetalhe(PedidoLinha? linha)
     {
         Motivo = string.Empty;
+        DefinirAvisoDetalhe(string.Empty);
         Autorizador = string.Empty;
         Pin = string.Empty;
         Selecionado = linha;
@@ -661,7 +799,7 @@ public sealed class PedidosViewModel : ObservableObject
             return;
         if (string.IsNullOrWhiteSpace(_motivo))
         {
-            _avisar("Informe o motivo do cancelamento.");
+            DefinirAvisoDetalhe("É necessário informar o motivo do cancelamento.");
             return;
         }
 
@@ -682,9 +820,16 @@ public sealed class PedidosViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _avisar(ex.Message);
+            DefinirAvisoDetalhe(ex.Message);
             await RecarregarAsync();
         }
+    }
+
+    private void DefinirAvisoDetalhe(string texto)
+    {
+        if (!SetProperty(ref _avisoDetalhe, texto, nameof(AvisoDetalhe)))
+            return;
+        RaisePropertyChanged(nameof(TemAvisoDetalhe));
     }
 
     private void DefinirData(ref DateTime campo, DateTime valor, string nome, bool ate)
@@ -751,6 +896,7 @@ public sealed class PedidosViewModel : ObservableObject
         "iFood" => CanalPedido.IFood,
         "99Food" => CanalPedido.Food99,
         "Zé Delivery" => CanalPedido.ZeDelivery,
+        "WhatsApp" => CanalPedido.WhatsApp,
         "Outra" => CanalPedido.Outra,
         _ => null
     };
@@ -790,22 +936,36 @@ public sealed class CicloOpcao
 
 public sealed class PedidoLinha
 {
-    public PedidoLinha(PedidoRemoto origem)
+    public PedidoLinha(PedidoRemoto origem, StatusPedido? limiteAlteracao)
     {
         Origem = origem;
+        PodeAlterar = Pedido.AceitaItens(origem.Pagamento, origem.Status, limiteAlteracao);
     }
 
     public PedidoRemoto Origem { get; }
+    public bool PodeAlterar { get; }
     public string Numero => Origem.Numero;
     public string Quando => Origem.CriadoEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
     public string Canal => Origem.Canal == CanalPedido.Outra ? Origem.NomePlataforma ?? "Outra" : PedidoTexto.Canal(Origem.Canal);
     public string Cliente => string.IsNullOrWhiteSpace(Origem.ClienteNome) ? "—" : Origem.ClienteNome!;
     public string Telefone => Origem.Telefone ?? string.Empty;
     public string Status => PedidoTexto.Status(Origem.Status);
-    public string PagamentoLinha => string.IsNullOrWhiteSpace(Origem.FormaPagamentoDescricao)
-        ? PedidoTexto.Pagamento(Origem.Pagamento)
-        : $"{Origem.FormaPagamentoDescricao} · {PedidoTexto.Pagamento(Origem.Pagamento)}";
-    public string Entrega => $"{PedidoTexto.Tipo(Origem.TipoEntrega)} · {HaQuantoTempo()}";
+    public string PagamentoLinha
+    {
+        get
+        {
+            var texto = string.IsNullOrWhiteSpace(Origem.FormaPagamentoDescricao)
+                ? PedidoTexto.Pagamento(Origem.Pagamento)
+                : $"{Origem.FormaPagamentoDescricao} · {PedidoTexto.Pagamento(Origem.Pagamento)}";
+            var cobranca = PedidoTexto.Cobranca(Origem.MomentoPix, Origem.CobrancaPix);
+            if (cobranca.Length > 0)
+                texto += " · " + cobranca;
+            if (Origem.LevaMaquineta)
+                texto += " · Levar maquineta";
+            return texto;
+        }
+    }
+    public string Entrega => $"{PedidoTexto.Tipo(Origem.TipoEntrega)} · {PedidoTexto.TempoNaGrade(Origem.Status, Origem.CriadoEm, Origem.FinalizadoEm)}";
     public string Total => Origem.Total.ToString("C");
     public bool PodeAbrir => Origem.Pagamento == SituacaoPagamentoPedido.Pendente && Origem.Status != StatusPedido.Cancelado;
     public bool EhRecebido => Origem.Status == StatusPedido.Recebido;
@@ -818,16 +978,6 @@ public sealed class PedidoLinha
     public string ItensTexto => string.Join(Environment.NewLine, Origem.Itens.Select(item => $"{item.Quantity:0.###} × {item.ProductName}"));
     public string Endereco => string.IsNullOrWhiteSpace(Origem.Endereco) ? "—" : Origem.Endereco!;
     public string Observacao => string.IsNullOrWhiteSpace(Origem.Observacao) ? "—" : Origem.Observacao!;
-
-    private string HaQuantoTempo()
-    {
-        var minutos = (int)Math.Max(0, (DateTime.UtcNow - DateTime.SpecifyKind(Origem.CriadoEm, DateTimeKind.Utc)).TotalMinutes);
-        if (minutos < 1)
-            return "agora";
-        if (minutos < 60)
-            return $"há {minutos} min";
-        return $"há {minutos / 60} h";
-    }
 }
 
 public sealed class PassoTrilha

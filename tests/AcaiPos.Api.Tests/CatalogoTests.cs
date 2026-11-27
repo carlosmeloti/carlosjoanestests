@@ -8,11 +8,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AcaiPos.Api.Tests;
 
-public class CatalogoTests : IClassFixture<ApiFactory>
+public class CatalogoTests : IDisposable
 {
-    private readonly ApiFactory _factory;
+    private readonly ApiFactory _factory = new();
 
-    public CatalogoTests(ApiFactory factory) => _factory = factory;
+    public void Dispose() => _factory.Dispose();
 
     [Fact]
     public async Task Primeiro_Terminal_Semeia_E_O_Segundo_So_Recebe()
@@ -98,7 +98,7 @@ public class CatalogoTests : IClassFixture<ApiFactory>
 
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
-        Assert.Equal(1, await db.Products.CountAsync(item => EF.Property<Guid>(item, "LojaId") == primeiro.LojaId));
+        Assert.Equal(1, await db.Products.CountAsync());
     }
 
     [Fact]
@@ -165,9 +165,11 @@ public class CatalogoTests : IClassFixture<ApiFactory>
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
         var gravado = await db.Products.SingleAsync(item => item.Id == produtoId);
-        Assert.Equal(18m, gravado.SalePrice);
+        var preco = await db.PrecosLoja.SingleAsync(item => item.ProductId == produtoId && item.LojaId == acesso.LojaId);
+        var saldo = await db.SaldosLoja.SingleAsync(item => item.ProductId == produtoId && item.LojaId == acesso.LojaId);
+        Assert.Equal(18m, preco.SalePrice);
         Assert.Equal("Açaí", gravado.Name);
-        Assert.Equal(3m, gravado.StockQuantity);
+        Assert.Equal(3m, saldo.Quantity);
     }
 
     [Fact]
@@ -282,7 +284,7 @@ public class CatalogoTests : IClassFixture<ApiFactory>
         {
             var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
             var afetados = await db.Database.ExecuteSqlInterpolatedAsync(
-                $"""UPDATE "Products" SET "SalePrice" = {"8.75"} WHERE "Id" = {produtoId}""");
+                $"""UPDATE "PrecosLoja" SET "SalePrice" = {"8.75"} WHERE "ProductId" = {produtoId}""");
             Assert.Equal(1, afetados);
         }
 

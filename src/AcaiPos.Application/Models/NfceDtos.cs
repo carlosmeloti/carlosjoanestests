@@ -41,7 +41,9 @@ public sealed record ItemEmissao(
     decimal Quantidade,
     decimal ValorUnitario,
     decimal Desconto,
-    decimal Acrescimo);
+    decimal Acrescimo,
+    string IcmsCst = "40",
+    decimal AliquotaIcms = 0);
 
 public sealed record PagamentoEmissao(
     string CodigoTpag,
@@ -58,7 +60,9 @@ public sealed record PedidoEmissaoNfce(
     IReadOnlyList<ItemEmissao> Itens,
     IReadOnlyList<PagamentoEmissao> Pagamentos,
     decimal Troco,
-    string? JustificativaContingencia);
+    string? JustificativaContingencia,
+    decimal AliquotaPis = 0,
+    decimal AliquotaCofins = 0);
 
 public sealed record ResultadoEmissaoNfce(
     bool Autorizada,
@@ -73,6 +77,16 @@ public sealed record ResultadoEmissaoNfce(
     string? Protocolo)
 {
     public bool ServicoOperando => Status == "107";
+}
+
+public sealed record OpcaoCrtDto(int Codigo, string Descricao)
+{
+    public string Rotulo => $"{Codigo} — {Descricao}";
+}
+
+public sealed record OpcaoSituacaoDto(string Tipo, string Codigo, string Descricao)
+{
+    public string Rotulo => $"{Codigo} — {Descricao}";
 }
 
 public sealed record ConfiguracaoFiscalDto(
@@ -99,7 +113,9 @@ public sealed record ConfiguracaoFiscalDto(
     string? CertificadoArquivo,
     bool TemSenhaCertificado,
     string JustificativaContingencia,
-    bool EmitirPorPadrao);
+    bool EmitirPorPadrao,
+    decimal AliquotaPis = 0,
+    decimal AliquotaCofins = 0);
 
 public sealed record SalvarConfiguracaoFiscalRequest(
     string RazaoSocial,
@@ -123,7 +139,9 @@ public sealed record SalvarConfiguracaoFiscalRequest(
     string? CertificadoArquivo,
     string? SenhaCertificado,
     string JustificativaContingencia,
-    bool EmitirPorPadrao);
+    bool EmitirPorPadrao,
+    decimal AliquotaPis = 0,
+    decimal AliquotaCofins = 0);
 
 public sealed record ContingenciaPendenteDto(
     Guid Id,

@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Management.ViewModels"
+             xmlns:svc="clr-namespace:AcaiPos.Management.Services"
+             xmlns:controls="clr-namespace:AcaiPos.Management.Controls"
+             x:Class="AcaiPos.Management.Views.ItemNotaPage"
+             x:Name="Pagina"
+             x:DataType="vm:ItemNotaViewModel"
+             BackgroundColor="{StaticResource BgDeep}"
+             Title="Item da nota">
+    <ContentPage.Resources>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="FontFamily" Value="Segoe UI" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style TargetType="Entry">
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="BackgroundColor" Value="{StaticResource BgElevated}" />
+            <Setter Property="PlaceholderColor" Value="{StaticResource TextMuted}" />
+            <Setter Property="FontFamily" Value="Segoe UI" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="HeightRequest" Value="40" />
+        </Style>
+        <Style x:Key="Titulo" TargetType="Label">
+            <Setter Property="FontFamily" Value="Bahnschrift" />
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        </Style>
+        <Style x:Key="Secao" TargetType="Label">
+            <Setter Property="FontFamily" Value="Bahnschrift" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{StaticResource TextMuted}" />
+        </Style>
+        <Style x:Key="Cartao" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{StaticResource BgPanel}" />
+            <Setter Property="Stroke" Value="{StaticResource Stroke}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Padding" Value="18" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid>
+    <ScrollView>
+        <VerticalStackLayout Padding="28,18,28,24" Spacing="14">
+            <Grid ColumnDefinitions="*,Auto">
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="ITEM DA NOTA" Style="{StaticResource Secao}" />
+                    <Label Text="{Binding Titulo}" Style="{StaticResource Titulo}" LineBreakMode="TailTruncation" />
+                    <Label Text="{Binding Codigo}" TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+                <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                    <Button Text="Limpar edições" Command="{Binding LimparEdicoesCommand}" />
+                    <Button Text="Voltar à nota" Style="{StaticResource PrimaryButton}" Command="{Binding VoltarCommand}" />
+                </HorizontalStackLayout>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="14" RowDefinitions="Auto,Auto" RowSpacing="14">
+                <Border Style="{StaticResource Cartao}" StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Cadastro" FontFamily="Bahnschrift" FontSize="18" />
+                        <Label Text="Nome" Style="{StaticResource Secao}" />
+                        <Entry Text="{Binding Linha.Nome}" IsReadOnly="{Binding Linha.CadastroTravado}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Unidade" Style="{StaticResource Secao}" />
+                                <Entry Text="{Binding Linha.Unidade}" IsReadOnly="{Binding Linha.CadastroTravado}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Referência" Style="{StaticResource Secao}" />
+                                <Entry Text="{Binding Linha.Referencia}" IsReadOnly="{Binding Linha.CadastroTravado}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <HorizontalStackLayout Spacing="8">
+                            <controls:CaixaMarcacao IsChecked="{Binding Linha.Fracionado}" IsEnabled="{Binding Linha.PodeEditarCadastro}" />
+                            <Label Text="Fracionado" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <Label Text="Código de barras" Style="{StaticResource Secao}" />
+                        <Entry Text="{Binding Linha.Barras}" IsReadOnly="{Binding Linha.CadastroTravado}" Keyboard="Numeric">
+                            <Entry.Behaviors>
+                                <controls:DigitosBehavior />
+                            </Entry.Behaviors>
+                        </Entry>
+                        <Grid ColumnDefinitions="*,*,80" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="NCM" Style="{StaticResource Secao}" />
+                                <Entry Text="{Binding Linha.Ncm}" IsReadOnly="{Binding Linha.CadastroTravado}" Keyboard="Numeric">
+                                    <Entry.Behaviors>
+                                        <controls:DigitosBehavior />
+                                    </Entry.Behaviors>
+                                </Entry>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="CEST" Style="{StaticResource Secao}" />
+                                <Entry Text="{Binding Linha.Cest}" IsReadOnly="{Binding Linha.CadastroTravado}" Keyboard="Numeric">
+                                    <Entry.Behaviors>
+                                        <controls:DigitosBehavior />
+                                    </Entry.Behaviors>
+                                </Entry>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" Spacing="4">
+                                <Label Text="Origem" Style="{StaticResource Secao}" />
+                                <Entry Text="{Binding Linha.Origem}" IsReadOnly="{Binding Linha.CadastroTravado}" Keyboard="Numeric" MaxLength="1">
+                                    <Entry.Behaviors>
+                                        <controls:DigitosBehavior />
+                                    </Entry.Behaviors>
+                                </Entry>
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Quantidade" Style="{StaticResource Secao}" />
+                                <Entry Text="{Binding Linha.Quantidade}" IsReadOnly="True" BackgroundColor="{StaticResource BgPanel}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Custo unitário" Style="{StaticResource Secao}" />
+                                <Entry Text="{Binding Linha.Custo}" IsReadOnly="True" BackgroundColor="{StaticResource BgPanel}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout Grid.Column="1" Spacing="14">
+                    <Border Style="{StaticResource Cartao}" StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Preço desta loja" FontFamily="Bahnschrift" FontSize="18" />
+                            <Label Text="{Binding Linha.PrecoAtual}" TextColor="{StaticResource TextMuted}" />
+                            <Label Text="Preço de venda" Style="{StaticResource Secao}" />
+                            <Entry Text="{Binding Linha.PrecoVenda}" Keyboard="Numeric" Placeholder="0,00" />
+                            <HorizontalStackLayout Spacing="8">
+                                <controls:CaixaMarcacao IsChecked="{Binding Linha.AtualizarPreco}" />
+                                <Label Text="Atualizar o preço de venda" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <HorizontalStackLayout Spacing="8">
+                                <controls:CaixaMarcacao IsChecked="{Binding Linha.AtualizarCusto}" />
+                                <Label Text="Atualizar o custo" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Style="{StaticResource Cartao}" StrokeShape="RoundRectangle 16">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Vínculo" FontFamily="Bahnschrift" FontSize="18" />
+                            <Label Text="{Binding Linha.ProdutoNome, TargetNullValue='Nenhum produto vinculado'}" />
+                            <Label Text="{Binding Linha.Situacao}" TextColor="{StaticResource TextMuted}" />
+                            <Entry Text="{Binding Busca}" Placeholder="Nome, SKU ou código de barras" />
+                            <HorizontalStackLayout Spacing="8">
+                                <Button Text="Buscar" Command="{Binding BuscarCommand}" />
+                                <Button Text="Limpar vínculo" Command="{Binding LimparCommand}" />
+                            </HorizontalStackLayout>
+                            <CollectionView ItemsSource="{Binding Resultados}" HeightRequest="160" SelectionMode="None">
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate x:DataType="svc:ProdutoBuscaNota">
+                                        <Button Text="{Binding Nome}"
+                                                Margin="0,2"
+                                                Clicked="OnVincular"
+                                                CommandParameter="{Binding .}" />
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Cartao}" StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Fisco da nota" FontFamily="Bahnschrift" FontSize="18" />
+                        <Label Text="Valores como o fornecedor escriturou. O cadastro de venda usa NCM, CEST e origem deste item." TextColor="{StaticResource TextMuted}" />
+                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="ICMS" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Linha.ResumoIcms}" FontSize="12" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="IPI" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Linha.ResumoIpi}" FontSize="12" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="2" Spacing="4">
+                                <Label Text="PIS" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Linha.ResumoPis}" FontSize="12" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="3" Spacing="4">
+                                <Label Text="COFINS" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Linha.ResumoCofins}" FontSize="12" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+
+            <Label Text="{Binding Mensagem}" TextColor="{StaticResource Warning}" />
+        </VerticalStackLayout>
+    </ScrollView>
+    <controls:ConsultaEmAndamento />
+    </Grid>
+</ContentPage>

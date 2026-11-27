@@ -30,6 +30,14 @@ public sealed class InscricaoTerminalService
             atual.TemSegredo));
     }
 
+    public string? RevelarSegredo()
+    {
+        var atual = _db.InscricoesTerminais.FirstOrDefault();
+        if (atual is null || !atual.TemSegredo)
+            return null;
+        return _protecao.Revelar(atual.SegredoProtegido);
+    }
+
     public async Task SalvarAsync(
         string enderecoApi,
         string lojaIdTexto,

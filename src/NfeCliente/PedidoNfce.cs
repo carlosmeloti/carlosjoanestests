@@ -39,7 +39,9 @@ public sealed record ItemPedidoNfce(
     decimal Quantidade,
     decimal ValorUnitario,
     decimal Desconto,
-    decimal Acrescimo);
+    decimal Acrescimo,
+    string IcmsCst = "40",
+    decimal AliquotaIcms = 0);
 
 public sealed record PagamentoPedidoNfce(
     string CodigoTpag,
@@ -57,7 +59,9 @@ public sealed record PedidoNfce(
     IReadOnlyList<PagamentoPedidoNfce> Pagamentos,
     decimal Troco,
     bool Contingencia,
-    string? JustificativaContingencia);
+    string? JustificativaContingencia,
+    decimal AliquotaPis = 0,
+    decimal AliquotaCofins = 0);
 
 public sealed record ResultadoStatus(string Status, string Motivo)
 {

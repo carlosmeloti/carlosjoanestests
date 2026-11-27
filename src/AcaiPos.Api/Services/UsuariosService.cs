@@ -33,12 +33,53 @@ public sealed class UsuariosService
         return Mapear(usuario, UserRole.Administrator);
     }
 
-    public async Task<UsuariosGestao> ListarAsync(Guid lojaId, CancellationToken cancellationToken)
+    public async Task<PaginaGestao<UsuarioGestaoItem>> ListarAsync(
+        Guid lojaId,
+        int pagina,
+        int tamanho,
+        string? termo,
+        string? campo,
+        CancellationToken cancellationToken)
     {
-        var linhas = await CarregarAsync(lojaId, desde: null, soVivos: true, cancellationToken);
-        return new UsuariosGestao
+        var pedido = ConsultaPagina.Normalizar(pagina, tamanho, termo, campo);
+        var consulta =
+            from vinculo in _db.VinculosLoja
+            join usuario in _db.Users on vinculo.UsuarioId equals usuario.Id
+            where vinculo.LojaId == lojaId && usuario.DeletedAt == null
+            select new { usuario, vinculo };
+
+        if (pedido.Termo is string texto)
         {
-            Usuarios = linhas.Select(item => Mapear(item.Usuario, item.Papel)).ToList()
+            if (pedido.Campo == "id")
+            {
+                consulta = Guid.TryParse(texto, out var id)
+                    ? consulta.Where(item => item.usuario.Id == id)
+                    : consulta.Where(item => EF.Functions.Like(item.usuario.Id.ToString(), ConsultaPagina.Contem(texto)));
+            }
+            else if (pedido.Campo == "nome")
+            {
+                var padrao = ConsultaPagina.Contem(texto);
+                consulta = consulta.Where(item =>
+                    EF.Functions.Like(item.usuario.Name, padrao)
+                    || EF.Functions.Like(item.usuario.Username, padrao));
+            }
+            else
+            {
+                consulta = consulta.Where(item => false);
+            }
+        }
+
+        var paginaItens = await ConsultaPagina.MaterializarAsync(
+            consulta.OrderBy(item => item.usuario.Name),
+            pedido.Pagina,
+            pedido.Tamanho,
+            cancellationToken);
+        return new PaginaGestao<UsuarioGestaoItem>
+        {
+            Itens = paginaItens.Itens.Select(item => Mapear(item.usuario, item.vinculo.Papel)).ToList(),
+            Pagina = paginaItens.Pagina,
+            Tamanho = paginaItens.Tamanho,
+            Total = paginaItens.Total
         };
     }
 
@@ -106,7 +147,7 @@ public sealed class UsuariosService
             _db.Entry(usuario).Property("BloqueadoAte").CurrentValue = null;
         }
 
-        vinculo.DefinirPapel(pedido.Papel);
+        await EspalharVinculoAsync(usuario.Id, pedido.Papel, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return Mapear(usuario, pedido.Papel);
     }
@@ -158,9 +199,28 @@ public sealed class UsuariosService
             ? null
             : SegredoHasher.Hash(senha);
         _db.Entry(usuario).Property("FalhasAcesso").CurrentValue = 0;
-        _db.VinculosLoja.Add(VinculoLoja.Criar(usuario.Id, lojaId, papel));
+        await EspalharVinculoAsync(usuario.Id, papel, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return usuario;
+    }
+
+    private async Task EspalharVinculoAsync(Guid usuarioId, UserRole papel, CancellationToken cancellationToken)
+    {
+        var lojas = await _db.Stores
+            .Where(item => item.DeletedAt == null)
+            .Select(item => item.Id)
+            .ToListAsync(cancellationToken);
+        var vinculos = await _db.VinculosLoja
+            .Where(item => item.UsuarioId == usuarioId)
+            .ToListAsync(cancellationToken);
+        foreach (var loja in lojas)
+        {
+            var vinculo = vinculos.FirstOrDefault(item => item.LojaId == loja);
+            if (vinculo is null)
+                _db.VinculosLoja.Add(VinculoLoja.Criar(usuarioId, loja, papel));
+            else
+                vinculo.DefinirPapel(papel);
+        }
     }
 
     private async Task ExigirLojaAsync(Guid lojaId, CancellationToken cancellationToken)

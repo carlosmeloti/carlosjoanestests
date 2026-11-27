@@ -42,6 +42,7 @@ internal sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.ConfigureAuditable();
         builder.Property(x => x.Code).HasMaxLength(40).IsRequired();
         builder.Property(x => x.Name).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.Logo);
         builder.HasIndex(x => x.Code).IsUnique();
     }
 }
@@ -91,13 +92,32 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(x => x.CofinsCst).HasMaxLength(2).IsRequired();
         builder.Property(x => x.IbsCbsCst).HasMaxLength(3).IsRequired();
         builder.Property(x => x.CClassTrib).HasMaxLength(6).IsRequired();
-        builder.HasIndex(x => x.Sku).IsUnique();
+        builder.Property(x => x.IcmsCst).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.AliquotaIcms).HasPrecision(8, 4);
+        builder.HasIndex(x => x.Sku).IsUnique().HasFilter("\"Sku\" <> ''");
         builder.HasIndex(x => x.Barcode);
         builder.HasMany(x => x.Categories)
             .WithOne()
             .HasForeignKey(x => x.ProductId)
             .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(x => x.Categories).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+internal sealed class ProductImageConfiguration : IEntityTypeConfiguration<ProductImage>
+{
+    public void Configure(EntityTypeBuilder<ProductImage> builder)
+    {
+        builder.ToTable("ProductImages");
+        builder.ConfigureAuditable();
+        builder.Property(x => x.Conteudo).IsRequired();
+        builder.Property(x => x.Ordem).IsRequired();
+        builder.Property(x => x.EhVitrine).IsRequired();
+        builder.HasIndex(x => x.ProductId);
+        builder.HasOne<Product>()
+            .WithMany()
+            .HasForeignKey(x => x.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -162,6 +182,9 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         builder.Property(x => x.DiscountAmount).HasPrecision(18, 2);
         builder.Property(x => x.SurchargeAmount).HasPrecision(18, 2);
         builder.Property(x => x.Total).HasPrecision(18, 2);
+        builder.Property(x => x.Comissao).HasPrecision(18, 2);
+        builder.Property(x => x.CashbackValor).HasPrecision(18, 2);
+        builder.Property(x => x.CashbackTratamento).HasConversion<int>();
         builder.Property(x => x.Status).HasConversion<int>();
         builder.Property(x => x.Origin).HasConversion<int>();
         builder.Property(x => x.StoreId).IsRequired();
@@ -277,6 +300,8 @@ internal sealed class ConfiguracaoFiscalConfiguration : IEntityTypeConfiguration
         builder.Property(x => x.NomeFantasia).HasMaxLength(60).IsRequired();
         builder.Property(x => x.Cnpj).HasMaxLength(14).IsRequired();
         builder.Property(x => x.InscricaoEstadual).HasMaxLength(14).IsRequired();
+        builder.Property(x => x.AliquotaPis).HasPrecision(8, 4);
+        builder.Property(x => x.AliquotaCofins).HasPrecision(8, 4);
         builder.Property(x => x.Logradouro).HasMaxLength(60).IsRequired();
         builder.Property(x => x.Numero).HasMaxLength(60).IsRequired();
         builder.Property(x => x.Bairro).HasMaxLength(60).IsRequired();
@@ -300,12 +325,20 @@ internal sealed class ConfiguracaoConfiguration : IEntityTypeConfiguration<Confi
         builder.ConfigureAuditable();
         builder.Property(x => x.ModoInterface).HasConversion<int>().IsRequired();
         builder.Property(x => x.ExibirBlocosProdutos).IsRequired();
+        builder.Property(x => x.BlocosHorizontais).IsRequired();
+        builder.Property(x => x.PosicaoFotoBloco).HasConversion<int>().IsRequired();
+        builder.Property(x => x.BlocosPorLinha).IsRequired();
         builder.Property(x => x.ExibirCategorias).IsRequired();
         builder.Property(x => x.ExibirPessoasEmLinhas).IsRequired();
+        builder.Property(x => x.CarrinhoEmGrade).IsRequired();
         builder.Property(x => x.ExibirSeletorCupomFiscal).IsRequired();
         builder.Property(x => x.CupomFiscalLigado).IsRequired();
         builder.Property(x => x.EnderecoHub).HasMaxLength(300).IsRequired();
         builder.Property(x => x.ModoDelivery).IsRequired();
+        builder.Property(x => x.ExibirCashback);
+        builder.Property(x => x.ImprimirGuiaEntrega).IsRequired();
+        builder.Property(x => x.AtualizarGradePedidos).IsRequired();
+        builder.Property(x => x.AlteracaoPedidoApartirDe).HasConversion<int?>();
         builder.Property(x => x.NcmPadrao).HasMaxLength(8).IsRequired();
         builder.Property(x => x.CfopPadrao).HasMaxLength(4).IsRequired();
         builder.Property(x => x.OrigemPadrao).IsRequired();
@@ -315,6 +348,8 @@ internal sealed class ConfiguracaoConfiguration : IEntityTypeConfiguration<Confi
         builder.Property(x => x.CofinsCstPadrao).HasMaxLength(2).IsRequired();
         builder.Property(x => x.IbsCbsCstPadrao).HasMaxLength(3).IsRequired();
         builder.Property(x => x.CClassTribPadrao).HasMaxLength(6).IsRequired();
+        builder.Property(x => x.IcmsCstPadrao).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.AliquotaIcmsPadrao).HasPrecision(8, 4);
     }
 }
 
@@ -398,6 +433,26 @@ internal sealed class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
     }
 }
 
+internal sealed class ClienteEnderecoConfiguration : IEntityTypeConfiguration<ClienteEndereco>
+{
+    public void Configure(EntityTypeBuilder<ClienteEndereco> builder)
+    {
+        builder.ToTable("ClientesEnderecos");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Apelido).HasMaxLength(40);
+        builder.Property(x => x.Logradouro).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.Numero).HasMaxLength(20).IsRequired();
+        builder.Property(x => x.Complemento).HasMaxLength(60);
+        builder.Property(x => x.Bairro).HasMaxLength(80).IsRequired();
+        builder.Property(x => x.Cidade).HasMaxLength(80).IsRequired();
+        builder.Property(x => x.Uf).HasMaxLength(2).IsRequired();
+        builder.Property(x => x.Cep).HasMaxLength(8).IsRequired();
+        builder.Property(x => x.Ibge).HasMaxLength(7);
+        builder.HasIndex(x => x.ClienteId);
+    }
+}
+
 internal sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
 {
     public void Configure(EntityTypeBuilder<Pedido> builder)
@@ -424,6 +479,10 @@ internal sealed class PedidoConfiguration : IEntityTypeConfiguration<Pedido>
         builder.Property(x => x.Pagamento).HasConversion<int>().IsRequired();
         builder.Property(x => x.Ticket).HasMaxLength(40);
         builder.Property(x => x.MotivoCancelamento).HasMaxLength(240);
+        builder.Property(x => x.ErroHub).HasMaxLength(240);
+        builder.Property(x => x.MomentoPix).HasConversion<int>().IsRequired();
+        builder.Property(x => x.CobrancaPix).HasConversion<int>().IsRequired();
+        builder.Property(x => x.ReferenciaPix).HasMaxLength(40);
         builder.HasIndex(x => x.CriadoEm);
         builder.HasIndex(x => x.SaleId);
         builder.HasMany(x => x.Itens)
@@ -461,5 +520,28 @@ internal sealed class VendedorConfiguration : IEntityTypeConfiguration<Vendedor>
         builder.Property(x => x.Documento).HasMaxLength(14);
         builder.Property(x => x.Telefone).HasMaxLength(15);
         builder.Property(x => x.TelefoneSecundario).HasMaxLength(15);
+        builder.Property(x => x.Comissao).HasPrecision(18, 2);
+    }
+}
+
+internal sealed class CodigoCrtConfiguration : IEntityTypeConfiguration<CodigoCrt>
+{
+    public void Configure(EntityTypeBuilder<CodigoCrt> builder)
+    {
+        builder.ToTable("CodigosCrt");
+        builder.HasKey(x => x.Codigo);
+        builder.Property(x => x.Descricao).HasMaxLength(80).IsRequired();
+    }
+}
+
+internal sealed class SituacaoTributariaConfiguration : IEntityTypeConfiguration<SituacaoTributaria>
+{
+    public void Configure(EntityTypeBuilder<SituacaoTributaria> builder)
+    {
+        builder.ToTable("SituacoesTributarias");
+        builder.HasKey(x => new { x.Tipo, x.Codigo, x.Crt });
+        builder.Property(x => x.Tipo).HasMaxLength(10).IsRequired();
+        builder.Property(x => x.Codigo).HasMaxLength(3).IsRequired();
+        builder.Property(x => x.Descricao).HasMaxLength(120).IsRequired();
     }
 }

@@ -18,6 +18,13 @@ public static class AlphaKeypad
             typeof(AlphaKeypad),
             new PropertyMetadata(false, OnIsEnabledChanged));
 
+    public static readonly DependencyProperty AllowDigitsProperty =
+        DependencyProperty.RegisterAttached(
+            "AllowDigits",
+            typeof(bool),
+            typeof(AlphaKeypad),
+            new PropertyMetadata(false));
+
     public static readonly DependencyProperty IsSuppressedProperty =
         DependencyProperty.RegisterAttached(
             "IsSuppressed",
@@ -30,6 +37,12 @@ public static class AlphaKeypad
 
     public static void SetIsEnabled(DependencyObject element, bool value)
         => element.SetValue(IsEnabledProperty, value);
+
+    public static bool GetAllowDigits(DependencyObject element)
+        => (bool)element.GetValue(AllowDigitsProperty);
+
+    public static void SetAllowDigits(DependencyObject element, bool value)
+        => element.SetValue(AllowDigitsProperty, value);
 
     public static bool GetIsSuppressed(DependencyObject element)
         => (bool)element.GetValue(IsSuppressedProperty);
@@ -81,7 +94,9 @@ public static class AlphaKeypad
         if (GetIsSuppressed(textBox))
             return;
 
-        View().SetUppercase(false);
+        var view = View();
+        view.SetUppercase(false);
+        view.SetAllowDigits(GetAllowDigits(textBox));
         Popup().Show(textBox);
     }
 
@@ -101,6 +116,9 @@ public static class AlphaKeypad
                 break;
             case "space":
                 KeypadPopup.Insert(box, " ");
+                break;
+            case string digito when digito.Length == 1 && char.IsDigit(digito[0]):
+                KeypadPopup.Insert(box, digito);
                 break;
             case string letter when letter.Length == 1 && char.IsLetter(letter[0]):
                 var text = View().IsUppercase

@@ -38,6 +38,10 @@ public static class MontadorLote
                     ClienteNome = venda.ClienteNome,
                     VendedorId = venda.VendedorId,
                     VendedorNome = venda.VendedorNome,
+                    Comissao = venda.Comissao,
+                    CashbackValor = venda.CashbackValor,
+                    CashbackReservaId = venda.CashbackReservaId,
+                    CashbackTratamento = venda.CashbackTratamento,
                     CreatedAt = venda.CreatedAt,
                     UpdatedAt = venda.UpdatedAt,
                     Itens = itens.Select(item => new ItemLote
@@ -115,6 +119,42 @@ public static class MontadorLote
                     CreatedAt = movimento.CreatedAt,
                     UpdatedAt = movimento.UpdatedAt,
                     DeletedAt = movimento.DeletedAt
+                }
+            ]
+        };
+    }
+
+    public static CorpoLote DeDocumento(DocumentoFiscal documento, Guid lojaId, Guid terminalId)
+    {
+        return new CorpoLote
+        {
+            DocumentosFiscais =
+            [
+                new DocumentoFiscalLote
+                {
+                    Id = documento.Id,
+                    SaleId = documento.SaleId,
+                    StoreId = lojaId,
+                    TerminalId = terminalId,
+                    Modelo = documento.Modelo,
+                    Serie = documento.Serie,
+                    Numero = documento.Numero,
+                    Chave = documento.Chave,
+                    TipoEmissao = documento.TipoEmissao,
+                    Status = documento.Status,
+                    Protocolo = documento.Protocolo,
+                    ProtocoloCancelamento = documento.ProtocoloCancelamento,
+                    CStat = documento.CStat,
+                    Motivo = documento.Motivo,
+                    QrCode = documento.QrCode,
+                    UrlChave = documento.UrlChave,
+                    Xml = documento.Xml,
+                    XmlEvento = documento.XmlEvento,
+                    EmitidoEm = documento.EmitidoEm,
+                    AutorizadoEm = documento.AutorizadoEm,
+                    CanceladoEm = documento.CanceladoEm,
+                    CreatedAt = documento.CreatedAt,
+                    UpdatedAt = documento.UpdatedAt
                 }
             ]
         };

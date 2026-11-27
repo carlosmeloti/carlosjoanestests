@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Contador.ViewModels"
+             xmlns:svc="clr-namespace:AcaiPos.Contador.Services"
+             x:Class="AcaiPos.Contador.Views.VendasPage"
+             x:DataType="vm:VendasViewModel"
+             Title="Vendas fiscais">
+
+    <Grid x:Name="Raiz" RowDefinitions="Auto, Auto, Auto, *">
+
+        <Grid ColumnDefinitions="*, Auto" Padding="24,12,24,0">
+            <Label Text="NFC-e" Style="{StaticResource Titulo}" FontSize="26" VerticalOptions="Center" />
+            <Button Grid.Column="1" Text="Sair" Command="{Binding VoltarCommand}" />
+        </Grid>
+
+        <Border Grid.Row="1"
+                BackgroundColor="{StaticResource BgPanel}"
+                Stroke="{StaticResource Stroke}"
+                StrokeThickness="0,1"
+                Padding="24,12"
+                Margin="0,12,0,0">
+            <VerticalStackLayout Spacing="12">
+                <Grid ColumnDefinitions="220, Auto, Auto, Auto, 180, Auto, *" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                        <Label Text="Loja" Style="{StaticResource Muted}" />
+                        <Picker ItemsSource="{Binding Empresas}" SelectedItem="{Binding EmpresaSelecionada}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="4" VerticalOptions="Center">
+                        <Label Text="Trocar" Style="{StaticResource Muted}" />
+                        <Button Text="Trocar" Command="{Binding TrocarEmpresaCommand}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" Spacing="4" VerticalOptions="Center">
+                        <Label Text="Início" Style="{StaticResource Muted}" />
+                        <DatePicker Date="{Binding Desde}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="3" Spacing="4" VerticalOptions="Center">
+                        <Label Text="Fim" Style="{StaticResource Muted}" />
+                        <DatePicker Date="{Binding Ate}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="4" Spacing="4" VerticalOptions="Center">
+                        <Label Text="Situação" Style="{StaticResource Muted}" />
+                        <Picker ItemsSource="{Binding Situacoes}" SelectedItem="{Binding Situacao}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="5" Spacing="4" VerticalOptions="Center">
+                        <Label Text="Consultar" Style="{StaticResource Muted}" />
+                        <Button Text="Consultar" Style="{StaticResource Primario}" Command="{Binding ConsultarCommand}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="6" Text="{Binding Mensagem}" Style="{StaticResource Muted}" VerticalOptions="End" />
+                </Grid>
+                <HorizontalStackLayout Spacing="8">
+                    <Button Text="PDF" Command="{Binding SalvarPdfCommand}" />
+                    <Button Text="Imprimir" Command="{Binding ImprimirCommand}" />
+                    <Button Text="Zip do período" Command="{Binding BaixarZipCommand}" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*, *, *, *" ColumnSpacing="12" Padding="24,12">
+            <Border BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Autorizadas" Style="{StaticResource Muted}" />
+                    <Label Text="{Binding QuantidadeAutorizadas}" FontSize="26" FontAttributes="Bold" TextColor="{StaticResource Success}" />
+                    <Label Text="{Binding ValorAutorizadas, StringFormat='{0:C}'}" TextColor="{StaticResource Success}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Grid.Column="1" BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Canceladas" Style="{StaticResource Muted}" />
+                    <Label Text="{Binding QuantidadeCanceladas}" FontSize="26" FontAttributes="Bold" TextColor="{StaticResource Danger}" />
+                    <Label Text="{Binding ValorCanceladas, StringFormat='{0:C}'}" TextColor="{StaticResource Danger}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Grid.Column="2" BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Inutilizadas" Style="{StaticResource Muted}" />
+                    <Label Text="{Binding QuantidadeInutilizadas}" FontSize="26" FontAttributes="Bold" TextColor="{StaticResource TextMuted}" />
+                    <Label Text="{Binding ValorInutilizadas, StringFormat='{0:C}'}" TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+            </Border>
+            <Border Grid.Column="3" BackgroundColor="{StaticResource BgPanel}" Stroke="{StaticResource Stroke}" StrokeThickness="1" StrokeShape="RoundRectangle 16" Padding="16">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Todas" Style="{StaticResource Muted}" />
+                    <Label Text="{Binding QuantidadeTodas}" FontSize="26" FontAttributes="Bold" />
+                    <Label Text="{Binding ValorTodas, StringFormat='{0:C}'}" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+
+        <Grid x:Name="Grade" Grid.Row="3" ColumnDefinitions="Auto, 16, *" Padding="24,0,24,24">
+            <Border x:Name="ListaPainel"
+                    WidthRequest="720"
+                    BackgroundColor="{StaticResource BgPanel}"
+                    Stroke="{StaticResource Stroke}"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 20"
+                    Padding="8">
+                <Grid ColumnDefinitions="*, Auto">
+                    <CollectionView x:Name="ListaDocumentos"
+                                    ItemsSource="{Binding Vendas}"
+                                    SelectedItem="{Binding Selecionada}"
+                                    SelectionMode="Single">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="svc:VendaRemota">
+                                <Border Padding="14,12" StrokeThickness="0" StrokeShape="RoundRectangle 12" BackgroundColor="Transparent">
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroupList>
+                                            <VisualStateGroup Name="CommonStates">
+                                                <VisualState Name="Normal" />
+                                                <VisualState Name="Selected">
+                                                    <VisualState.Setters>
+                                                        <Setter Property="BackgroundColor" Value="{StaticResource AccentSoft}" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateGroupList>
+                                    </VisualStateManager.VisualStateGroups>
+                                    <Grid ColumnDefinitions="*, Auto" RowDefinitions="Auto, Auto">
+                                        <Label Text="{Binding Ticket}" FontAttributes="Bold" />
+                                        <Label Grid.Column="1" Text="{Binding Total, StringFormat='{0:C}'}" FontAttributes="Bold" />
+                                        <Label Grid.Row="1" Text="{Binding VendidaEm, StringFormat='{0:dd/MM/yyyy HH:mm}'}" Style="{StaticResource Muted}" />
+                                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding StatusFiscal}" Style="{StaticResource Muted}" HorizontalTextAlignment="End">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding StatusFiscal}" Value="Cancelada">
+                                                    <Setter Property="TextColor" Value="{StaticResource Danger}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                    <VerticalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center" Margin="8,0,4,0">
+                        <Button Text="&#xE70E;" FontFamily="Segoe MDL2 Assets" WidthRequest="44" HeightRequest="44" Padding="0" Command="{Binding SubirCommand}" />
+                        <Button Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" WidthRequest="44" HeightRequest="44" Padding="0" Command="{Binding DescerCommand}" />
+                    </VerticalStackLayout>
+                </Grid>
+            </Border>
+
+            <Border x:Name="Divisoria" Grid.Column="1" ZIndex="2" BackgroundColor="{StaticResource BgDeep}">
+                <BoxView WidthRequest="3" HeightRequest="56" CornerRadius="2" Color="{StaticResource Stroke}"
+                         HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+            </Border>
+
+            <Border Grid.Column="2"
+                    BackgroundColor="{StaticResource BgPanel}"
+                    Stroke="{StaticResource Stroke}"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 20"
+                    Padding="22">
+                <VerticalStackLayout Spacing="12" IsVisible="{Binding TemDetalhe}">
+                    <Label Text="{Binding Detalhe.Ticket}" Style="{StaticResource Titulo}" FontSize="26" />
+                    <Label Text="{Binding Detalhe.VendidaEm, StringFormat='{0:dd/MM/yyyy HH:mm}'}" />
+                    <Label Text="{Binding Detalhe.Total, StringFormat='Total {0:C}'}" FontSize="20" FontAttributes="Bold" />
+                    <Label Text="{Binding Detalhe.Chave}" LineBreakMode="CharacterWrap" />
+                    <Label Text="{Binding Detalhe.StatusFiscal}" TextColor="{Binding CorStatus}" />
+
+                    <CollectionView ItemsSource="{Binding Detalhe.Itens}" HeightRequest="180">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="svc:ItemRemoto">
+                                <Grid Padding="0,6" ColumnDefinitions="*, Auto">
+                                    <Label Text="{Binding Nome}" />
+                                    <Label Grid.Column="1" Text="{Binding Subtotal, StringFormat='{0:C}'}" />
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+
+                    <HorizontalStackLayout Spacing="8">
+                        <Button Text="Baixar XML" Style="{StaticResource Primario}" Command="{Binding BaixarXmlCommand}" />
+                        <Button Text="Evento" Command="{Binding BaixarEventoCommand}" IsVisible="{Binding TemEvento}" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </Grid>
+
+</ContentPage>

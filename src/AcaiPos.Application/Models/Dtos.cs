@@ -21,7 +21,15 @@ public sealed record ProductDto(
     string CategoryName,
     decimal SalePrice,
     decimal StockQuantity,
-    string UnitOfMeasure);
+    string UnitOfMeasure,
+    string? ImagemVitrine = null)
+{
+    public bool TemImagem => !string.IsNullOrWhiteSpace(ImagemVitrine);
+}
+
+public sealed record ImagemProdutoDto(Guid Id, int Ordem, string Conteudo, bool EhVitrine);
+
+public sealed record ImagemProdutoPedido(string Conteudo, bool EhVitrine);
 
 public sealed record ProductManageDto(
     Guid Id,
@@ -43,7 +51,9 @@ public sealed record ProductManageDto(
     string PisCst,
     string CofinsCst,
     string IbsCbsCst = "000",
-    string CClassTrib = "000001");
+    string CClassTrib = "000001",
+    string IcmsCst = "40",
+    decimal AliquotaIcms = 0);
 
 public sealed record SaveCategoryRequest(
     string Name,
@@ -60,6 +70,30 @@ public sealed record AjusteEstoquePedido(
     string? Observacao,
     bool ZerarNegativos,
     IReadOnlyList<AjusteEstoqueLinha> Linhas);
+
+public sealed record AjusteEstoqueConsulta(
+    Guid Id,
+    DateTime OcorridoEm,
+    StockMovementType Tipo,
+    string Motivo,
+    string? Observacao,
+    int QuantidadeItens);
+
+public sealed record AjusteEstoqueItemRelatorio(string Nome, string Sku, decimal Quantidade);
+
+public sealed record AjusteEstoqueRelatorio(
+    Guid Id,
+    DateTime OcorridoEm,
+    StockMovementType Tipo,
+    string Motivo,
+    string? Observacao,
+    IReadOnlyList<AjusteEstoqueItemRelatorio> Itens);
+
+public sealed record AjusteEstoqueImpressao(
+    string CodigoLoja,
+    string NomeLoja,
+    AjusteEstoqueRelatorio Relatorio,
+    DateTime ImpressoEm);
 
 public sealed record SaveProductRequest(
     string Name,
@@ -79,7 +113,9 @@ public sealed record SaveProductRequest(
     string PisCst,
     string CofinsCst,
     string IbsCbsCst = "000",
-    string CClassTrib = "000001");
+    string CClassTrib = "000001",
+    string IcmsCst = "40",
+    decimal AliquotaIcms = 0);
 
 public sealed record CartItemDto(
     Guid ProductId,
@@ -95,7 +131,8 @@ public sealed record PaymentDraftDto(
     string Descricao,
     bool CalculaTroco,
     decimal Amount,
-    decimal? AmountReceived = null);
+    decimal? AmountReceived = null,
+    string? ExternalReference = null);
 
 public sealed record SaleSummaryDto(
     Guid Id,

@@ -1,4 +1,5 @@
 using AcaiPos.Application.Abstractions;
+using AcaiPos.Application.Services;
 using AcaiPos.Application.Sync;
 using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
@@ -46,6 +47,9 @@ public sealed class SincronizadorCatalogo
 
             if (semeadura.Tipo == TipoSemeadura.Aceita)
             {
+                var imagens = await db.ProductImages.Where(item => item.SyncStatus != SyncStatus.Synced).ToListAsync(cancellationToken);
+                foreach (var imagem in imagens)
+                    imagem.MarkSynced();
                 inscricao.MarcarCatalogoLido(DateTime.UtcNow);
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -91,11 +95,12 @@ public sealed class SincronizadorCatalogo
         }
 
         await EnviarPrecosAsync(db, inscricao, segredo, cancellationToken);
+        await EnviarImagensAsync(db, inscricao, segredo, cancellationToken);
     }
 
     private void AvisarSeHouveLinha(CatalogoRecebido catalogo)
     {
-        if (catalogo.Categorias.Count > 0 || catalogo.Produtos.Count > 0 || catalogo.FormasPagamento.Count > 0)
+        if (catalogo.Categorias.Count > 0 || catalogo.Produtos.Count > 0 || catalogo.FormasPagamento.Count > 0 || catalogo.Imagens is { Count: > 0 })
             _aviso.CatalogoAplicado();
     }
 
@@ -154,8 +159,69 @@ public sealed class SincronizadorCatalogo
         }
     }
 
+    private async Task EnviarImagensAsync(PosDbContext db, InscricaoTerminal inscricao, string segredo, CancellationToken cancellationToken)
+    {
+        if (inscricao.CatalogoLidoEm is null)
+            return;
+
+        var produtosPendentes = await db.ProductImages
+            .Where(item => item.SyncStatus == SyncStatus.Pending)
+            .Select(item => item.ProductId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        foreach (var produtoId in produtosPendentes)
+        {
+            var jaTem = await db.SyncOperations.AnyAsync(
+                item => item.AggregateType == SyncAggregateType.ProductImages && item.AggregateId == produtoId,
+                cancellationToken);
+            if (!jaTem)
+                SyncOutbox.Enqueue(db, SyncAggregateType.ProductImages, produtoId, SyncOperationKind.Upsert);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var pendentes = await db.SyncOperations
+            .Where(item => item.Status == SyncStatus.Pending && item.AggregateType == SyncAggregateType.ProductImages)
+            .ToListAsync(cancellationToken);
+
+        foreach (var operacao in pendentes)
+        {
+            var conjunto = await MontarConjuntoAsync(db, operacao.AggregateId, cancellationToken);
+            var resultado = await _transporte.EnviarImagensAsync(
+                inscricao.EnderecoApi,
+                inscricao.TerminalId,
+                segredo,
+                conjunto,
+                cancellationToken);
+
+            if (resultado.Aceito && resultado.Imagens is not null)
+            {
+                var existentes = await db.ProductImages
+                    .Where(item => item.ProductId == operacao.AggregateId)
+                    .ToListAsync(cancellationToken);
+                Substituir(db, existentes, resultado.Imagens);
+                operacao.MarcarSincronizada();
+            }
+            else if (resultado.HttpStatus == 400)
+            {
+                operacao.RegistrarRecusa(resultado.Mensagem ?? "Imagens recusadas.");
+                db.SyncErrors.Add(SyncError.Create(operacao.Id, operacao.LastError!, resultado.HttpStatus));
+                await MarcarFalhaImagensAsync(db, operacao.AggregateId, cancellationToken);
+            }
+            else
+            {
+                operacao.RegistrarFalha(resultado.Mensagem ?? "Falha de rede.");
+                db.SyncErrors.Add(SyncError.Create(operacao.Id, operacao.LastError!, resultado.HttpStatus));
+                if (operacao.Status == SyncStatus.Error)
+                    await MarcarFalhaImagensAsync(db, operacao.AggregateId, cancellationToken);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+        }
+    }
+
     private static async Task AplicarAsync(PosDbContext db, CatalogoRecebido catalogo, CancellationToken cancellationToken)
     {
+        await AplicarFiscalAsync(db, catalogo, cancellationToken);
         foreach (var recebida in catalogo.Categorias)
         {
             var atual = await db.Categories.FirstOrDefaultAsync(item => item.Id == recebida.Id, cancellationToken);
@@ -225,7 +291,9 @@ public sealed class SincronizadorCatalogo
                     recebido.PisCst,
                     recebido.CofinsCst,
                     recebido.IbsCbsCst,
-                    recebido.CClassTrib);
+                    recebido.CClassTrib,
+                    recebido.IcmsCst,
+                    recebido.AliquotaIcms);
                 atual.AdotarId(recebido.Id);
                 atual.RedefinirCategorias(recebido.CategoryIds);
                 if (!recebido.IsActive)
@@ -258,13 +326,124 @@ public sealed class SincronizadorCatalogo
                 recebido.CofinsCst,
                 recebido.IbsCbsCst,
                 recebido.CClassTrib,
+                recebido.IcmsCst,
+                recebido.AliquotaIcms,
                 atualizarDadosFiscais: true);
             atual.AplicarTrilhaCentral(trilha, recebido.DeletedAt);
             atual.AplicarSaldoRecebido(recebido.StockQuantity + await DeltasNaoAceitosAsync(db, atual.Id, cancellationToken));
             if (!precoLocalVence)
                 await EncerrarPrecoPendenteAsync(db, atual.Id, cancellationToken);
         }
+
+        await AplicarImagensAsync(db, catalogo, cancellationToken);
     }
+
+    private static async Task AplicarFiscalAsync(PosDbContext db, CatalogoRecebido catalogo, CancellationToken cancellationToken)
+    {
+        if (catalogo.Fiscal is null)
+            return;
+
+        var configs = await db.ConfiguracoesFiscais.Where(item => item.DeletedAt == null).ToListAsync(cancellationToken);
+        if (configs.Count == 0)
+        {
+            var loja = await db.Stores.FirstOrDefaultAsync(item => item.DeletedAt == null, cancellationToken);
+            if (loja is null)
+                return;
+
+            var criada = ConfiguracaoFiscal.Criar(loja.Id);
+            criada.DefinirTributos(catalogo.Fiscal.Crt, catalogo.Fiscal.AliquotaPis, catalogo.Fiscal.AliquotaCofins);
+            db.Add(criada);
+            return;
+        }
+
+        foreach (var config in configs)
+            config.DefinirTributos(catalogo.Fiscal.Crt, catalogo.Fiscal.AliquotaPis, catalogo.Fiscal.AliquotaCofins);
+    }
+
+    /// <summary>
+    /// Troca o conjunto de fotos sem alterar o produto. O preço usa o UpdatedAt do produto, e a foto não pode disputar essa trilha.
+    /// </summary>
+    private static async Task AplicarImagensAsync(PosDbContext db, CatalogoRecebido catalogo, CancellationToken cancellationToken)
+    {
+        foreach (var conjunto in catalogo.Imagens ?? [])
+        {
+            var existentes = await db.ProductImages
+                .Where(item => item.ProductId == conjunto.ProductId)
+                .ToListAsync(cancellationToken);
+            var marco = existentes.Count == 0 ? DateTime.MinValue : existentes.Max(item => item.UpdatedAt);
+            if (existentes.Count > 0 && conjunto.UpdatedAt <= marco)
+                continue;
+
+            Substituir(db, existentes, conjunto);
+            var operacao = await db.SyncOperations.FirstOrDefaultAsync(
+                item => item.AggregateType == SyncAggregateType.ProductImages
+                    && item.AggregateId == conjunto.ProductId
+                    && item.Status == SyncStatus.Pending,
+                cancellationToken);
+            operacao?.MarcarSincronizada();
+        }
+    }
+
+    private static async Task<ImagensProdutoRemotas> MontarConjuntoAsync(
+        PosDbContext db,
+        Guid productId,
+        CancellationToken cancellationToken)
+    {
+        var todas = await db.ProductImages.Where(item => item.ProductId == productId).ToListAsync(cancellationToken);
+        var vivas = todas.Where(item => item.DeletedAt == null).OrderBy(item => item.Ordem).ToList();
+        return new ImagensProdutoRemotas
+        {
+            ProductId = productId,
+            UpdatedAt = todas.Count == 0 ? DateTime.UtcNow : todas.Max(item => item.UpdatedAt),
+            Imagens = vivas.Select(ParaRemota).ToList()
+        };
+    }
+
+    private static void Substituir(PosDbContext db, List<ProductImage> existentes, ImagensProdutoRemotas conjunto)
+    {
+        var recebidos = conjunto.Imagens.Select(item => item.Id).ToHashSet();
+        foreach (var atual in existentes)
+        {
+            if (!recebidos.Contains(atual.Id))
+                atual.Encerrar(conjunto.UpdatedAt, sincronizada: true);
+        }
+
+        foreach (var imagem in conjunto.Imagens)
+        {
+            var atual = existentes.FirstOrDefault(item => item.Id == imagem.Id);
+            if (atual is null)
+            {
+                db.Add(ProductImage.Receber(
+                    imagem.Id,
+                    conjunto.ProductId,
+                    imagem.Ordem,
+                    imagem.Conteudo,
+                    imagem.EhVitrine,
+                    conjunto.UpdatedAt));
+            }
+            else
+            {
+                atual.Regravar(imagem.Ordem, imagem.Conteudo, imagem.EhVitrine, conjunto.UpdatedAt);
+            }
+        }
+    }
+
+    private static async Task MarcarFalhaImagensAsync(PosDbContext db, Guid productId, CancellationToken cancellationToken)
+    {
+        var imagens = await db.ProductImages
+            .Where(item => item.ProductId == productId && item.DeletedAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var imagem in imagens)
+            imagem.MarcarFalhaSincronizacao();
+    }
+
+    private static ImagemRemota ParaRemota(ProductImage imagem) => new()
+    {
+        Id = imagem.Id,
+        Ordem = imagem.Ordem,
+        Conteudo = imagem.Conteudo,
+        EhVitrine = imagem.EhVitrine
+    };
 
     private static async Task<decimal> DeltasNaoAceitosAsync(
         PosDbContext db,
@@ -312,6 +491,7 @@ public sealed class SincronizadorCatalogo
         var categorias = await db.Categories.ToListAsync(cancellationToken);
         var produtos = await db.Products.Include(item => item.Categories).ToListAsync(cancellationToken);
         var formas = await db.FormasPagamento.ToListAsync(cancellationToken);
+        var imagens = await db.ProductImages.Where(item => item.DeletedAt == null).ToListAsync(cancellationToken);
         return new SemeaduraRemota
         {
             Categorias = categorias.Select(item => new CategoriaRemota
@@ -361,7 +541,16 @@ public sealed class SincronizadorCatalogo
                 CodigoTpag = item.CodigoTpag,
                 UpdatedAt = item.UpdatedAt,
                 DeletedAt = item.DeletedAt
-            }).ToList()
+            }).ToList(),
+            Imagens = imagens
+                .GroupBy(item => item.ProductId)
+                .Select(grupo => new ImagensProdutoRemotas
+                {
+                    ProductId = grupo.Key,
+                    UpdatedAt = grupo.Max(item => item.UpdatedAt),
+                    Imagens = grupo.OrderBy(item => item.Ordem).Select(ParaRemota).ToList()
+                })
+                .ToList()
         };
     }
 

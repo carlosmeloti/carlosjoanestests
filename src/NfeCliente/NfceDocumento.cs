@@ -89,6 +89,8 @@ public static class NfceDocumento
         var tributos = DestacaReforma(emissao)
             ? pedido.Itens.Select(item => CalcularIbsCbs(emissao, item)).ToList()
             : null;
+        var informaLiquido = InformaValorLiquido(pedido);
+        var montados = MontarItens(pedido, tributos, informaLiquido);
 
         var inf = new InfNFe
         {
@@ -114,8 +116,8 @@ public static class NfceDocumento
                     Fone = TelefoneOuNulo(emitente.Telefone)
                 }
             },
-            Det = MontarItens(pedido, tributos),
-            Total = MontarTotal(pedido, tributos),
+            Det = montados.Itens,
+            Total = MontarTotal(pedido, tributos, informaLiquido, montados.Contribuicoes),
             Transp = new Transp { ModFrete = ModalidadeFrete.SemOcorrenciaTransporte },
             Pag = MontarPagamentos(pedido)
         };
@@ -169,15 +171,33 @@ public static class NfceDocumento
         return documento;
     }
 
-    private static List<Det> MontarItens(PedidoNfce pedido, IReadOnlyList<TributoIbsCbs>? tributos)
+    private readonly record struct Contribuicoes(decimal BaseIcms, decimal Icms, decimal Pis, decimal Cofins)
+    {
+        public static Contribuicoes operator +(Contribuicoes esquerda, Contribuicoes direita)
+            => new(
+                esquerda.BaseIcms + direita.BaseIcms,
+                esquerda.Icms + direita.Icms,
+                esquerda.Pis + direita.Pis,
+                esquerda.Cofins + direita.Cofins);
+    }
+
+    private static (List<Det> Itens, Contribuicoes Contribuicoes) MontarItens(PedidoNfce pedido, IReadOnlyList<TributoIbsCbs>? tributos, bool informaLiquido)
     {
         var itens = new List<Det>();
+        var contribuicoes = default(Contribuicoes);
         for (var i = 0; i < pedido.Itens.Count; i++)
         {
             var item = pedido.Itens[i];
-            var csosn = SomenteDigitos(item.Csosn);
-            if (!CsosnSemCredito.Contains(csosn))
-                throw new ArgumentException($"CSOSN {item.Csosn} não é suportado. Use 102, 103, 300 ou 400.");
+            var baseOperacao = BaseOperacao(item);
+            ValidarTributacao(
+                pedido.Emitente.Crt,
+                item.Csosn,
+                item.IcmsCst,
+                item.AliquotaIcms,
+                item.PisCst,
+                item.CofinsCst,
+                pedido.AliquotaPis,
+                pedido.AliquotaCofins);
 
             var bruto = decimal.Round(item.Quantidade * item.ValorUnitario, 2, MidpointRounding.AwayFromZero);
             var descricao = i == 0 && pedido.Credenciais.Homologacao
@@ -203,6 +223,12 @@ public static class NfceDocumento
                 IndTot = SimNao.Sim
             };
             Definir(valor => prod.VProd = valor, texto => prod.VProdField = texto, bruto);
+            if (informaLiquido)
+            {
+                prod.VUnComLiq = item.ValorUnitario;
+                prod.VUnComLiqField = item.ValorUnitario.ToString("0.00########", CultureInfo.InvariantCulture);
+                Definir(valor => prod.VProdLiq = valor, texto => prod.VProdLiqField = texto, bruto);
+            }
             if (item.Desconto > 0)
                 Definir(valor => prod.VDesc = valor, texto => prod.VDescField = texto, item.Desconto);
             if (item.Acrescimo > 0)
@@ -212,17 +238,11 @@ public static class NfceDocumento
 
             var imposto = new Imposto
             {
-                ICMS = new ICMS
-                {
-                    ICMSSN102 = new ICMSSN102
-                    {
-                        Orig = OrigemDe(item.Origem),
-                        CSOSN = csosn
-                    }
-                },
-                PIS = MontarPis(item.PisCst),
-                COFINS = MontarCofins(item.CofinsCst)
+                ICMS = MontarIcms(pedido, item, baseOperacao, out var contribuicaoItem),
+                PIS = MontarPis(pedido, item.PisCst, baseOperacao, out var valorPis),
+                COFINS = MontarCofins(pedido, item.CofinsCst, baseOperacao, out var valorCofins)
             };
+            contribuicoes += contribuicaoItem with { Pis = valorPis, Cofins = valorCofins };
             var det = new Det
             {
                 NItem = i + 1,
@@ -239,10 +259,10 @@ public static class NfceDocumento
             itens.Add(det);
         }
 
-        return itens;
+        return (itens, contribuicoes);
     }
 
-    private static ICMSTot MontarTotais(PedidoNfce pedido)
+    private static ICMSTot MontarTotais(PedidoNfce pedido, Contribuicoes contribuicoes)
     {
         var bruto = pedido.Itens.Sum(item => decimal.Round(item.Quantidade * item.ValorUnitario, 2, MidpointRounding.AwayFromZero));
         var desconto = pedido.Itens.Sum(item => decimal.Round(item.Desconto, 2, MidpointRounding.AwayFromZero));
@@ -250,8 +270,8 @@ public static class NfceDocumento
         var total = ValorNota(pedido);
 
         var totais = new ICMSTot();
-        Definir(valor => totais.VBC = valor, texto => totais.VBCField = texto, 0);
-        Definir(valor => totais.VICMS = valor, texto => totais.VICMSField = texto, 0);
+        Definir(valor => totais.VBC = valor, texto => totais.VBCField = texto, contribuicoes.BaseIcms);
+        Definir(valor => totais.VICMS = valor, texto => totais.VICMSField = texto, contribuicoes.Icms);
         Definir(valor => totais.VICMSDeson = valor, texto => totais.VICMSDesonField = texto, 0);
         Definir(valor => totais.VFCP = valor, texto => totais.VFCPField = texto, 0);
         Definir(valor => totais.VBCST = valor, texto => totais.VBCSTField = texto, 0);
@@ -265,16 +285,22 @@ public static class NfceDocumento
         Definir(valor => totais.VII = valor, texto => totais.VIIField = texto, 0);
         Definir(valor => totais.VIPI = valor, texto => totais.VIPIField = texto, 0);
         Definir(valor => totais.VIPIDevol = valor, texto => totais.VIPIDevolField = texto, 0);
-        Definir(valor => totais.VPIS = valor, texto => totais.VPISField = texto, 0);
-        Definir(valor => totais.VCOFINS = valor, texto => totais.VCOFINSField = texto, 0);
+        Definir(valor => totais.VPIS = valor, texto => totais.VPISField = texto, contribuicoes.Pis);
+        Definir(valor => totais.VCOFINS = valor, texto => totais.VCOFINSField = texto, contribuicoes.Cofins);
         Definir(valor => totais.VOutro = valor, texto => totais.VOutroField = texto, acrescimo);
         Definir(valor => totais.VNF = valor, texto => totais.VNFField = texto, total);
         return totais;
     }
 
-    private static Total MontarTotal(PedidoNfce pedido, IReadOnlyList<TributoIbsCbs>? tributos)
+    private static Total MontarTotal(PedidoNfce pedido, IReadOnlyList<TributoIbsCbs>? tributos, bool informaLiquido, Contribuicoes contribuicoes)
     {
-        var total = new Total { ICMSTot = MontarTotais(pedido) };
+        var total = new Total { ICMSTot = MontarTotais(pedido, contribuicoes) };
+        if (informaLiquido)
+        {
+            var liquido = pedido.Itens.Sum(item => decimal.Round(item.Quantidade * item.ValorUnitario, 2, MidpointRounding.AwayFromZero));
+            Definir(valor => total.VProdLiqTot = valor, texto => total.VProdLiqTotField = texto, liquido);
+        }
+
         if (tributos is null)
             return total;
 
@@ -300,6 +326,11 @@ public static class NfceDocumento
 
         _ = ResolverIbsCbs(emissao, ibsCbsCst, cClassTrib);
     }
+
+    private static readonly DateTime InicioProducaoValorLiquido = new(2026, 12, 14);
+
+    private static bool InformaValorLiquido(PedidoNfce pedido)
+        => pedido.Credenciais.Homologacao || pedido.EmitidoEm.Date >= InicioProducaoValorLiquido;
 
     private static bool DestacaReforma(DateTimeOffset emissao) => emissao.Year >= 2026;
 
@@ -484,30 +515,172 @@ public static class NfceDocumento
         return pagamentos;
     }
 
-    private static PIS MontarPis(string cst)
+    private static PIS MontarPis(PedidoNfce pedido, string cst, decimal baseOperacao, out decimal valor)
     {
         cst = NormalizarCst(cst);
         if (cst is "04" or "05" or "06" or "07" or "08" or "09")
+        {
+            valor = 0;
             return new PIS { PISNT = new PISNT { CST = cst } };
+        }
 
+        if (RegimeNormal(pedido.Emitente.Crt))
+        {
+            valor = ValorTributo(baseOperacao, pedido.AliquotaPis);
+            var aliquota = new PISAliq { CST = "01" };
+            Definir(numero => aliquota.VBC = numero, texto => aliquota.VBCField = texto, baseOperacao);
+            DefinirAliquota(numero => aliquota.PPIS = numero, texto => aliquota.PPISField = texto, pedido.AliquotaPis);
+            Definir(numero => aliquota.VPIS = numero, texto => aliquota.VPISField = texto, valor);
+            return new PIS { PISAliq = aliquota };
+        }
+
+        valor = 0;
         var outras = new PISOutr { CST = cst };
-        DefinirOpcional(valor => outras.VBC = valor, texto => outras.VBCField = texto, 0);
-        DefinirOpcional(valor => outras.PPIS = valor, texto => outras.PPISField = texto, 0);
-        DefinirOpcional(valor => outras.VPIS = valor, texto => outras.VPISField = texto, 0);
+        DefinirOpcional(numero => outras.VBC = numero, texto => outras.VBCField = texto, 0);
+        DefinirOpcional(numero => outras.PPIS = numero, texto => outras.PPISField = texto, 0);
+        DefinirOpcional(numero => outras.VPIS = numero, texto => outras.VPISField = texto, 0);
         return new PIS { PISOutr = outras };
     }
 
-    private static COFINS MontarCofins(string cst)
+    private static COFINS MontarCofins(PedidoNfce pedido, string cst, decimal baseOperacao, out decimal valor)
     {
         cst = NormalizarCst(cst);
         if (cst is "04" or "05" or "06" or "07" or "08" or "09")
+        {
+            valor = 0;
             return new COFINS { COFINSNT = new COFINSNT { CST = cst } };
+        }
 
+        if (RegimeNormal(pedido.Emitente.Crt))
+        {
+            valor = ValorTributo(baseOperacao, pedido.AliquotaCofins);
+            var aliquota = new COFINSAliq { CST = "01" };
+            Definir(numero => aliquota.VBC = numero, texto => aliquota.VBCField = texto, baseOperacao);
+            DefinirAliquota(numero => aliquota.PCOFINS = numero, texto => aliquota.PCOFINSField = texto, pedido.AliquotaCofins);
+            Definir(numero => aliquota.VCOFINS = numero, texto => aliquota.VCOFINSField = texto, valor);
+            return new COFINS { COFINSAliq = aliquota };
+        }
+
+        valor = 0;
         var outras = new COFINSOutr { CST = cst };
-        DefinirOpcional(valor => outras.VBC = valor, texto => outras.VBCField = texto, 0);
-        DefinirOpcional(valor => outras.PCOFINS = valor, texto => outras.PCOFINSField = texto, 0);
-        DefinirOpcional(valor => outras.VCOFINS = valor, texto => outras.VCOFINSField = texto, 0);
+        DefinirOpcional(numero => outras.VBC = numero, texto => outras.VBCField = texto, 0);
+        DefinirOpcional(numero => outras.PCOFINS = numero, texto => outras.PCOFINSField = texto, 0);
+        DefinirOpcional(numero => outras.VCOFINS = numero, texto => outras.VCOFINSField = texto, 0);
         return new COFINS { COFINSOutr = outras };
+    }
+
+    private static ICMS MontarIcms(PedidoNfce pedido, ItemPedidoNfce item, decimal baseOperacao, out Contribuicoes contribuicao)
+    {
+        var origem = OrigemDe(item.Origem);
+        if (!RegimeNormal(pedido.Emitente.Crt))
+        {
+            contribuicao = default;
+            return new ICMS
+            {
+                ICMSSN102 = new ICMSSN102
+                {
+                    Orig = origem,
+                    CSOSN = SomenteDigitos(item.Csosn)
+                }
+            };
+        }
+
+        var cst = NormalizarCst(item.IcmsCst);
+        if (cst == "40")
+        {
+            contribuicao = default;
+            return new ICMS
+            {
+                ICMS40 = new ICMS40
+                {
+                    Orig = origem,
+                    CST = cst
+                }
+            };
+        }
+
+        var valor = ValorTributo(baseOperacao, item.AliquotaIcms);
+        contribuicao = new Contribuicoes(baseOperacao, valor, 0, 0);
+        var icms = new ICMS00
+        {
+            Orig = origem,
+            CST = "00",
+            ModBC = ModalidadeBaseCalculoICMS.ValorOperacao
+        };
+        Definir(numero => icms.VBC = numero, texto => icms.VBCField = texto, baseOperacao);
+        DefinirAliquota(numero => icms.PICMS = numero, texto => icms.PICMSField = texto, item.AliquotaIcms);
+        Definir(numero => icms.VICMS = numero, texto => icms.VICMSField = texto, valor);
+        return new ICMS { ICMS00 = icms };
+    }
+
+    public static void ValidarTributacao(
+        int crt,
+        string? csosn,
+        string? icmsCst,
+        decimal aliquotaIcms,
+        string? pisCst,
+        string? cofinsCst,
+        decimal aliquotaPis,
+        decimal aliquotaCofins)
+    {
+        if (crt is < 1 or > 4)
+            throw new ArgumentException("CRT inválido. Use 1, 2, 3 ou 4.");
+
+        var pis = NormalizarCst(pisCst);
+        var cofins = NormalizarCst(cofinsCst);
+        if (RegimeNormal(crt))
+        {
+            var icms = NormalizarCst(icmsCst);
+            if (icms == "00")
+            {
+                if (aliquotaIcms <= 0)
+                    throw new ArgumentException("CST 00 exige alíquota de ICMS maior que zero.");
+            }
+            else if (icms != "40")
+            {
+                throw new ArgumentException($"CST de ICMS {icms} não é suportado no regime normal. Use 00 ou 40.");
+            }
+
+            ValidarContribuicaoNormal(pis, aliquotaPis, "PIS");
+            ValidarContribuicaoNormal(cofins, aliquotaCofins, "COFINS");
+            return;
+        }
+
+        var codigo = SomenteDigitos(csosn);
+        if (!CsosnSemCredito.Contains(codigo))
+            throw new ArgumentException($"CSOSN {csosn} não é suportado. Use 102, 103, 300 ou 400.");
+
+        ValidarContribuicaoSimples(pis, "PIS");
+        ValidarContribuicaoSimples(cofins, "COFINS");
+    }
+
+    private static void ValidarContribuicaoNormal(string cst, decimal aliquota, string nome)
+    {
+        if (cst == "01")
+        {
+            if (aliquota <= 0)
+                throw new ArgumentException($"Informe a alíquota de {nome} na configuração fiscal.");
+            return;
+        }
+
+        if (cst is not ("04" or "05" or "06" or "07" or "08" or "09"))
+            throw new ArgumentException($"CST de {nome} {cst} não é suportado no regime normal. Use 01 ou 04 a 09.");
+    }
+
+    private static void ValidarContribuicaoSimples(string cst, string nome)
+    {
+        if (cst != "49" && cst is not ("04" or "05" or "06" or "07" or "08" or "09"))
+            throw new ArgumentException($"CST de {nome} {cst} não é suportado no Simples. Use 49 ou 04 a 09.");
+    }
+
+    private static bool RegimeNormal(int crt) => crt is 2 or 3;
+
+    private static decimal BaseOperacao(ItemPedidoNfce item)
+    {
+        var bruto = decimal.Round(item.Quantidade * item.ValorUnitario, 2, MidpointRounding.AwayFromZero);
+        var desconto = decimal.Round(item.Desconto, 2, MidpointRounding.AwayFromZero);
+        var acrescimo = decimal.Round(item.Acrescimo, 2, MidpointRounding.AwayFromZero);
+        return decimal.Round(bruto - desconto + acrescimo, 2, MidpointRounding.AwayFromZero);
     }
 
     private static void Definir(Action<double> numero, Action<string> campo, decimal valor)

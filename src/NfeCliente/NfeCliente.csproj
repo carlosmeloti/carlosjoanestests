@@ -8,7 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Unimake.DFe" Version="20261017.1433.10" />
+    <PackageReference Include="Unimake.DFe" Version="20261119.1651.11" />
   </ItemGroup>
 
 </Project>

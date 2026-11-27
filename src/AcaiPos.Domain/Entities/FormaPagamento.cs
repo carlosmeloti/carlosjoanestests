@@ -13,6 +13,7 @@ public class FormaPagamento : Entity
     public static readonly Guid IdDebito = Guid.Parse("00000000-0000-4000-8000-000000000002");
     public static readonly Guid IdCredito = Guid.Parse("00000000-0000-4000-8000-000000000003");
     public static readonly Guid IdDinheiro = Guid.Parse("00000000-0000-4000-8000-000000000004");
+    public static readonly Guid IdCashback = Guid.Parse("00000000-0000-4000-8000-000000000005");
 
     public string Descricao { get; private set; } = string.Empty;
     public bool CalculaTroco { get; private set; }
@@ -34,6 +35,7 @@ public class FormaPagamento : Entity
         2 => IdDebito,
         3 => IdCredito,
         4 => IdDinheiro,
+        5 => IdCashback,
         _ => Guid.Parse($"00000000-0000-4000-8000-{id:000000000000}")
     };
 

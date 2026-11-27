@@ -3,6 +3,7 @@ using AcaiPos.Application.Models;
 using AcaiPos.Application.Sync;
 using AcaiPos.Application.Tickets;
 using AcaiPos.Domain.Common;
+using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -146,17 +147,19 @@ public sealed class CatalogService
         if (categoryId.HasValue)
             query = query.Where(p => p.Categories.Any(link => link.CategoryId == categoryId.Value));
 
+        var products = query.OrderBy(p => p.Name).ToList();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim().ToLowerInvariant();
-            query = query.Where(p =>
-                p.Name.ToLower().Contains(term) ||
-                p.Sku.ToLower().Contains(term) ||
-                (p.Barcode != null && p.Barcode.Contains(term)));
+            products = products
+                .Where(p =>
+                    BuscaTexto.Contem(p.Name, search) ||
+                    BuscaTexto.Contem(p.Sku, search) ||
+                    BuscaTexto.Contem(p.Barcode, search))
+                .ToList();
         }
 
-        var products = query.OrderBy(p => p.Name).ToList();
         var described = DescribeProducts(products.Select(p => p.Id).ToList());
+        var vitrines = VitrinesDe(products.Select(p => p.Id).ToList());
 
         var items = products
             .Select(p =>
@@ -171,7 +174,8 @@ public sealed class CatalogService
                     names,
                     p.SalePrice,
                     p.StockQuantity,
-                    p.UnitOfMeasure);
+                    p.UnitOfMeasure,
+                    vitrines.GetValueOrDefault(p.Id));
             })
             .ToList();
 
@@ -182,6 +186,9 @@ public sealed class CatalogService
         Guid? categoryId = null,
         string? search = null,
         bool includeInactive = true,
+        string? nome = null,
+        string? sku = null,
+        string? ean = null,
         CancellationToken cancellationToken = default)
     {
         EnsureCanManage();
@@ -193,16 +200,23 @@ public sealed class CatalogService
         if (categoryId.HasValue && categoryId.Value != Guid.Empty)
             query = query.Where(p => p.Categories.Any(link => link.CategoryId == categoryId.Value));
 
+        var products = query.OrderBy(p => p.Name).ToList();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim().ToLowerInvariant();
-            query = query.Where(p =>
-                p.Name.ToLower().Contains(term) ||
-                p.Sku.ToLower().Contains(term) ||
-                (p.Barcode != null && p.Barcode.Contains(term)));
+            products = products
+                .Where(p =>
+                    BuscaTexto.Contem(p.Name, search) ||
+                    BuscaTexto.Contem(p.Sku, search) ||
+                    BuscaTexto.Contem(p.Barcode, search))
+                .ToList();
         }
 
-        var products = query.OrderBy(p => p.Name).ToList();
+        if (!string.IsNullOrWhiteSpace(nome))
+            products = products.Where(p => BuscaTexto.Contem(p.Name, nome)).ToList();
+        if (!string.IsNullOrWhiteSpace(sku))
+            products = products.Where(p => BuscaTexto.Contem(p.Sku, sku)).ToList();
+        if (!string.IsNullOrWhiteSpace(ean))
+            products = products.Where(p => BuscaTexto.Contem(p.Barcode, ean)).ToList();
         var described = DescribeProducts(products.Select(p => p.Id).ToList());
         var items = products
             .Select(p =>
@@ -233,7 +247,81 @@ public sealed class CatalogService
             categoryName,
             product.SalePrice,
             product.StockQuantity,
-            product.UnitOfMeasure));
+            product.UnitOfMeasure,
+            VitrinesDe([product.Id]).GetValueOrDefault(product.Id)));
+    }
+
+    public Task<IReadOnlyList<ImagemProdutoDto>> ListarImagensAsync(
+        Guid productId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCanManage();
+        var itens = _db.ProductImages
+            .Where(item => item.ProductId == productId && item.DeletedAt == null)
+            .OrderBy(item => item.Ordem)
+            .Select(item => new ImagemProdutoDto(item.Id, item.Ordem, item.Conteudo, item.EhVitrine))
+            .ToList();
+        return Task.FromResult<IReadOnlyList<ImagemProdutoDto>>(itens);
+    }
+
+    public async Task SalvarImagensAsync(
+        Guid productId,
+        IReadOnlyList<ImagemProdutoPedido> imagens,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCanManage();
+        RecusarCadastroMestre();
+        if (imagens.Count > ProductImage.Maximo)
+            throw new DomainException("O produto aceita até cinco imagens.");
+        if (imagens.Count(item => item.EhVitrine) > 1)
+            throw new DomainException("Só uma imagem pode ir para a venda.");
+
+        foreach (var imagem in imagens)
+        {
+            if (string.IsNullOrWhiteSpace(imagem.Conteudo) || imagem.Conteudo.Length > ProductImage.TetoBase64)
+                throw new DomainException("A imagem passa do tamanho permitido.");
+            try
+            {
+                Convert.FromBase64String(imagem.Conteudo);
+            }
+            catch (FormatException)
+            {
+                throw new DomainException("Imagem inválida.");
+            }
+        }
+
+        var produto = _db.Products.FirstOrDefault(item => item.Id == productId && item.DeletedAt == null)
+            ?? throw new DomainException("Produto não encontrado.");
+        var agora = DateTime.UtcNow;
+        var atuais = _db.ProductImages.Where(item => item.ProductId == productId && item.DeletedAt == null).ToList();
+        foreach (var atual in atuais)
+            atual.Encerrar(agora, sincronizada: false);
+
+        for (var indice = 0; indice < imagens.Count; indice++)
+        {
+            var nova = ProductImage.Criar(productId, indice + 1, imagens[indice].Conteudo, imagens[indice].EhVitrine);
+            nova.AlinharPendente(agora);
+            _db.Add(nova);
+        }
+
+        if (CadastroCentral())
+            SyncOutbox.Enqueue(_db, SyncAggregateType.ProductImages, productId, SyncOperationKind.Upsert);
+
+        await _audit.LogAsync("PRODUCT_IMAGES", "Product", productId, $"{produto.Sku} — {produto.Name}", cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private Dictionary<Guid, string> VitrinesDe(IReadOnlyCollection<Guid> ids)
+    {
+        if (ids.Count == 0)
+            return [];
+
+        return _db.ProductImages
+            .Where(item => item.EhVitrine && item.DeletedAt == null && ids.Contains(item.ProductId))
+            .Select(item => new { item.ProductId, item.Conteudo })
+            .AsEnumerable()
+            .GroupBy(item => item.ProductId)
+            .ToDictionary(grupo => grupo.Key, grupo => grupo.First().Conteudo);
     }
 
     public async Task<CategoryManageDto> CreateCategoryAsync(
@@ -308,7 +396,6 @@ public sealed class CatalogService
         EnsureCategoriesAssignable(categoryIds);
         EnsureUniqueSku(request.Sku);
         EnsureUniqueBarcode(request.Barcode);
-        EnsureFiscalProduct(request);
 
         var product = Domain.Entities.Product.Create(
             request.Name,
@@ -327,7 +414,9 @@ public sealed class CatalogService
             request.PisCst,
             request.CofinsCst,
             request.IbsCbsCst,
-            request.CClassTrib);
+            request.CClassTrib,
+            request.IcmsCst,
+            request.AliquotaIcms);
 
         if (!request.IsActive)
         {
@@ -359,7 +448,6 @@ public sealed class CatalogService
         var categoryIds = NormalizeCategoryIds(request.CategoryIds);
         EnsureUniqueSku(request.Sku, productId);
         EnsureUniqueBarcode(request.Barcode, productId);
-        EnsureFiscalProduct(request);
 
         var product = _db.Products.FirstOrDefault(p => p.Id == productId && p.DeletedAt == null)
             ?? throw new DomainException("Produto não encontrado.");
@@ -388,6 +476,8 @@ public sealed class CatalogService
             request.CofinsCst,
             request.IbsCbsCst,
             request.CClassTrib,
+            request.IcmsCst,
+            request.AliquotaIcms,
             atualizarDadosFiscais: true);
 
         await _audit.LogAsync("PRODUCT_UPDATE", "Product", product.Id, $"{product.Sku} — {product.Name}", cancellationToken);
@@ -491,6 +581,90 @@ public sealed class CatalogService
         return saldos;
     }
 
+    public Task<IReadOnlyList<AjusteEstoqueConsulta>> ConsultarAjustesAsync(
+        DateTime de,
+        DateTime ate,
+        StockMovementType? tipo,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (ate.Date < de.Date)
+            throw new DomainException("A data final é anterior à inicial.");
+        if (tipo is not (null or StockMovementType.Entry or StockMovementType.Exit))
+            throw new DomainException("Informe entrada ou saída.");
+
+        var inicio = DateTime.SpecifyKind(de.Date, DateTimeKind.Local).ToUniversalTime();
+        var fim = DateTime.SpecifyKind(ate.Date.AddDays(1), DateTimeKind.Local).ToUniversalTime();
+        var manuais = _db.StockMovements
+            .Where(movimento =>
+                movimento.DeletedAt == null &&
+                movimento.OccurredAt >= inicio &&
+                movimento.OccurredAt < fim &&
+                (movimento.Type == StockMovementType.Entry || movimento.Type == StockMovementType.Exit))
+            .ToList();
+        if (tipo is StockMovementType filtro)
+            manuais = manuais.Where(movimento => movimento.Type == filtro).ToList();
+
+        IReadOnlyList<AjusteEstoqueConsulta> consultas = manuais
+            .GroupBy(movimento => movimento.OperacaoId ?? movimento.Id)
+            .Select(grupo =>
+            {
+                var cabeca = grupo.OrderBy(movimento => movimento.OccurredAt).ThenBy(movimento => movimento.Id).First();
+                return new AjusteEstoqueConsulta(
+                    grupo.Key,
+                    cabeca.OccurredAt,
+                    cabeca.Type,
+                    cabeca.Reason,
+                    string.IsNullOrWhiteSpace(cabeca.Observacao) ? null : cabeca.Observacao.Trim(),
+                    grupo.Count());
+            })
+            .OrderByDescending(consulta => consulta.OcorridoEm)
+            .ThenBy(consulta => consulta.Motivo)
+            .ToList();
+        return Task.FromResult(consultas);
+    }
+
+    public Task<AjusteEstoqueRelatorio?> ObterAjusteAsync(Guid operacaoId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (operacaoId == Guid.Empty)
+            return Task.FromResult<AjusteEstoqueRelatorio?>(null);
+
+        var manuais = _db.StockMovements
+            .Where(movimento =>
+                movimento.DeletedAt == null &&
+                (movimento.OperacaoId == operacaoId || movimento.Id == operacaoId) &&
+                (movimento.Type == StockMovementType.Entry || movimento.Type == StockMovementType.Exit))
+            .OrderBy(movimento => movimento.OccurredAt)
+            .ThenBy(movimento => movimento.Id)
+            .ToList();
+        if (manuais.Count == 0)
+            return Task.FromResult<AjusteEstoqueRelatorio?>(null);
+
+        var produtos = manuais.Select(movimento => movimento.ProductId).Distinct().ToList();
+        var nomes = _db.Products
+            .Where(produto => produtos.Contains(produto.Id))
+            .ToDictionary(produto => produto.Id, produto => (produto.Name, produto.Sku));
+        var itens = manuais
+            .Select(movimento =>
+            {
+                var conhecido = nomes.TryGetValue(movimento.ProductId, out var produto);
+                return new AjusteEstoqueItemRelatorio(
+                    conhecido && !string.IsNullOrWhiteSpace(produto.Name) ? produto.Name : "Produto",
+                    conhecido ? produto.Sku : string.Empty,
+                    decimal.Abs(movimento.Quantity));
+            })
+            .ToList();
+        var cabeca = manuais[0];
+        return Task.FromResult<AjusteEstoqueRelatorio?>(new AjusteEstoqueRelatorio(
+            operacaoId,
+            cabeca.OccurredAt,
+            cabeca.Type,
+            cabeca.Reason,
+            string.IsNullOrWhiteSpace(cabeca.Observacao) ? null : cabeca.Observacao.Trim(),
+            itens));
+    }
+
     public async Task DeactivateProductAsync(Guid productId, CancellationToken cancellationToken = default)
     {
         EnsureCanManage();
@@ -539,25 +713,25 @@ public sealed class CatalogService
             product.PisCst,
             product.CofinsCst,
             product.IbsCbsCst,
-            product.CClassTrib);
+            product.CClassTrib,
+            product.IcmsCst,
+            product.AliquotaIcms);
 
     private sealed record CategoryLabel(string Name, int SortOrder);
 
     private List<Guid> NormalizeCategoryIds(IReadOnlyCollection<Guid> categoryIds)
     {
-        var ids = categoryIds
+        return categoryIds
             .Where(id => id != Guid.Empty)
             .Distinct()
             .ToList();
-
-        if (ids.Count == 0)
-            throw new DomainException("Selecione ao menos uma categoria.");
-
-        return ids;
     }
 
     private void EnsureCategoriesAssignable(IReadOnlyList<Guid> categoryIds, IReadOnlySet<Guid>? alreadyAssigned = null)
     {
+        if (categoryIds.Count == 0)
+            return;
+
         var categories = _db.Categories
             .Where(c => categoryIds.Contains(c.Id) && c.DeletedAt == null)
             .ToList();
@@ -653,7 +827,7 @@ public sealed class CatalogService
         var categorias = product.CategoryIds.OrderBy(id => id).ToArray();
         var recebidas = categoryIds.OrderBy(id => id).ToArray();
         return product.Name == request.Name.Trim()
-            && product.Sku == request.Sku.Trim().ToUpperInvariant()
+            && product.Sku == (string.IsNullOrWhiteSpace(request.Sku) ? string.Empty : request.Sku.Trim().ToUpperInvariant())
             && product.Barcode == (string.IsNullOrWhiteSpace(request.Barcode) ? null : request.Barcode.Trim())
             && product.CostPrice == request.CostPrice
             && product.UnitOfMeasure == (string.IsNullOrWhiteSpace(request.UnitOfMeasure) ? "UN" : request.UnitOfMeasure.Trim().ToUpperInvariant())
@@ -667,6 +841,8 @@ public sealed class CatalogService
             && product.CofinsCst == DigitosCatalogo(request.CofinsCst)
             && product.IbsCbsCst == DigitosCatalogo(request.IbsCbsCst)
             && product.CClassTrib == DigitosCatalogo(request.CClassTrib)
+            && product.IcmsCst == DigitosCatalogo(request.IcmsCst)
+            && product.AliquotaIcms == decimal.Round(request.AliquotaIcms, 4)
             && categorias.SequenceEqual(recebidas);
     }
 
@@ -689,13 +865,6 @@ public sealed class CatalogService
     {
         if (_session.CurrentUser is null || !_session.CurrentUser.CanManageProducts)
             throw new DomainException("Sem permissão para gerenciar o catálogo.");
-    }
-
-    private static void EnsureFiscalProduct(SaveProductRequest request)
-    {
-        var ncm = new string((request.Ncm ?? string.Empty).Where(char.IsDigit).ToArray());
-        if (ncm.Length != 8)
-            throw new DomainException("NCM deve ter 8 dígitos.");
     }
 
     private void AplicarPadrao(Domain.Entities.Category category, bool padrao)
@@ -724,8 +893,11 @@ public sealed class CatalogService
             throw new DomainException("Já existe uma categoria com este nome.");
     }
 
-    private void EnsureUniqueSku(string sku, Guid? ignoreId = null)
+    private void EnsureUniqueSku(string? sku, Guid? ignoreId = null)
     {
+        if (string.IsNullOrWhiteSpace(sku))
+            return;
+
         var normalized = sku.Trim().ToUpperInvariant();
         var exists = _db.Products.Any(p =>
             p.DeletedAt == null &&
@@ -854,8 +1026,31 @@ public sealed class CashRegisterService
         return Task.FromResult<IReadOnlyList<CashMovementDto>>(items);
     }
 
+    /// <summary>
+    /// Saldo em dinheiro deixado pelo último ciclo fechado deste terminal.
+    /// Zero quando não há ciclo anterior ou a gaveta foi encerrada zerada.
+    /// </summary>
+    public Task<decimal> GetCarryOverAmountAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureSession();
+        var terminalId = _session.CurrentTerminal!.Id;
+        var last = _db.CashRegisters
+            .Where(c => c.TerminalId == terminalId && c.DeletedAt == null && c.Status == CashRegisterStatus.Closed)
+            .OrderByDescending(c => c.ClosedAt)
+            .ThenByDescending(c => c.OpenedAt)
+            .FirstOrDefault();
+
+        if (last is null)
+            return Task.FromResult(0m);
+
+        var left = last.CountedAmount ?? last.ExpectedAmount ?? 0m;
+        if (left < 0)
+            left = 0m;
+
+        return Task.FromResult(decimal.Round(left, 2));
+    }
+
     public async Task<CloseCashRegisterResultDto> CloseAsync(
-        decimal countedAmount,
         string? notes = null,
         CancellationToken cancellationToken = default)
     {
@@ -876,14 +1071,14 @@ public sealed class CashRegisterService
         var supplies = movements.Where(m => m.Type == CashMovementType.Supply).Sum(m => m.Amount);
         var withdrawals = movements.Where(m => m.Type == CashMovementType.Withdrawal).Sum(m => m.Amount);
 
-        cash.Close(_session.CurrentUser!.Id, countedAmount, cashSales, supplies, withdrawals, notes);
+        cash.Close(_session.CurrentUser!.Id, cashSales, supplies, withdrawals, notes);
         SyncOutbox.Enqueue(_db, SyncAggregateType.CashRegister, cash.Id, SyncOperationKind.Upsert);
 
         await _audit.LogAsync(
             "CASH_CLOSE",
             "CashRegister",
             cash.Id,
-            $"Fechamento. Contado {countedAmount:C}, esperado {cash.ExpectedAmount:C}, diferença {cash.DifferenceAmount:C}.",
+            $"Fechamento com saldo em dinheiro {cash.CountedAmount:C}.",
             cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -1164,7 +1359,10 @@ public sealed class SaleService
         Guid? clienteId = null,
         string? clienteNome = null,
         Guid? vendedorId = null,
-        string? vendedorNome = null)
+        string? vendedorNome = null,
+        decimal cashbackValor = 0,
+        Guid? cashbackReservaId = null,
+        TratamentoFiscalCashback? cashbackTratamento = null)
     {
         if (!_session.IsAuthenticated || _session.CurrentTerminal is null)
             throw new DomainException("Sessão inválida.");
@@ -1172,7 +1370,7 @@ public sealed class SaleService
             throw new DomainException("Abra o caixa antes de vender.");
         if (cartItems.Count == 0)
             throw new DomainException("Carrinho vazio.");
-        if (payments.Count == 0)
+        if (payments.Count == 0 && cashbackValor <= 0)
             throw new DomainException("Informe ao menos uma forma de pagamento.");
 
         if (discountAmount > 0)
@@ -1187,7 +1385,10 @@ public sealed class SaleService
             clienteId,
             clienteNome,
             vendedorId,
-            vendedorNome);
+            vendedorNome,
+            cashbackValor,
+            cashbackReservaId,
+            cashbackTratamento);
         GarantirEstoque(sale);
         return await PersistirVendaAsync(sale, cancellationToken: cancellationToken);
     }
@@ -1201,7 +1402,10 @@ public sealed class SaleService
         Guid? clienteId = null,
         string? clienteNome = null,
         Guid? vendedorId = null,
-        string? vendedorNome = null)
+        string? vendedorNome = null,
+        decimal cashbackValor = 0,
+        Guid? cashbackReservaId = null,
+        TratamentoFiscalCashback? cashbackTratamento = null)
     {
         if (!_session.IsAuthenticated || _session.CurrentTerminal is null)
             throw new DomainException("Sessão inválida.");
@@ -1209,7 +1413,7 @@ public sealed class SaleService
             throw new DomainException("Abra o caixa antes de vender.");
         if (cartItems.Count == 0)
             throw new DomainException("Carrinho vazio.");
-        if (payments.Count == 0)
+        if (payments.Count == 0 && cashbackValor <= 0)
             throw new DomainException("Informe ao menos uma forma de pagamento.");
 
         var store = _session.CurrentStore ?? throw new DomainException("Loja do terminal não encontrada.");
@@ -1238,22 +1442,37 @@ public sealed class SaleService
         if (surchargeAmount > 0)
             sale.ApplySurcharge(surchargeAmount);
 
-        var paymentSum = decimal.Round(payments.Sum(p => p.Amount), 2);
-        if (Math.Abs(paymentSum - sale.Total) > 0.009m)
-            throw new DomainException($"Pagamentos ({paymentSum:C}) devem totalizar a venda ({sale.Total:C}).");
+        if (cashbackValor > 0 && cashbackReservaId is Guid reserva && cashbackTratamento is TratamentoFiscalCashback tratamento)
+            sale.DefinirCashback(cashbackValor, reserva, tratamento);
 
-        foreach (var payment in payments)
+        if (payments.Count == 0)
         {
-            var forma = _db.FormasPagamento.FirstOrDefault(f => f.Id == payment.FormaPagamentoId && f.IsEnable)
-                ?? throw new DomainException("Forma de pagamento indisponível.");
+            if (sale.Total > 0.009m)
+                throw new DomainException("Informe ao menos uma forma de pagamento.");
+        }
+        else
+        {
+            var paymentSum = decimal.Round(payments.Sum(p => p.Amount), 2);
+            if (Math.Abs(paymentSum - sale.Total) > 0.009m)
+                throw new DomainException($"Pagamentos ({paymentSum:C}) devem totalizar a venda ({sale.Total:C}).");
 
-            sale.AddPayment(forma.Id, forma.Descricao, forma.CalculaTroco, payment.Amount, payment.AmountReceived);
+            foreach (var payment in payments)
+            {
+                var forma = _db.FormasPagamento.FirstOrDefault(f => f.Id == payment.FormaPagamentoId && f.IsEnable)
+                    ?? throw new DomainException("Forma de pagamento indisponível.");
+
+                sale.AddPayment(forma.Id, forma.Descricao, forma.CalculaTroco, payment.Amount, payment.AmountReceived, payment.ExternalReference);
+            }
         }
 
         if (clienteId is Guid comprador)
             sale.DefinirComprador(comprador, clienteNome ?? string.Empty);
         if (vendedorId is Guid atendente)
+        {
             sale.DefinirAtendente(atendente, vendedorNome ?? string.Empty);
+            var taxa = _db.Vendedores.FirstOrDefault(v => v.Id == atendente)?.Comissao ?? 0;
+            sale.RegistrarComissao(taxa);
+        }
 
         sale.Complete();
         return sale;
@@ -1299,6 +1518,7 @@ public sealed class SaleService
         {
             documento.VincularVenda(sale.Id);
             _db.Add(documento);
+            SyncOutbox.EnfileirarDocumento(_db, documento);
         }
 
         await _audit.LogAsync(
@@ -1339,6 +1559,7 @@ public sealed class SaleService
         var payments = _db.Payments.Where(p => p.SaleId == request.SaleId).ToList();
 
         sale.Cancel(canceller.Id, request.Reason);
+        _db.ForcarPendencia(sale);
         sale.CancelPayments(payments);
 
         foreach (var item in items)

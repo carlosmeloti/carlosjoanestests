@@ -35,11 +35,6 @@ public sealed class UsuarioGestaoItem
     public List<string> Permissoes { get; set; } = [];
 }
 
-public sealed class UsuariosGestao
-{
-    public List<UsuarioGestaoItem> Usuarios { get; set; } = [];
-}
-
 public sealed class UsuarioDescida
 {
     public Guid Id { get; set; }

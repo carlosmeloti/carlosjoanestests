@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Net.Http;
 using System.Net.Http.Json;
+using AcaiPos.Application.Services;
 using AcaiPos.Application.Sync;
+using AcaiPos.Domain.Common;
 using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
 
@@ -16,6 +19,10 @@ public sealed partial class PreVendaViewModel
     private bool _pedidoEntrega = true;
     private string _pedidoEndereco = string.Empty;
     private string _pedidoTelefone = string.Empty;
+    private string _pedidoClienteNome = string.Empty;
+    private string _pedidoPainelAviso = string.Empty;
+    private OpcaoEnderecoPedido? _enderecoPedidoSelecionado;
+    private bool _preenchendoEndereco;
     private string _pedidoObservacao = string.Empty;
     private DateTime _pedidoDe = DateTime.Today;
     private DateTime _pedidoAte = DateTime.Today;
@@ -29,13 +36,22 @@ public sealed partial class PreVendaViewModel
     private string _pagamentoPedidoFiltro = "Todos";
     private bool _filtrosPedidoVisiveis = true;
     private LinhaPedidoPreVenda? _pedidoSelecionado;
+    private PedidoRemoto? _pedidoEmAlteracao;
+    private decimal _descontoExtraPedido;
+    private decimal _acrescimoPedido;
+    private StatusPedido? _limiteAlteracao;
     private string _destinoPedido = string.Empty;
     private string _motivoPedido = string.Empty;
+    private string _avisoDetalhePedido = string.Empty;
     private FormaHub? _formaDoPedido;
     private int _paginaPedido;
     private int _indiceGradePedido = -1;
     private Guid? _focoPedidoId;
+    private Guid? _focoPedidoSolicitado;
+    private int _focoPedidoGeracao;
+    private readonly SemaphoreSlim _cargaPedidos = new(1, 1);
     private string _novosPedidos = "0";
+    private string _novosMenu = string.Empty;
     private string _preparandoPedidos = "0";
     private string _prontosPedidos = "0";
     private string _entreguesPedidos = "0";
@@ -46,12 +62,10 @@ public sealed partial class PreVendaViewModel
     private string _taxaAceitacaoPedidos = "0%";
     private string _legendaTrilha = "Selecione um pedido";
     private bool _trilhaCancelada;
-    private bool _carregandoPedidos;
-
     public ObservableCollection<LinhaPedidoPreVenda> PedidosGrade { get; } = [];
     public ObservableCollection<PassoPedido> TrilhaPedido { get; } = [];
     public ObservableCollection<DestinoPedidoOpcao> DestinosPedido { get; } = [];
-    public IReadOnlyList<string> CanaisPedido { get; } = ["Todos", "Loja", "Pré-venda", "iFood", "99Food", "Zé Delivery", "Outra"];
+    public IReadOnlyList<string> CanaisPedido { get; } = ["Todos", "Loja", "Pré-venda", "iFood", "99Food", "Zé Delivery", "WhatsApp", "Outra"];
     public IReadOnlyList<string> StatusPedidoFiltro { get; } =
     [
         "Todos", "Recebido", "Aceito", "Em preparo", "Pronto", "Saiu para entrega", "Finalizado", "Cancelado"
@@ -100,10 +114,41 @@ public sealed partial class PreVendaViewModel
         set => SetProperty(ref _pedidoTelefone, value);
     }
 
+    public bool PedidoSemCliente => _clienteId is null;
+
+    public string PedidoClienteNome
+    {
+        get => _pedidoClienteNome;
+        set => SetProperty(ref _pedidoClienteNome, value);
+    }
+
+    public string PedidoPainelAviso
+    {
+        get => _pedidoPainelAviso;
+        private set => SetProperty(ref _pedidoPainelAviso, value);
+    }
+
+    public bool TemAvisoPedido => !string.IsNullOrWhiteSpace(_pedidoPainelAviso);
+
     public string PedidoObservacao
     {
         get => _pedidoObservacao;
         set => SetProperty(ref _pedidoObservacao, value);
+    }
+
+    public ObservableCollection<OpcaoEnderecoPedido> EnderecosPedido { get; } = [];
+
+    public bool TemEnderecosPedido => EnderecosPedido.Count > 0;
+
+    public OpcaoEnderecoPedido? EnderecoPedidoSelecionado
+    {
+        get => _enderecoPedidoSelecionado;
+        set
+        {
+            if (!SetProperty(ref _enderecoPedidoSelecionado, value) || _preenchendoEndereco || value is null)
+                return;
+            PedidoEndereco = value.Texto;
+        }
     }
 
     public DateTime PedidoDe
@@ -297,6 +342,7 @@ public sealed partial class PreVendaViewModel
             IrPedidoCommand.RaiseCanExecuteChanged();
             CancelarPedidoCommand.RaiseCanExecuteChanged();
             InformarFormaPedidoCommand.RaiseCanExecuteChanged();
+            AlterarPedidoCommand.RaiseCanExecuteChanged();
         }
     }
 
@@ -309,8 +355,20 @@ public sealed partial class PreVendaViewModel
     public string MotivoPedido
     {
         get => _motivoPedido;
-        set => SetProperty(ref _motivoPedido, value);
+        set
+        {
+            if (SetProperty(ref _motivoPedido, value) && !string.IsNullOrWhiteSpace(value))
+                DefinirAvisoDetalhePedido(string.Empty);
+        }
     }
+
+    public string AvisoDetalhePedido
+    {
+        get => _avisoDetalhePedido;
+        private set => DefinirAvisoDetalhePedido(value);
+    }
+
+    public bool TemAvisoDetalhePedido => !string.IsNullOrWhiteSpace(_avisoDetalhePedido);
 
     public FormaHub? FormaDoPedido
     {
@@ -322,6 +380,12 @@ public sealed partial class PreVendaViewModel
     {
         get => _novosPedidos;
         private set => SetProperty(ref _novosPedidos, value);
+    }
+
+    public string NovosMenu
+    {
+        get => _novosMenu;
+        private set => SetProperty(ref _novosMenu, value);
     }
 
     public string PreparandoPedidos
@@ -396,8 +460,15 @@ public sealed partial class PreVendaViewModel
         return true;
     }
 
-    private async Task AbrirPedidosAsync()
+    private async Task AbrirPedidosAsync(Guid? pedidoId = null)
     {
+        if (pedidoId is Guid id && id != Guid.Empty)
+        {
+            _focoPedidoId = id;
+            _focoPedidoSolicitado = id;
+            _focoPedidoGeracao++;
+        }
+
         Tela = "Orders";
         await CarregarPedidosAsync();
         StatusMessage = "Pedidos do dia.";
@@ -412,10 +483,82 @@ public sealed partial class PreVendaViewModel
         }
 
         PedidoEntrega = true;
+        PedidoObservacao = string.Empty;
+        PedidoClienteNome = string.Empty;
+        PedidoPainelAviso = string.Empty;
+        PreencherPedidoDoCliente();
+        RaisePropertyChanged(nameof(PedidoSemCliente));
+        RaisePropertyChanged(nameof(TemAvisoPedido));
+        PedidoPainelAberto = true;
+    }
+
+    private string? AvisoDoPedido()
+    {
+        if (_clienteId is null)
+        {
+            if (string.IsNullOrWhiteSpace(PedidoClienteNome))
+                return "Informe o nome do cliente.";
+            if (PedidoClienteNome.Trim().Length > 120)
+                return "Nome deve ter no máximo 120 caracteres.";
+            try
+            {
+                if (PessoaRegras.Telefone(PedidoTelefone) is null)
+                    return "Informe o telefone.";
+            }
+            catch (DomainException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        if (PedidoEntrega && string.IsNullOrWhiteSpace(PedidoEndereco))
+            return "Entrega exige endereço.";
+        return null;
+    }
+
+    private string? NomeDoPedido()
+        => _clienteId is null ? PedidoClienteNome.Trim() : _clienteNome;
+
+    private string? TelefoneDoPedido()
+    {
+        if (_clienteId is null)
+            return PessoaRegras.Telefone(PedidoTelefone);
+        return string.IsNullOrWhiteSpace(PedidoTelefone) ? null : PedidoTelefone.Trim();
+    }
+
+    private void PreencherPedidoDoCliente()
+    {
+        _preenchendoEndereco = true;
+        EnderecosPedido.Clear();
         PedidoEndereco = string.Empty;
         PedidoTelefone = string.Empty;
-        PedidoObservacao = string.Empty;
-        PedidoPainelAberto = true;
+        var cliente = _clienteId is Guid clienteId ? Pessoas.Cliente(clienteId) : null;
+        if (cliente is not null)
+        {
+            PedidoTelefone = cliente.Telefone ?? string.Empty;
+            var enderecos = (cliente.Enderecos ?? []).ToList();
+            foreach (var endereco in enderecos)
+            {
+                EnderecosPedido.Add(new OpcaoEnderecoPedido(
+                    string.IsNullOrWhiteSpace(endereco.Apelido) ? endereco.Logradouro : endereco.Apelido,
+                    ClienteEndereco.MontarTexto(endereco.Logradouro, endereco.Numero, endereco.Complemento, endereco.Bairro, endereco.Cidade, endereco.Uf, endereco.Cep),
+                    endereco.Entrega));
+            }
+
+            var escolhido = EscolhaEndereco.ParaPedido(enderecos, item => item.Entrega, item => item.Apelido);
+            if (escolhido is not null)
+                _enderecoPedidoSelecionado = EnderecosPedido[enderecos.IndexOf(escolhido)];
+            if (_enderecoPedidoSelecionado is not null)
+                PedidoEndereco = _enderecoPedidoSelecionado.Texto;
+        }
+        else
+        {
+            _enderecoPedidoSelecionado = null;
+        }
+
+        _preenchendoEndereco = false;
+        RaisePropertyChanged(nameof(EnderecoPedidoSelecionado));
+        RaisePropertyChanged(nameof(TemEnderecosPedido));
     }
 
     private async Task GravarPedidoAsync()
@@ -426,9 +569,11 @@ public sealed partial class PreVendaViewModel
             return;
         }
 
-        if (PedidoEntrega && string.IsNullOrWhiteSpace(PedidoEndereco))
+        var aviso = AvisoDoPedido();
+        if (aviso is not null)
         {
-            StatusMessage = "Entrega exige endereço.";
+            PedidoPainelAviso = aviso;
+            RaisePropertyChanged(nameof(TemAvisoPedido));
             return;
         }
 
@@ -438,10 +583,10 @@ public sealed partial class PreVendaViewModel
             TipoEntrega = PedidoEntrega ? TipoEntregaPedido.Entrega : TipoEntregaPedido.Retirada,
             Pagamento = SituacaoPagamentoPedido.Pendente,
             ClienteId = _clienteId,
-            ClienteNome = _clienteNome,
+            ClienteNome = NomeDoPedido(),
             VendedorId = _vendedorId,
             VendedorNome = _vendedorNome,
-            Telefone = string.IsNullOrWhiteSpace(PedidoTelefone) ? null : PedidoTelefone.Trim(),
+            Telefone = TelefoneDoPedido(),
             Endereco = string.IsNullOrWhiteSpace(PedidoEndereco) ? null : PedidoEndereco.Trim(),
             Observacao = string.IsNullOrWhiteSpace(PedidoObservacao) ? null : PedidoObservacao.Trim(),
             FormaPagamentoId = _formaId,
@@ -468,12 +613,10 @@ public sealed partial class PreVendaViewModel
             }
 
             var gravado = await resposta.Content.ReadFromJsonAsync<PedidoRemoto>(JsonLote.Opcoes);
-            Cart.Clear();
-            AtualizarCarrinho();
-            FechamentoAberto = false;
+            LimparCarrinho();
             PedidoPainelAberto = false;
             StatusMessage = $"Pedido {gravado?.Numero ?? remoto.Numero} gravado como pendente.";
-            await AbrirPedidosAsync();
+            await AbrirPedidosAsync(gravado?.Id);
         }
         catch (Exception ex)
         {
@@ -483,15 +626,17 @@ public sealed partial class PreVendaViewModel
 
     private async Task CarregarPedidosAsync()
     {
-        if (_carregandoPedidos)
-            return;
-        _carregandoPedidos = true;
+        await _cargaPedidos.WaitAsync();
+        var geracao = _focoPedidoGeracao;
         try
         {
+            if (_focoPedidoSolicitado is Guid pedido)
+                _focoPedidoId = pedido;
             var (de, ate) = IntervaloPedido();
             var hoje = DateTime.Today;
             var inicio = de < hoje ? de : hoje;
             var fim = ate > hoje ? ate : hoje;
+            _limiteAlteracao = await LerLimiteAlteracaoAsync();
             var url = $"{BaseUrl()}/api/pedidos?de={inicio:yyyy-MM-dd}&ate={fim:yyyy-MM-dd}";
             var lista = await _http.GetFromJsonAsync<List<PedidoRemoto>>(url, JsonLote.Opcoes) ?? [];
             _pedidosCarregados.Clear();
@@ -501,11 +646,14 @@ public sealed partial class PreVendaViewModel
         }
         catch (Exception ex)
         {
-            StatusMessage = ex.Message;
+            if (Tela == "Orders")
+                StatusMessage = ex.Message;
         }
         finally
         {
-            _carregandoPedidos = false;
+            if (geracao == _focoPedidoGeracao)
+                _focoPedidoSolicitado = null;
+            _cargaPedidos.Release();
         }
     }
 
@@ -513,7 +661,9 @@ public sealed partial class PreVendaViewModel
     {
         var hoje = DateTime.Today;
         var doDia = _pedidosCarregados.Where(item => item.CriadoEm.ToLocalTime().Date == hoje).ToList();
-        NovosPedidos = doDia.Count(item => item.Status == StatusPedido.Recebido).ToString();
+        var novos = doDia.Count(item => item.Status == StatusPedido.Recebido);
+        NovosPedidos = novos.ToString();
+        NovosMenu = novos > 0 ? novos.ToString() : string.Empty;
         PreparandoPedidos = doDia.Count(item => item.Status is StatusPedido.Aceito or StatusPedido.EmPreparo).ToString();
         ProntosPedidos = doDia.Count(item => item.Status == StatusPedido.Pronto).ToString();
         EntreguesPedidos = doDia.Count(item => item.Status == StatusPedido.Finalizado).ToString();
@@ -554,8 +704,14 @@ public sealed partial class PreVendaViewModel
 
         _pedidosFiltrados = consulta
             .OrderByDescending(item => item.CriadoEm)
-            .Select(item => new LinhaPedidoPreVenda(item))
+            .Select(item => new LinhaPedidoPreVenda(item, _limiteAlteracao))
             .ToList();
+        if (_focoPedidoId is Guid foco)
+        {
+            var posicao = _pedidosFiltrados.FindIndex(item => item.Origem.Id == foco);
+            if (posicao >= 0)
+                _paginaPedido = posicao / TamanhoPaginaPedidos;
+        }
 
         var paginas = Math.Max(1, (int)Math.Ceiling(_pedidosFiltrados.Count / (double)TamanhoPaginaPedidos));
         if (_paginaPedido >= paginas)
@@ -646,7 +802,7 @@ public sealed partial class PreVendaViewModel
 
         if (atual.UpdatedAt == _pedidoSelecionado.Origem.UpdatedAt && atual.Status == _pedidoSelecionado.Origem.Status)
             return;
-        PedidoSelecionado = new LinhaPedidoPreVenda(atual);
+        PedidoSelecionado = new LinhaPedidoPreVenda(atual, _limiteAlteracao);
     }
 
     private void LimparFiltrosPedido()
@@ -674,11 +830,136 @@ public sealed partial class PreVendaViewModel
         _ = CarregarPedidosAsync();
     }
 
+    private async Task<StatusPedido?> LerLimiteAlteracaoAsync()
+    {
+        try
+        {
+            var ajuste = await _http.GetFromJsonAsync<AjusteAlteracaoPedido>($"{BaseUrl()}/api/pedidos/ajuste", JsonLote.Opcoes);
+            return Pedido.CorteAlteracao(ajuste?.AlteracaoApartirDe);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            return _limiteAlteracao;
+        }
+    }
+
+    public bool GravarAlteracaoVisivel => _pedidoEmAlteracao is not null;
+
+    public string FaixaAlteracao => _pedidoEmAlteracao is null
+        ? string.Empty
+        : $"Alterando o pedido {_pedidoEmAlteracao.Numero}";
+
+    private void NotificarAlteracaoPedido()
+    {
+        RaisePropertyChanged(nameof(GravarAlteracaoVisivel));
+        RaisePropertyChanged(nameof(FaixaAlteracao));
+        GravarAlteracoesPedidoCommand.RaiseCanExecuteChanged();
+        CancelarAlteracaoPedidoCommand.RaiseCanExecuteChanged();
+    }
+
+    private void AlterarPedido(LinhaPedidoPreVenda? linha)
+    {
+        linha ??= PedidoSelecionado;
+        if (linha is not { PodeAlterar: true })
+            return;
+
+        var origem = linha.Origem;
+        Cart.Clear();
+        _orcamentoId = null;
+        _pedidoEmAlteracao = origem;
+        _descontoExtraPedido = Math.Max(0, origem.Desconto - origem.Itens.Sum(item => item.DiscountAmount));
+        _acrescimoPedido = origem.Acrescimo;
+        DefinirPessoa(true, origem.ClienteId, origem.ClienteNome);
+        DefinirPessoa(false, origem.VendedorId, origem.VendedorNome);
+        foreach (var item in origem.Itens)
+        {
+            var carrinho = new LinhaCarrinho
+            {
+                ProductId = item.ProductId,
+                ProductName = item.ProductName,
+                ProductSku = item.ProductSku,
+                Quantity = item.Quantity,
+                UnitPrice = item.UnitPrice,
+                DiscountAmount = item.DiscountAmount
+            };
+            Marcar(carrinho);
+            Cart.Add(carrinho);
+        }
+
+        AtualizarCarrinho();
+        NotificarAlteracaoPedido();
+        if (ReferenceEquals(PedidoSelecionado, linha))
+            PedidoSelecionado = null;
+        Tela = "Sale";
+        StatusMessage = $"Pedido {origem.Numero} em alteração.";
+    }
+
+    private async Task GravarAlteracoesPedidoAsync()
+    {
+        if (_pedidoEmAlteracao is null)
+            return;
+        if (Cart.Count == 0)
+        {
+            StatusMessage = "Pedido exige itens.";
+            return;
+        }
+
+        var corpo = new ItensPedido
+        {
+            UpdatedAt = _pedidoEmAlteracao.UpdatedAt,
+            Desconto = decimal.Round(_descontoExtraPedido + Cart.Sum(item => item.DiscountAmount), 2),
+            Acrescimo = decimal.Round(_acrescimoPedido, 2),
+            Itens = Cart.Select(item => new PedidoItemRemoto
+            {
+                ProductId = item.ProductId,
+                ProductName = item.ProductName,
+                ProductSku = item.ProductSku,
+                Quantity = item.Quantity,
+                UnitPrice = item.UnitPrice,
+                DiscountAmount = item.DiscountAmount
+            }).ToList()
+        };
+
+        try
+        {
+            using var resposta = await _http.PostAsJsonAsync(
+                $"{BaseUrl()}/api/pedidos/{_pedidoEmAlteracao.Id}/itens",
+                corpo,
+                JsonLote.Opcoes);
+            if (!resposta.IsSuccessStatusCode)
+            {
+                StatusMessage = await LerMensagemAsync(resposta);
+                return;
+            }
+
+            var gravado = await resposta.Content.ReadFromJsonAsync<PedidoRemoto>(JsonLote.Opcoes);
+            var numero = gravado?.Numero ?? _pedidoEmAlteracao.Numero;
+            var id = gravado?.Id ?? _pedidoEmAlteracao.Id;
+            LimparCarrinho();
+            StatusMessage = $"Pedido {numero} atualizado.";
+            await AbrirPedidosAsync(id);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+        }
+    }
+
+    private async Task CancelarAlteracaoPedidoAsync()
+    {
+        if (_pedidoEmAlteracao is null)
+            return;
+
+        LimparCarrinho();
+        await AbrirPedidosAsync();
+    }
+
     private void AbrirDetalhePedido(LinhaPedidoPreVenda? linha)
     {
         if (linha is null)
             return;
         MotivoPedido = string.Empty;
+        DefinirAvisoDetalhePedido(string.Empty);
         PedidoSelecionado = linha;
     }
 
@@ -707,14 +988,18 @@ public sealed partial class PreVendaViewModel
             return;
         if (string.IsNullOrWhiteSpace(MotivoPedido))
         {
-            StatusMessage = "Informe o motivo do cancelamento.";
+            DefinirAvisoDetalhePedido("É necessário informar o motivo do cancelamento.");
             return;
         }
 
         if (!await EnviarPedidoAsync(
             $"api/pedidos/{PedidoSelecionado.Origem.Id}/cancelar",
             new CancelamentoPedido { UpdatedAt = PedidoSelecionado.Origem.UpdatedAt, Motivo = MotivoPedido.Trim() }))
+        {
+            if (!string.IsNullOrWhiteSpace(StatusMessage))
+                DefinirAvisoDetalhePedido(StatusMessage);
             return;
+        }
         MotivoPedido = string.Empty;
         PedidoSelecionado = null;
     }
@@ -768,6 +1053,13 @@ public sealed partial class PreVendaViewModel
         && DestinosPedido.Count > 1
         && !string.IsNullOrWhiteSpace(_destinoPedido)
         && _destinoPedido != PedidoTexto.Status(PedidoSelecionado.Origem.Status);
+
+    private void DefinirAvisoDetalhePedido(string texto)
+    {
+        if (!SetProperty(ref _avisoDetalhePedido, texto, nameof(AvisoDetalhePedido)))
+            return;
+        RaisePropertyChanged(nameof(TemAvisoDetalhePedido));
+    }
 
     private bool PodeCancelarPedido() =>
         PedidoSelecionado is not null
@@ -865,6 +1157,7 @@ public sealed partial class PreVendaViewModel
         "iFood" => CanalPedido.IFood,
         "99Food" => CanalPedido.Food99,
         "Zé Delivery" => CanalPedido.ZeDelivery,
+        "WhatsApp" => CanalPedido.WhatsApp,
         "Outra" => CanalPedido.Outra,
         _ => null
     };
@@ -892,22 +1185,36 @@ public sealed partial class PreVendaViewModel
 
 public sealed class LinhaPedidoPreVenda
 {
-    public LinhaPedidoPreVenda(PedidoRemoto origem)
+    public LinhaPedidoPreVenda(PedidoRemoto origem, StatusPedido? limiteAlteracao)
     {
         Origem = origem;
+        PodeAlterar = Pedido.AceitaItens(origem.Pagamento, origem.Status, limiteAlteracao);
     }
 
     public PedidoRemoto Origem { get; }
+    public bool PodeAlterar { get; }
     public string Numero => Origem.Numero;
     public string Quando => Origem.CriadoEm.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
     public string Canal => Origem.Canal == CanalPedido.Outra ? Origem.NomePlataforma ?? "Outra" : PedidoTexto.Canal(Origem.Canal);
     public string Cliente => string.IsNullOrWhiteSpace(Origem.ClienteNome) ? "—" : Origem.ClienteNome!;
     public string Telefone => Origem.Telefone ?? string.Empty;
     public string Status => PedidoTexto.Status(Origem.Status);
-    public string PagamentoLinha => string.IsNullOrWhiteSpace(Origem.FormaPagamentoDescricao)
-        ? PedidoTexto.Pagamento(Origem.Pagamento)
-        : $"{Origem.FormaPagamentoDescricao} · {PedidoTexto.Pagamento(Origem.Pagamento)}";
-    public string Entrega => $"{PedidoTexto.Tipo(Origem.TipoEntrega)} · {HaQuantoTempo()}";
+    public string PagamentoLinha
+    {
+        get
+        {
+            var texto = string.IsNullOrWhiteSpace(Origem.FormaPagamentoDescricao)
+                ? PedidoTexto.Pagamento(Origem.Pagamento)
+                : $"{Origem.FormaPagamentoDescricao} · {PedidoTexto.Pagamento(Origem.Pagamento)}";
+            var cobranca = PedidoTexto.Cobranca(Origem.MomentoPix, Origem.CobrancaPix);
+            if (cobranca.Length > 0)
+                texto += " · " + cobranca;
+            if (Origem.LevaMaquineta)
+                texto += " · Levar maquineta";
+            return texto;
+        }
+    }
+    public string Entrega => $"{PedidoTexto.Tipo(Origem.TipoEntrega)} · {PedidoTexto.TempoNaGrade(Origem.Status, Origem.CriadoEm, Origem.FinalizadoEm)}";
     public string Total => Origem.Total.ToString("C");
     public string Ticket => Origem.Ticket ?? "—";
     public string ItensTexto => string.Join(Environment.NewLine, Origem.Itens.Select(item => $"{item.Quantity:0.###} × {item.ProductName}"));
@@ -917,16 +1224,6 @@ public sealed class LinhaPedidoPreVenda
     public bool EhPreparo => Origem.Status == StatusPedido.EmPreparo;
     public bool EhPronto => Origem.Status == StatusPedido.Pronto;
     public bool EhCancelado => Origem.Status == StatusPedido.Cancelado;
-
-    private string HaQuantoTempo()
-    {
-        var minutos = (int)Math.Max(0, (DateTime.UtcNow - DateTime.SpecifyKind(Origem.CriadoEm, DateTimeKind.Utc)).TotalMinutes);
-        if (minutos < 1)
-            return "agora";
-        if (minutos < 60)
-            return $"há {minutos} min";
-        return $"há {minutos / 60} h";
-    }
 }
 
 public sealed class PassoPedido
@@ -991,4 +1288,18 @@ public sealed class DestinoPedidoOpcao : ObservableObject
         _pressionado = pressionado;
         RaisePropertyChanged(nameof(Pressionado));
     }
+}
+
+public sealed class OpcaoEnderecoPedido
+{
+    public OpcaoEnderecoPedido(string rotulo, string texto, bool entrega)
+    {
+        Rotulo = rotulo;
+        Texto = texto;
+        Entrega = entrega;
+    }
+
+    public string Rotulo { get; }
+    public string Texto { get; }
+    public bool Entrega { get; }
 }
