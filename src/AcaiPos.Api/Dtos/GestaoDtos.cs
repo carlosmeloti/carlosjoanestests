@@ -46,9 +46,28 @@ public sealed class ProdutoGestao
     public decimal AliquotaIcms { get; set; }
 }
 
+public sealed class ImagemProdutoGestao
+{
+    public Guid Id { get; set; }
+    public int Ordem { get; set; }
+    public string Conteudo { get; set; } = string.Empty;
+    public bool EhVitrine { get; set; }
+}
+
+public sealed class ImagensProdutoGestao
+{
+    public List<ImagemProdutoGestao> Imagens { get; set; } = [];
+}
+
 public sealed class LogoGestao
 {
     public string? Logo { get; set; }
+}
+
+public sealed class EanGestao
+{
+    public string Codigo { get; set; } = string.Empty;
+    public int Tipo { get; set; }
 }
 
 public sealed class FiscalGestao
@@ -56,6 +75,10 @@ public sealed class FiscalGestao
     public int Crt { get; set; } = 1;
     public decimal AliquotaPis { get; set; }
     public decimal AliquotaCofins { get; set; }
+    public int EanPadrao { get; set; } = 13;
+    public bool GravarMarkup { get; set; }
+    public bool MarkupAtivo { get; set; }
+    public decimal? Markup { get; set; }
     public List<CrtGestao> Crts { get; set; } = [];
     public List<SituacaoGestao> Situacoes { get; set; } = [];
 }

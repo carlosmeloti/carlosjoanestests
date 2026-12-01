@@ -8,6 +8,7 @@ public class Store : AuditableEntity
     public string Name { get; private set; } = string.Empty;
     public bool IsActive { get; private set; } = true;
     public string? Logo { get; private set; }
+    public int EanPadrao { get; private set; } = 13;
 
     private Store()
     {
@@ -51,6 +52,15 @@ public class Store : AuditableEntity
         }
 
         Logo = texto;
+        MarkUpdated();
+    }
+
+    public void DefinirEanPadrao(int tipo)
+    {
+        if (tipo is not (8 or 13))
+            throw new DomainException("O EAN padrão deve ser 8 ou 13.");
+
+        EanPadrao = tipo;
         MarkUpdated();
     }
 }

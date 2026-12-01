@@ -35,6 +35,12 @@ public sealed class NavigationService : INavigationService
         Janela().Page = new ProdutosPage(produtos);
     }
 
+    public void ShowCategorias()
+    {
+        var categorias = _services.GetRequiredService<CategoriasViewModel>();
+        Janela().Page = new CategoriasPage(categorias);
+    }
+
     public void ShowFornecedores()
     {
         var fornecedores = _services.GetRequiredService<FornecedoresViewModel>();
@@ -80,6 +86,11 @@ public sealed class NavigationService : INavigationService
             _services.GetRequiredService<SessaoAtual>(),
             this);
         Janela().Page = new ItemNotaPage(item);
+    }
+
+    public void ShowEmitente(NotaFiscalViewModel nota)
+    {
+        Janela().Page = new EmitenteNotaPage(new EmitenteNotaViewModel(nota, this));
     }
 
     private static Window Janela()

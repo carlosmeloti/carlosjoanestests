@@ -15,6 +15,17 @@ public class LeitorNFeTests
         Assert.Equal("1", nota.Serie);
         Assert.Equal(100.00m, nota.Total);
         Assert.Equal("12345678000195", nota.Emitente.Documento);
+        Assert.Equal("Fornecedor de Açaí", nota.Emitente.Nome);
+        Assert.Equal("Açaí Fornecedor", nota.Emitente.Fantasia);
+        Assert.Equal("123456789", nota.Emitente.InscricaoEstadual);
+        Assert.Equal("Rua do Porto", nota.Emitente.Logradouro);
+        Assert.Equal("Sala 2", nota.Emitente.Complemento);
+        Assert.Equal("3548500", nota.Emitente.CodigoMunicipio);
+        Assert.Equal("1058", nota.Emitente.CodigoPais);
+        Assert.Equal("BRASIL", nota.Emitente.Pais);
+        Assert.Equal("1333333333", nota.Emitente.Telefone);
+        Assert.Equal("4711301", nota.Emitente.Cnae);
+        Assert.Equal("3", nota.Emitente.Crt);
         Assert.Equal("11444777000161", nota.Destinatario.Documento);
         var item = Assert.Single(nota.Itens);
         Assert.Equal("FORN-1", item.Codigo);
@@ -64,13 +75,20 @@ public class LeitorNFeTests
                     <xNome>Fornecedor de Açaí</xNome>
                     <xFant>Açaí Fornecedor</xFant>
                     <IE>123456789</IE>
+                    <CNAE>4711301</CNAE>
+                    <CRT>3</CRT>
                     <enderEmit>
                       <xLgr>Rua do Porto</xLgr>
                       <nro>10</nro>
+                      <xCpl>Sala 2</xCpl>
                       <xBairro>Centro</xBairro>
+                      <cMun>3548500</cMun>
                       <xMun>Santos</xMun>
                       <UF>SP</UF>
                       <CEP>11000000</CEP>
+                      <cPais>1058</cPais>
+                      <xPais>BRASIL</xPais>
+                      <fone>1333333333</fone>
                     </enderEmit>
                   </emit>
                   <dest>

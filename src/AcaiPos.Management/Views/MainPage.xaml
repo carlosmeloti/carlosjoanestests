@@ -219,7 +219,8 @@
                                                 </DataTrigger>
                                             </Border.Triggers>
                                             <Border.GestureRecognizers>
-                                                <TapGestureRecognizer Command="{Binding BindingContext.SelecionarLinhaCommand, Source={x:Reference Pagina}}"
+                                                <TapGestureRecognizer Tapped="OnLinhaTocada"
+                                                                      Command="{Binding BindingContext.SelecionarLinhaCommand, Source={x:Reference Pagina}}"
                                                                       CommandParameter="{Binding .}" />
                                             </Border.GestureRecognizers>
                                             <Grid ColumnDefinitions="4,*" ColumnSpacing="0">

@@ -10,8 +10,13 @@ namespace AcaiPos.Api.Services;
 public sealed class GestaoCadastroService
 {
     private readonly CentralDbContext _db;
+    private readonly ICatalogoService _catalogo;
 
-    public GestaoCadastroService(CentralDbContext db) => _db = db;
+    public GestaoCadastroService(CentralDbContext db, ICatalogoService catalogo)
+    {
+        _db = db;
+        _catalogo = catalogo;
+    }
 
     public async Task<PaginaGestao<CategoriaGestao>> ListarCategoriasAsync(
         Guid lojaId,
@@ -112,6 +117,57 @@ public sealed class GestaoCadastroService
 
     public Task<ProdutoGestao> AtualizarProdutoAsync(Guid lojaId, Guid id, ProdutoGestao pedido, CancellationToken cancellationToken)
         => GravarProdutoAsync(lojaId, id, pedido, cancellationToken);
+
+    public async Task<ImagensProdutoGestao> ListarImagensAsync(Guid lojaId, Guid produtoId, CancellationToken cancellationToken)
+    {
+        await ExigirProdutoAsync(lojaId, produtoId, cancellationToken);
+        var imagens = await _db.ProductImages
+            .Where(item => item.ProductId == produtoId && item.DeletedAt == null)
+            .OrderBy(item => item.Ordem)
+            .ToListAsync(cancellationToken);
+        return new ImagensProdutoGestao
+        {
+            Imagens = imagens.Select(item => new ImagemProdutoGestao
+            {
+                Id = item.Id,
+                Ordem = item.Ordem,
+                Conteudo = item.Conteudo,
+                EhVitrine = item.EhVitrine
+            }).ToList()
+        };
+    }
+
+    public async Task<ImagensProdutoGestao> SalvarImagensAsync(
+        Guid lojaId,
+        Guid produtoId,
+        ImagensProdutoGestao pedido,
+        CancellationToken cancellationToken)
+    {
+        await ExigirProdutoAsync(lojaId, produtoId, cancellationToken);
+        var recebidas = pedido.Imagens ?? [];
+        var aplicadas = await _catalogo.AplicarImagensAsync(lojaId, new ImagensProdutoCatalogo
+        {
+            ProductId = produtoId,
+            UpdatedAt = DateTime.UtcNow,
+            Imagens = recebidas.Select((item, indice) => new ImagemCatalogo
+            {
+                Id = item.Id == Guid.Empty ? Guid.NewGuid() : item.Id,
+                Ordem = indice + 1,
+                Conteudo = item.Conteudo ?? string.Empty,
+                EhVitrine = item.EhVitrine
+            }).ToList()
+        }, cancellationToken);
+        return new ImagensProdutoGestao
+        {
+            Imagens = aplicadas.Imagens.Select(item => new ImagemProdutoGestao
+            {
+                Id = item.Id,
+                Ordem = item.Ordem,
+                Conteudo = item.Conteudo,
+                EhVitrine = item.EhVitrine
+            }).ToList()
+        };
+    }
 
     public async Task<PaginaGestao<ClienteGestao>> ListarClientesAsync(
         Guid lojaId,
@@ -241,7 +297,7 @@ public sealed class GestaoCadastroService
     public async Task<FiscalGestao> ObterFiscalAsync(Guid lojaId, CancellationToken cancellationToken)
     {
         var empresa = await EmpresaDaLojaAsync(lojaId, cancellationToken);
-        return await MapearFiscalAsync(empresa, cancellationToken);
+        return await MapearFiscalAsync(lojaId, empresa, cancellationToken);
     }
 
     public async Task<FiscalGestao> SalvarFiscalAsync(Guid lojaId, FiscalGestao pedido, CancellationToken cancellationToken)
@@ -251,8 +307,35 @@ public sealed class GestaoCadastroService
             throw new DomainException("CRT inválido. Use 1, 2, 3 ou 4.");
 
         empresa.DefinirFiscal(pedido.Crt, pedido.AliquotaPis, pedido.AliquotaCofins);
+        if (pedido.EanPadrao is 8 or 13)
+        {
+            var loja = await LojaAsync(lojaId, cancellationToken);
+            loja.DefinirEanPadrao(pedido.EanPadrao);
+        }
+
+        if (pedido.GravarMarkup)
+            empresa.DefinirMarkup(pedido.MarkupAtivo, pedido.Markup);
+
         await _db.SaveChangesAsync(cancellationToken);
-        return await MapearFiscalAsync(empresa, cancellationToken);
+        return await MapearFiscalAsync(lojaId, empresa, cancellationToken);
+    }
+
+    public async Task<EanGestao> ReservarEanAsync(Guid lojaId, int? tipo, CancellationToken cancellationToken)
+    {
+        var propria = _db.Database.CurrentTransaction is null;
+        var transacao = propria ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        try
+        {
+            var resultado = await ReservarEanNaSessaoAsync(lojaId, tipo, cancellationToken);
+            if (transacao is not null)
+                await transacao.CommitAsync(cancellationToken);
+            return resultado;
+        }
+        finally
+        {
+            if (transacao is not null)
+                await transacao.DisposeAsync();
+        }
     }
 
     private async Task<Store> LojaAsync(Guid lojaId, CancellationToken cancellationToken)
@@ -265,8 +348,37 @@ public sealed class GestaoCadastroService
         return await _db.Empresas.FirstAsync(item => item.Id == empresaId, cancellationToken);
     }
 
-    private async Task<FiscalGestao> MapearFiscalAsync(Empresa empresa, CancellationToken cancellationToken)
+    private async Task<EanGestao> ReservarEanNaSessaoAsync(Guid lojaId, int? tipo, CancellationToken cancellationToken)
     {
+        var loja = await LojaAsync(lojaId, cancellationToken);
+        int escolhido;
+        if (tipo is null)
+            escolhido = loja.EanPadrao == GeradorEan.Ean8 ? GeradorEan.Ean8 : GeradorEan.Ean13;
+        else if (GeradorEan.TipoAceito(tipo.Value))
+            escolhido = tipo.Value;
+        else
+            throw new DomainException("O tipo de EAN deve ser 8 ou 13.");
+
+        var empresa = await EmpresaDaLojaAsync(lojaId, cancellationToken);
+        var empresaId = empresa.Id;
+        string codigo;
+        while (true)
+        {
+            codigo = empresa.ReservarEan(escolhido);
+            var ocupado = await _db.Products.AnyAsync(
+                item => EF.Property<Guid>(item, "EmpresaId") == empresaId && item.DeletedAt == null && item.Barcode == codigo,
+                cancellationToken);
+            if (!ocupado)
+                break;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return new EanGestao { Codigo = codigo, Tipo = escolhido };
+    }
+
+    private async Task<FiscalGestao> MapearFiscalAsync(Guid lojaId, Empresa empresa, CancellationToken cancellationToken)
+    {
+        var loja = await LojaAsync(lojaId, cancellationToken);
         var crts = await _db.CodigosCrt.OrderBy(item => item.Codigo).ToListAsync(cancellationToken);
         var situacoes = await _db.SituacoesTributarias
             .Where(item => item.Crt == empresa.Crt)
@@ -278,6 +390,9 @@ public sealed class GestaoCadastroService
             Crt = empresa.Crt,
             AliquotaPis = empresa.AliquotaPis,
             AliquotaCofins = empresa.AliquotaCofins,
+            EanPadrao = loja.EanPadrao == GeradorEan.Ean8 ? GeradorEan.Ean8 : GeradorEan.Ean13,
+            MarkupAtivo = empresa.MarkupAtivo,
+            Markup = empresa.Markup,
             Crts = crts.Select(item => new CrtGestao { Codigo = item.Codigo, Descricao = item.Descricao }).ToList(),
             Situacoes = situacoes.Select(item => new SituacaoGestao
             {
@@ -296,6 +411,7 @@ public sealed class GestaoCadastroService
         var sku = string.IsNullOrWhiteSpace(pedido.Sku) ? null : pedido.Sku.Trim().ToUpperInvariant();
         if (sku is not null)
             await RecusarSkuRepetidoAsync(empresaId, id ?? Guid.Empty, sku, cancellationToken);
+        await RecusarBarcodeRepetidoAsync(empresaId, id ?? Guid.Empty, pedido.Barcode, cancellationToken);
 
         var quando = DateTime.UtcNow;
         Product produto;
@@ -388,6 +504,9 @@ public sealed class GestaoCadastroService
         return Mapear(produto, preco, saldo);
     }
 
+    private async Task ExigirProdutoAsync(Guid lojaId, Guid produtoId, CancellationToken cancellationToken)
+        => await ProdutoAsync(await EmpresaConsulta.DaLojaAsync(_db, lojaId, cancellationToken), produtoId, cancellationToken);
+
     private async Task<Category> CategoriaAsync(Guid empresaId, Guid id, CancellationToken cancellationToken)
         => await _db.Categories.FirstOrDefaultAsync(
             item => item.Id == id && EF.Property<Guid>(item, "EmpresaId") == empresaId && item.DeletedAt == null,
@@ -428,6 +547,19 @@ public sealed class GestaoCadastroService
             cancellationToken);
         if (repetido)
             throw new RecusaApiException("SKU já cadastrado.", StatusCodes.Status409Conflict);
+    }
+
+    private async Task RecusarBarcodeRepetidoAsync(Guid empresaId, Guid id, string? barcode, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(barcode))
+            return;
+
+        var limpo = barcode.Trim();
+        var repetido = await _db.Products.AnyAsync(
+            item => item.Id != id && item.DeletedAt == null && item.Barcode == limpo && EF.Property<Guid>(item, "EmpresaId") == empresaId,
+            cancellationToken);
+        if (repetido)
+            throw new RecusaApiException("Código de barras já cadastrado.", StatusCodes.Status409Conflict);
     }
 
     private async Task RecusarDocumentoRepetidoAsync(Guid empresaId, Guid id, string? documento, CancellationToken cancellationToken)

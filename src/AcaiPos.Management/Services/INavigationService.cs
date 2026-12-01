@@ -12,6 +12,8 @@ public interface INavigationService
 
     void ShowProdutos();
 
+    void ShowCategorias();
+
     void ShowFornecedores();
 
     void ShowFidelidade();
@@ -25,4 +27,6 @@ public interface INavigationService
     void ShowNotas(NotaFiscalViewModel? nota = null);
 
     void ShowItemNota(NotaFiscalViewModel nota, ItemNotaLinha linha);
+
+    void ShowEmitente(NotaFiscalViewModel nota);
 }

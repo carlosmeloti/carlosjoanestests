@@ -1,5 +1,6 @@
 using AcaiPos.Api.WhatsApp;
 using AcaiPos.Domain.Entities;
+using AcaiPos.NFe55;
 using Microsoft.EntityFrameworkCore;
 
 namespace AcaiPos.Api.Persistence;
@@ -54,6 +55,10 @@ public sealed class CentralDbContext : DbContext
     public DbSet<SituacaoTributaria> SituacoesTributarias => Set<SituacaoTributaria>();
     public DbSet<ModeloEtiqueta> ModelosEtiqueta => Set<ModeloEtiqueta>();
     public DbSet<ElementoEtiqueta> ElementosEtiqueta => Set<ElementoEtiqueta>();
+    public DbSet<SequenciaNFe55> SequenciasNFe55 => Set<SequenciaNFe55>();
+    public DbSet<EmissaoNFe55> EmissoesNFe55 => Set<EmissaoNFe55>();
+    public DbSet<TentativaEmissaoNFe55> TentativasEmissaoNFe55 => Set<TentativaEmissaoNFe55>();
+    public DbSet<CertificadoNFe55> CertificadosNFe55 => Set<CertificadoNFe55>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -77,6 +82,9 @@ public sealed class CentralDbContext : DbContext
             builder.Property(x => x.Ibge).HasMaxLength(7);
             builder.Property(x => x.AliquotaPis).HasPrecision(8, 4);
             builder.Property(x => x.AliquotaCofins).HasPrecision(8, 4);
+            builder.Property(x => x.Markup).HasPrecision(18, 2);
+            builder.Property(x => x.ProximoEan13).HasDefaultValue(0L);
+            builder.Property(x => x.ProximoEan8).HasDefaultValue(0);
             builder.HasIndex(x => x.Cnpj).IsUnique();
         });
 
@@ -89,6 +97,7 @@ public sealed class CentralDbContext : DbContext
             builder.Property<Guid>("EmpresaId").IsRequired();
             builder.Property<string?>("Cnpj").HasMaxLength(14);
             builder.Property(x => x.Logo);
+            builder.Property(x => x.EanPadrao).HasDefaultValue(13);
             builder.HasIndex(x => x.Code).IsUnique();
             builder.HasIndex("Cnpj").IsUnique();
             builder.HasIndex("EmpresaId");
@@ -646,6 +655,55 @@ public sealed class CentralDbContext : DbContext
             builder.Property(x => x.LarguraMm).HasPrecision(8, 1);
             builder.Property(x => x.AlturaMm).HasPrecision(8, 1);
             builder.HasIndex(x => new { x.ModeloId, x.Propriedade }).IsUnique();
+        });
+
+        modelBuilder.Entity<SequenciaNFe55>(builder =>
+        {
+            builder.ToTable("SequenciasNFe55");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.CnpjEmitente).HasMaxLength(14).IsRequired();
+            builder.Property(x => x.Ambiente).HasConversion<int>();
+            builder.HasIndex(x => new { x.EmpresaId, x.CnpjEmitente, x.Serie, x.Ambiente }).IsUnique();
+        });
+
+        modelBuilder.Entity<EmissaoNFe55>(builder =>
+        {
+            builder.ToTable("EmissoesNFe55");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.CnpjEmitente).HasMaxLength(14).IsRequired();
+            builder.Property(x => x.Ambiente).HasConversion<int>();
+            builder.Property(x => x.Estado).HasConversion<int>();
+            builder.Property(x => x.Cnf).HasMaxLength(8);
+            builder.Property(x => x.Chave).HasMaxLength(44);
+            builder.Property(x => x.DhEmiTexto).HasMaxLength(25);
+            builder.Property(x => x.HashComando).HasMaxLength(64);
+            builder.HasIndex(x => x.EmpresaId);
+            builder.HasIndex(x => new { x.CnpjEmitente, x.Serie, x.Numero, x.Ambiente }).IsUnique();
+        });
+
+        modelBuilder.Entity<TentativaEmissaoNFe55>(builder =>
+        {
+            builder.ToTable("TentativasEmissaoNFe55");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.CnpjEmitente).HasMaxLength(14).IsRequired();
+            builder.Property(x => x.Ambiente).HasConversion<int>();
+            builder.Property(x => x.Situacao).HasConversion<int>();
+            builder.Property(x => x.PosseId).HasMaxLength(80);
+            builder.HasIndex(x => new { x.EmissaoId, x.Ordem }).IsUnique();
+            builder.HasIndex(x => new { x.CnpjEmitente, x.Serie, x.Numero, x.Ambiente }).IsUnique();
+            builder.HasOne<EmissaoNFe55>().WithMany().HasForeignKey(x => x.EmissaoId);
+            builder.Property(x => x.HashXmlAssinado).HasMaxLength(64);
+            builder.Property(x => x.CStat).HasMaxLength(4);
+            builder.Property(x => x.NProt).HasMaxLength(17);
+            builder.Property(x => x.NRec).HasMaxLength(15);
+        });
+
+        modelBuilder.Entity<CertificadoNFe55>(builder =>
+        {
+            builder.ToTable("CertificadosNFe55");
+            builder.Property(x => x.Id).ValueGeneratedNever();
+            builder.Property(x => x.Cnpj).HasMaxLength(14).IsRequired();
+            builder.HasIndex(x => new { x.EmpresaId, x.Cnpj }).IsUnique();
         });
     }
 }

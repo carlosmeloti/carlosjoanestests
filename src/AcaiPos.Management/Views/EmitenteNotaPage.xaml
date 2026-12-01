@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Management.ViewModels"
+             x:Class="AcaiPos.Management.Views.EmitenteNotaPage"
+             x:DataType="vm:EmitenteNotaViewModel"
+             BackgroundColor="{StaticResource BgDeep}"
+             Title="Emitente">
+    <ContentPage.Resources>
+        <Style TargetType="Label">
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="FontFamily" Value="Segoe UI" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style x:Key="Secao" TargetType="Label">
+            <Setter Property="FontFamily" Value="Bahnschrift" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextColor" Value="{StaticResource TextMuted}" />
+        </Style>
+        <Style x:Key="Valor" TargetType="Label">
+            <Setter Property="FontFamily" Value="Bahnschrift" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+            <Setter Property="LineBreakMode" Value="WordWrap" />
+        </Style>
+        <Style x:Key="Cartao" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{StaticResource BgPanel}" />
+            <Setter Property="Stroke" Value="{StaticResource Stroke}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="Padding" Value="18" />
+        </Style>
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="28,18,28,24" Spacing="14">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <VerticalStackLayout Spacing="6">
+                    <Label Text="EMITENTE" Style="{StaticResource Secao}" />
+                    <Label Text="{Binding Nome}" FontFamily="Bahnschrift" FontSize="26" LineBreakMode="TailTruncation" />
+                    <Label Text="{Binding Documento}" TextColor="{StaticResource TextMuted}" />
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Column="1" Spacing="8" HorizontalOptions="End">
+                    <Border BackgroundColor="{Binding SituacaoCor}" Padding="14,8" StrokeThickness="0" StrokeShape="RoundRectangle 12" HorizontalOptions="End">
+                        <Label Text="{Binding Situacao}" TextColor="{StaticResource BgDeep}" FontFamily="Bahnschrift" FontSize="13" />
+                    </Border>
+                    <Button Text="Voltar à nota" Style="{StaticResource PrimaryButton}" Command="{Binding VoltarCommand}" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                <Border Style="{StaticResource Cartao}" StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Identificação" FontFamily="Bahnschrift" FontSize="18" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="RAZÃO SOCIAL" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Nome}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                <Label Text="FANTASIA" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Fantasia}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Spacing="2">
+                                <Label Text="CNPJ" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Documento}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
+                                <Label Text="INSCRIÇÃO ESTADUAL" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding InscricaoEstadual}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="2" Spacing="2">
+                                <Label Text="IE DO SUBSTITUTO" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding InscricaoEstadualSt}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="2">
+                                <Label Text="INSCRIÇÃO MUNICIPAL" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding InscricaoMunicipal}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="3" Spacing="2">
+                                <Label Text="CNAE" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Cnae}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="3" Grid.Column="1" Spacing="2">
+                                <Label Text="REGIME" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Crt}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource Cartao}" StrokeShape="RoundRectangle 16">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Endereço" FontFamily="Bahnschrift" FontSize="18" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+                            <VerticalStackLayout Grid.ColumnSpan="2" Spacing="2">
+                                <Label Text="LOGRADOURO" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Logradouro}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Spacing="2">
+                                <Label Text="NÚMERO" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Numero}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="1" Grid.Column="1" Spacing="2">
+                                <Label Text="COMPLEMENTO" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Complemento}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="2" Spacing="2">
+                                <Label Text="BAIRRO" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Bairro}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="2" Grid.Column="1" Spacing="2">
+                                <Label Text="CEP" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Cep}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="3" Spacing="2">
+                                <Label Text="MUNICÍPIO" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Municipio}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="3" Grid.Column="1" Spacing="2">
+                                <Label Text="CÓDIGO DO MUNICÍPIO" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding CodigoMunicipio}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="4" Spacing="2">
+                                <Label Text="UF" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Uf}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="4" Grid.Column="1" Spacing="2">
+                                <Label Text="TELEFONE" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Telefone}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="5" Spacing="2">
+                                <Label Text="PAÍS" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding Pais}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Row="5" Grid.Column="1" Spacing="2">
+                                <Label Text="CÓDIGO DO PAÍS" Style="{StaticResource Secao}" />
+                                <Label Text="{Binding CodigoPais}" Style="{StaticResource Valor}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

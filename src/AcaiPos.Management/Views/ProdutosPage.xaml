@@ -19,120 +19,179 @@
             <ScrollView>
                 <VerticalStackLayout Spacing="10">
                     <Label Text="{Binding TituloEditor}" FontSize="20" FontAttributes="Bold" />
-                    <Button Text="Novo produto" Command="{Binding NovoCommand}" HorizontalOptions="Start" />
-                    <Label Text="Nome" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding Nome}" />
-                    <Label Text="SKU" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding Sku}" />
-                    <Label Text="Código de barras" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding CodigoBarras}" />
-                    <Label Text="Unidade" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding Unidade}" />
-                    <Label Text="Preço de venda" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding PrecoVenda}" Placeholder="0,00" />
-                    <Label Text="Preço de custo" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding PrecoCusto}" Placeholder="0,00" />
-                    <Label Text="Saldo desta loja" Style="{StaticResource MutedLabel}" />
-                    <Label Text="{Binding Saldo}" />
-                    <HorizontalStackLayout Spacing="8">
-                        <CheckBox IsChecked="{Binding Ativo}" />
-                        <Label Text="Ativo" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <Label Text="Categorias" FontAttributes="Bold" />
-                    <controls:BarraPesquisa Termo="{Binding TermoCategoria}"
-                                            Campo="{Binding CampoCategoria}"
-                                            DocumentoHabilitado="False"
-                                            PesquisarCommand="{Binding PesquisarCategoriasCommand}"
-                                            ListarTodosCommand="{Binding ListarCategoriasCommand}" />
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Categorias}" Spacing="4">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:CategoriaMarcavel">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                    <CheckBox IsChecked="{Binding Marcada, Mode=TwoWay}" VerticalOptions="Center" />
-                                    <Label Grid.Column="1" Text="{Binding Nome}" VerticalOptions="Center" />
-                                    <Button Grid.Column="2"
-                                            Text="Editar"
-                                            Command="{Binding BindingContext.EditarCategoriaCommand, Source={x:Reference Pagina}}"
-                                            CommandParameter="{Binding .}" />
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                        <Button Text="Novo produto" Command="{Binding NovoCommand}" />
+                        <Button Grid.Column="1"
+                                Text="Salvar produto"
+                                Style="{StaticResource PrimaryButton}"
+                                Command="{Binding SalvarCommand}" />
+                        <Button Grid.Column="3"
+                                Text="Voltar"
+                                Command="{Binding VoltarCommand}" />
+                    </Grid>
+                    <Grid RowDefinitions="Auto,1" ColumnDefinitions="Auto,Auto,Auto,*">
+                        <Border x:Name="AbaCadastro" Padding="4,8,18,0" BackgroundColor="Transparent" StrokeThickness="0">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="MostrarCadastro" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="8">
+                                <Label x:Name="RotuloCadastro" Text="Cadastro" FontSize="14" />
+                                <BoxView x:Name="MarcaCadastro" HeightRequest="2" Color="{StaticResource Accent}" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border x:Name="AbaFisco" Grid.Column="1" Padding="18,8,18,0" BackgroundColor="Transparent" StrokeThickness="0">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="MostrarFisco" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="8">
+                                <Label x:Name="RotuloFisco" Text="Fisco" FontSize="14" />
+                                <BoxView x:Name="MarcaFisco" HeightRequest="2" Color="Transparent" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Border x:Name="AbaImagens" Grid.Column="2" Padding="18,8,18,0" BackgroundColor="Transparent" StrokeThickness="0">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="MostrarImagens" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="8">
+                                <Label x:Name="RotuloImagens" Text="Imagens" FontSize="14" />
+                                <BoxView x:Name="MarcaImagens" HeightRequest="2" Color="Transparent" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <BoxView Grid.Row="1" Grid.ColumnSpan="4" HeightRequest="1" Color="{StaticResource Stroke}" />
+                    </Grid>
+
+                    <VerticalStackLayout x:Name="PainelCadastro" Spacing="10">
+                        <Grid ColumnDefinitions="*,160" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="Nome" Style="{StaticResource MutedLabel}" />
+                                <Entry Text="{Binding Nome}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                <Label Text="Unidade" Style="{StaticResource MutedLabel}" />
+                                <Entry Text="{Binding Unidade}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,2*" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="SKU" Style="{StaticResource MutedLabel}" />
+                                <Entry Text="{Binding Sku}" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                <Label Text="Código de barras" Style="{StaticResource MutedLabel}" />
+                                <Grid ColumnDefinitions="*,130,Auto" ColumnSpacing="8">
+                                    <Entry Text="{Binding CodigoBarras}" />
+                                    <Picker Grid.Column="1" ItemsSource="{Binding TiposEan}" SelectedItem="{Binding TipoEan}" />
+                                    <Button Grid.Column="2" Text="Gerar" Command="{Binding GerarEanCommand}" VerticalOptions="Center" />
                                 </Grid>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="Preço de venda" Style="{StaticResource MutedLabel}" />
+                                <Entry Text="{Binding PrecoVenda}" Placeholder="0,00" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                <Label Text="Preço de custo" Style="{StaticResource MutedLabel}" />
+                                <Entry Text="{Binding PrecoCusto}" Placeholder="0,00" />
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Label Text="Saldo desta loja" Style="{StaticResource MutedLabel}" />
+                        <Label Text="{Binding Saldo}" />
+                        <HorizontalStackLayout Spacing="8">
+                            <CheckBox IsChecked="{Binding Ativo}" />
+                            <Label Text="Ativo" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                        <Label Text="Categorias" FontAttributes="Bold" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Categorias}" Spacing="4">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CategoriaMarcavel">
+                                    <HorizontalStackLayout Spacing="8">
+                                        <CheckBox IsChecked="{Binding Marcada, Mode=TwoWay}" VerticalOptions="Center" />
+                                        <Label Text="{Binding Nome}" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
-                    <controls:Paginador BindingContext="{Binding GradeCategorias}" />
 
-                    <Label Text="Fisco" FontAttributes="Bold" Margin="0,8,0,0" />
-                    <Label Text="NCM" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding Ncm}">
-                        <Entry.Behaviors>
-                            <controls:DigitosBehavior />
-                        </Entry.Behaviors>
-                    </Entry>
-                    <Label Text="CFOP" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding Cfop}">
-                        <Entry.Behaviors>
-                            <controls:DigitosBehavior />
-                        </Entry.Behaviors>
-                    </Entry>
-                    <Label Text="Origem" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding Origem}">
-                        <Entry.Behaviors>
-                            <controls:DigitosBehavior />
-                        </Entry.Behaviors>
-                    </Entry>
-                    <Label Text="CSOSN" Style="{StaticResource MutedLabel}" IsVisible="{Binding Simples}" />
-                    <Picker ItemsSource="{Binding OpcoesCsosn}"
-                            SelectedItem="{Binding CsosnSelecionado}"
-                            IsVisible="{Binding Simples}" />
-                    <Label Text="CST ICMS" Style="{StaticResource MutedLabel}" IsVisible="{Binding RegimeNormal}" />
-                    <Picker ItemsSource="{Binding OpcoesIcms}"
-                            SelectedItem="{Binding IcmsSelecionado}"
-                            IsVisible="{Binding RegimeNormal}" />
-                    <Label Text="Alíquota ICMS (%)" Style="{StaticResource MutedLabel}" IsVisible="{Binding ExigeAliquotaIcms}" />
-                    <Entry Text="{Binding AliquotaIcms}" Keyboard="Numeric" IsVisible="{Binding ExigeAliquotaIcms}" />
-                    <Label Text="CEST" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding Cest}">
-                        <Entry.Behaviors>
-                            <controls:DigitosBehavior />
-                        </Entry.Behaviors>
-                    </Entry>
-                    <Label Text="CST PIS" Style="{StaticResource MutedLabel}" />
-                    <Picker ItemsSource="{Binding OpcoesPis}" SelectedItem="{Binding PisSelecionado}" />
-                    <Label Text="CST COFINS" Style="{StaticResource MutedLabel}" />
-                    <Picker ItemsSource="{Binding OpcoesCofins}" SelectedItem="{Binding CofinsSelecionado}" />
-                    <Label Text="CST IBS/CBS" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding IbsCbsCst}">
-                        <Entry.Behaviors>
-                            <controls:DigitosBehavior />
-                        </Entry.Behaviors>
-                    </Entry>
-                    <Label Text="cClassTrib" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding CClassTrib}">
-                        <Entry.Behaviors>
-                            <controls:DigitosBehavior />
-                        </Entry.Behaviors>
-                    </Entry>
-                    <Button Text="Salvar produto"
-                            Style="{StaticResource PrimaryButton}"
-                            Command="{Binding SalvarCommand}" />
+                    <VerticalStackLayout x:Name="PainelFisco" IsVisible="False" Spacing="10">
+                        <Label Text="NCM" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding Ncm}">
+                            <Entry.Behaviors>
+                                <controls:DigitosBehavior />
+                            </Entry.Behaviors>
+                        </Entry>
+                        <Label Text="CFOP" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding Cfop}">
+                            <Entry.Behaviors>
+                                <controls:DigitosBehavior />
+                            </Entry.Behaviors>
+                        </Entry>
+                        <Label Text="Origem" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding Origem}">
+                            <Entry.Behaviors>
+                                <controls:DigitosBehavior />
+                            </Entry.Behaviors>
+                        </Entry>
+                        <Label Text="CSOSN" Style="{StaticResource MutedLabel}" IsVisible="{Binding Simples}" />
+                        <Picker ItemsSource="{Binding OpcoesCsosn}"
+                                SelectedItem="{Binding CsosnSelecionado}"
+                                IsVisible="{Binding Simples}" />
+                        <Label Text="CST ICMS" Style="{StaticResource MutedLabel}" IsVisible="{Binding RegimeNormal}" />
+                        <Picker ItemsSource="{Binding OpcoesIcms}"
+                                SelectedItem="{Binding IcmsSelecionado}"
+                                IsVisible="{Binding RegimeNormal}" />
+                        <Label Text="Alíquota ICMS (%)" Style="{StaticResource MutedLabel}" IsVisible="{Binding ExigeAliquotaIcms}" />
+                        <Entry Text="{Binding AliquotaIcms}" Keyboard="Numeric" IsVisible="{Binding ExigeAliquotaIcms}" />
+                        <Label Text="CEST" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding Cest}">
+                            <Entry.Behaviors>
+                                <controls:DigitosBehavior />
+                            </Entry.Behaviors>
+                        </Entry>
+                        <Label Text="CST PIS" Style="{StaticResource MutedLabel}" />
+                        <Picker ItemsSource="{Binding OpcoesPis}" SelectedItem="{Binding PisSelecionado}" />
+                        <Label Text="CST COFINS" Style="{StaticResource MutedLabel}" />
+                        <Picker ItemsSource="{Binding OpcoesCofins}" SelectedItem="{Binding CofinsSelecionado}" />
+                        <Label Text="CST IBS/CBS" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding IbsCbsCst}">
+                            <Entry.Behaviors>
+                                <controls:DigitosBehavior />
+                            </Entry.Behaviors>
+                        </Entry>
+                        <Label Text="cClassTrib" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding CClassTrib}">
+                            <Entry.Behaviors>
+                                <controls:DigitosBehavior />
+                            </Entry.Behaviors>
+                        </Entry>
+                    </VerticalStackLayout>
 
-                    <Label Text="{Binding TituloCategoria}" FontSize="18" FontAttributes="Bold" Margin="0,16,0,0" />
-                    <Button Text="Nova categoria" Command="{Binding NovaCategoriaCommand}" HorizontalOptions="Start" />
-                    <Label Text="Nome" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding NomeCategoria}" />
-                    <Label Text="Descrição" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding DescricaoCategoria}" />
-                    <Label Text="Ordem" Style="{StaticResource MutedLabel}" />
-                    <Entry Text="{Binding OrdemCategoria}" />
-                    <HorizontalStackLayout Spacing="8">
-                        <CheckBox IsChecked="{Binding AtivaCategoria}" />
-                        <Label Text="Ativa" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <HorizontalStackLayout Spacing="8">
-                        <CheckBox IsChecked="{Binding PadraoCategoria}" />
-                        <Label Text="Padrão" VerticalOptions="Center" />
-                    </HorizontalStackLayout>
-                    <Button Text="Salvar categoria"
-                            Command="{Binding SalvarCategoriaCommand}" />
+                    <VerticalStackLayout x:Name="PainelImagens" IsVisible="False" Spacing="10">
+                        <Label Text="{Binding AvisoImagens}" TextColor="{StaticResource TextMuted}" />
+                        <HorizontalStackLayout Spacing="8">
+                            <Button Text="Incluir imagem" Clicked="OnIncluirImagem" IsEnabled="{Binding PodeIncluirImagem}" />
+                            <Button Text="Salvar imagens"
+                                    Style="{StaticResource PrimaryButton}"
+                                    Command="{Binding SalvarImagensCommand}" />
+                        </HorizontalStackLayout>
+                        <HorizontalStackLayout BindableLayout.ItemsSource="{Binding Fotos}" Spacing="12">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FotoProdutoGestao">
+                                    <VerticalStackLayout Spacing="6" WidthRequest="120">
+                                        <Image Source="{Binding Previa}" HeightRequest="96" Aspect="AspectFit" />
+                                        <RadioButton Content="Catálogo"
+                                                     GroupName="VitrineProduto"
+                                                     IsChecked="{Binding EhVitrine, Mode=TwoWay}" />
+                                        <Button Text="Remover"
+                                                Command="{Binding BindingContext.RemoverImagemCommand, Source={x:Reference Pagina}}"
+                                                CommandParameter="{Binding .}" />
+                                    </VerticalStackLayout>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+
                     <Label Text="{Binding Mensagem}" TextColor="{StaticResource Warning}" />
                 </VerticalStackLayout>
             </ScrollView>
@@ -143,42 +202,83 @@
                      HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
         </Border>
 
-        <Border Grid.Row="2"
+        <Border x:Name="ListaPainel" Grid.Row="2"
                 BackgroundColor="{StaticResource BgPanel}"
                 Stroke="{StaticResource Stroke}"
                 StrokeThickness="1"
                 StrokeShape="RoundRectangle 8"
                 Padding="16">
             <Grid RowDefinitions="Auto,Auto,*,Auto">
-                <Grid ColumnDefinitions="*,Auto">
-                    <Label Text="Produtos"
-                           FontSize="22"
-                           FontAttributes="Bold"
-                           TextColor="{StaticResource Accent}"
-                           VerticalOptions="Center" />
-                    <Button Grid.Column="1"
-                            Text="Voltar"
-                            Command="{Binding VoltarCommand}" />
-                </Grid>
-                <controls:BarraPesquisa Grid.Row="1"
+                <Label Text="Produtos"
+                       FontSize="22"
+                       FontAttributes="Bold"
+                       TextColor="{StaticResource Accent}"
+                       VerticalOptions="Center" />
+                <controls:BarraPesquisa x:Name="BuscaProdutos"
+                                        Grid.Row="1"
                                         Margin="0,12,0,0"
                                         Termo="{Binding Termo}"
                                         Campo="{Binding Campo}"
+                                        LarguraTermo="420"
                                         DocumentoHabilitado="False"
                                         PesquisarCommand="{Binding PesquisarCommand}"
                                         ListarTodosCommand="{Binding ListarTodosCommand}" />
-                <CollectionView Grid.Row="2" ItemsSource="{Binding Produtos}" Margin="0,12,0,0">
+                <CollectionView x:Name="ListaProdutos" Grid.Row="2" ItemsSource="{Binding Produtos}" Margin="0,12,0,0">
+                    <CollectionView.Header>
+                        <Border BackgroundColor="{StaticResource BgElevated}"
+                                Stroke="{StaticResource Stroke}"
+                                StrokeThickness="0,0,0,1"
+                                Padding="0">
+                            <Grid ColumnDefinitions="4,*">
+                                <BoxView WidthRequest="4" Color="{StaticResource AccentDark}" />
+                                <Grid Grid.Column="1"
+                                      Padding="8,9"
+                                      ColumnDefinitions="2*,*,*,72"
+                                      ColumnSpacing="8">
+                                    <Label Text="Nome" Style="{StaticResource GridHeader}" />
+                                    <Label Grid.Column="1" Text="SKU" Style="{StaticResource GridHeader}" />
+                                    <Label Grid.Column="2" Text="Preço" Style="{StaticResource GridHeader}" />
+                                    <Label Grid.Column="3"
+                                           Text="Ações"
+                                           Style="{StaticResource GridHeader}"
+                                           HorizontalTextAlignment="Center" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </CollectionView.Header>
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="vm:ProdutoLinha">
-                            <Grid Padding="0,8" ColumnDefinitions="2*,*,*,Auto">
-                                <Label Text="{Binding Nome}" VerticalOptions="Center" />
-                                <Label Grid.Column="1" Text="{Binding Sku}" VerticalOptions="Center" />
-                                <Label Grid.Column="2" Text="{Binding Preco}" VerticalOptions="Center" />
-                                <Button Grid.Column="3"
-                                        Text="Editar"
-                                        Command="{Binding BindingContext.EditarCommand, Source={x:Reference Pagina}}"
-                                        CommandParameter="{Binding .}" />
-                            </Grid>
+                            <Border Padding="0" BackgroundColor="Transparent" StrokeThickness="0">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding Selecionada}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="#3A2824" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnLinhaTocada"
+                                                          Command="{Binding BindingContext.SelecionarLinhaCommand, Source={x:Reference Pagina}}"
+                                                          CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Grid ColumnDefinitions="4,*">
+                                    <BoxView Color="{StaticResource Accent}"
+                                             IsVisible="{Binding Selecionada}"
+                                             WidthRequest="4"
+                                             HorizontalOptions="Fill"
+                                             VerticalOptions="Fill" />
+                                    <Grid Grid.Column="1"
+                                          Padding="8,8"
+                                          ColumnDefinitions="2*,*,*,72"
+                                          ColumnSpacing="8">
+                                        <Label Text="{Binding Nome}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding Sku}" VerticalOptions="Center" />
+                                        <Label Grid.Column="2" Text="{Binding Preco}" VerticalOptions="Center" />
+                                        <Button Grid.Column="3"
+                                                Text="Editar"
+                                                Command="{Binding BindingContext.EditarCommand, Source={x:Reference Pagina}}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </Grid>
+                            </Border>
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
                     <CollectionView.EmptyView>

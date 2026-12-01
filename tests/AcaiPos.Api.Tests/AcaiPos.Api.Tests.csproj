@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AcaiPos.Api\AcaiPos.Api.csproj" />
+    <ProjectReference Include="..\..\src\NfeCliente\NfeCliente.csproj" />
     <ProjectReference Include="..\..\src\AcaiPos.Infrastructure\AcaiPos.Infrastructure.csproj" />
   </ItemGroup>
 

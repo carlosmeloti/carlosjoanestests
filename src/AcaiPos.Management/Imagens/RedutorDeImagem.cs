@@ -1,15 +1,14 @@
+using AcaiPos.Domain.Entities;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
 namespace AcaiPos.Management.Imagens;
 
 /// <summary>
-/// Mesmo teto das fotos de produto: lado maior em 800 px e JPEG até 200 mil caracteres em base64.
+/// Mesmo teto das fotos de produto no PDV: lado maior e JPEG em base64 de <see cref="ProductImage"/>.
 /// </summary>
 public static class RedutorDeImagem
 {
-    public const int LadoMaximo = 800;
-    public const int TetoBase64 = 200_000;
 
     public static async Task<string> ParaJpegAsync(Stream origem)
     {
@@ -31,7 +30,7 @@ public static class RedutorDeImagem
         }
 
         var maior = Math.Max(decoder.PixelWidth, decoder.PixelHeight);
-        var escala = Math.Min(1d, LadoMaximo / (double)maior);
+        var escala = Math.Min(1d, ProductImage.LadoMaximo / (double)maior);
         var largura = (uint)Math.Max(1, Math.Round(decoder.PixelWidth * escala));
         var altura = (uint)Math.Max(1, Math.Round(decoder.PixelHeight * escala));
         var pixels = await decoder.GetPixelDataAsync(
@@ -50,7 +49,7 @@ public static class RedutorDeImagem
         for (var qualidade = 0.8; qualidade >= 0.35; qualidade -= 0.05)
         {
             var texto = await CodificarAsync(dados, largura, altura, decoder.DpiX, decoder.DpiY, qualidade);
-            if (texto.Length <= TetoBase64)
+            if (texto.Length <= ProductImage.TetoBase64)
                 return texto;
         }
 

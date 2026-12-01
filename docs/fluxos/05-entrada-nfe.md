@@ -17,11 +17,17 @@ A tela fica no Management. A API central lê o XML, casa o item e grava. O PDV n
 
 O destinatário tem de ser o CNPJ da loja da sessão, a coluna sombra de `Stores`. Sem esse CNPJ, a prévia recusa. CNPJ diferente devolve a nota com situação de destinatário não permitido e não confirma.
 
-O item casa, nesta ordem, com o cadastro da empresa: código de barras numérico, depois o `cProd` já vinculado àquele fornecedor. O segundo item com o mesmo `cProd` fica repetido e a tela não abre a edição.
+O botão Ver abre o bloco `emit` inteiro: nome, fantasia, documento, inscrições, CNAE, CRT e o endereço. O chip diz fornecedor cadastrado quando o CNPJ já existe na empresa, e fornecedor novo quando a confirmação ainda vai criá-lo. Essa tela não grava.
+
+O item casa, nesta ordem, com o cadastro da empresa: código de barras numérico, depois o `cProd` já vinculado àquele fornecedor. O segundo item com o mesmo `cProd` fica repetido e a tela não abre a edição. `SEM GTIN` continua sem código nesta leitura. A geração, quando pedida, acontece só na confirmação.
 
 ## Recebimento
 
 `POST /api/entradas-nfe` grava numa transação. Fornecedor nasce pelo CNPJ do emitente, ou é reaproveitado. Item sem produto cria o cadastro com NCM, CEST e origem informados na página do item, CFOP `5102`, CSOSN `102` e CST de PIS/COFINS `49`. O preço de venda é o digitado. O custo desta loja recebe `vUnCom` quando a página deixa a opção marcada. Produto que já existe não tem nome, NCM nem fisco reescritos. O preço de venda desta loja só muda se a página marcar a opção.
+
+O preço de venda sugerido, quando o markup da empresa está ativo, é `vUnCom` multiplicado pelo fator, com duas casas. O campo continua editável. Markup ausente, desativado ou custo zero não interrompe a nota: o preço fica manual.
+
+A tela pode pedir EAN interno para item sem GTIN que cria produto. O tipo é o padrão da loja, gravado em Parâmetros: EAN-13 com prefixo `20` ou EAN-8 com prefixo `2`, mais o dígito verificador. O contador é da empresa. Produto que já existe não ganha código e não perde o que tem. Item com GTIN, ou com código digitado na página, fica com esse código. A prévia não reserva número. Cancelar o recebimento não devolve o número à faixa.
 
 A quantidade soma em `SaldosLoja` da loja da sessão. O `UpdatedAt` faz o produto voltar no `GET /api/catalogo?desde=`. O caixa aplica o saldo recebido e ainda soma os deltas locais não aceitos. Não nasce `StockMovement` de terminal. A chave fica única enquanto o recebimento está ativo. A segunda confirmação responde conflito.
 

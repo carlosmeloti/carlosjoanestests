@@ -5,7 +5,10 @@
              x:Class="AcaiPos.Management.Controls.BarraPesquisa"
              x:Name="Raiz">
     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-        <Entry Text="{Binding Termo, Source={x:Reference Raiz}}"
+        <Entry x:Name="TermoBusca"
+               Text="{Binding Termo, Source={x:Reference Raiz}}"
+               WidthRequest="{Binding LarguraTermo, Source={x:Reference Raiz}}"
+               HorizontalOptions="Start"
                Placeholder="Termo da pesquisa" />
         <HorizontalStackLayout x:Name="Radios"
                                Grid.Column="1"

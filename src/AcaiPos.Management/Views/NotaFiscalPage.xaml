@@ -82,7 +82,21 @@
             <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="18" RowDefinitions="Auto,Auto" RowSpacing="12">
                 <VerticalStackLayout Spacing="4">
                     <Label Text="EMITENTE" Style="{StaticResource Secao}" />
-                    <Label Text="{Binding Emitente}" FontFamily="Bahnschrift" FontSize="18" />
+                    <FlexLayout AlignItems="Center" JustifyContent="Start">
+                        <Label Text="{Binding Emitente}"
+                               FontFamily="Bahnschrift"
+                               FontSize="18"
+                               LineBreakMode="TailTruncation"
+                               VerticalOptions="Center"
+                               FlexLayout.Shrink="1" />
+                        <Button Text="Ver"
+                                Style="{StaticResource BotaoEditar}"
+                                Command="{Binding VerEmitenteCommand}"
+                                IsVisible="{Binding TemNota}"
+                                Margin="18,0,0,0"
+                                VerticalOptions="Center"
+                                FlexLayout.Shrink="0" />
+                    </FlexLayout>
                     <Label Text="{Binding EmitenteCnpj}" TextColor="{StaticResource TextMuted}" />
                 </VerticalStackLayout>
                 <VerticalStackLayout Grid.Column="1" Spacing="4">
@@ -191,6 +205,13 @@
 
         <VerticalStackLayout Grid.Row="5" Spacing="8">
             <Label Text="{Binding Chave}" TextColor="{StaticResource TextMuted}" FontSize="12" />
+            <HorizontalStackLayout Spacing="8" IsVisible="{Binding PodeConfirmar}">
+                <controls:CaixaMarcacao IsChecked="{Binding GerarEanSemGtin}" VerticalOptions="Center" />
+                <VerticalStackLayout Spacing="0" VerticalOptions="Center">
+                    <Label Text="Gerar código de barras para itens sem GTIN" />
+                    <Label Text="{Binding TextoEanPadrao}" TextColor="{StaticResource TextMuted}" FontSize="12" />
+                </VerticalStackLayout>
+            </HorizontalStackLayout>
             <Label Text="{Binding Mensagem}" TextColor="{StaticResource Warning}" />
             <HorizontalStackLayout Spacing="8">
                 <Button Text="Confirmar recebimento"

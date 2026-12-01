@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Net.Http;
+using AcaiPos.Domain.Entities;
+using AcaiPos.Management.Imagens;
 using AcaiPos.Management.Models;
 using AcaiPos.Management.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -15,23 +17,52 @@ public partial class CategoriaMarcavel : ObservableObject
 
     public string Nome { get; init; } = string.Empty;
 
-    public string? Descricao { get; init; }
-
-    public int Ordem { get; init; }
-
-    public bool Ativa { get; init; }
-
-    public bool Padrao { get; init; }
-
     [ObservableProperty]
     private bool _marcada;
 }
 
-public partial class ProdutoLinha
+public partial class FotoProdutoGestao : ObservableObject
+{
+    public FotoProdutoGestao(Guid id, string conteudo, bool ehVitrine)
+    {
+        Id = id;
+        Conteudo = conteudo;
+        _ehVitrine = ehVitrine;
+        Previa = ImagemLogo.DeBase64(conteudo);
+    }
+
+    public Guid Id { get; }
+
+    public string Conteudo { get; }
+
+    public ImageSource? Previa { get; }
+
+    public ProdutosViewModel? Dono { get; set; }
+
+    [ObservableProperty]
+    private bool _ehVitrine;
+
+    partial void OnEhVitrineChanged(bool value)
+    {
+        if (!value || Dono is null)
+            return;
+
+        foreach (var outra in Dono.Fotos)
+        {
+            if (!ReferenceEquals(outra, this) && outra.EhVitrine)
+                outra.EhVitrine = false;
+        }
+    }
+}
+
+public partial class ProdutoLinha : ObservableObject
 {
     private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     public required ProdutoGestao Produto { get; init; }
+
+    [ObservableProperty]
+    private bool _selecionada;
 
     public string Nome => Produto.Name;
 
@@ -47,9 +78,10 @@ public partial class ProdutosViewModel : ObservableObject
     private readonly SessaoAtual _sessao;
     private readonly INavigationService _navigation;
     private readonly HashSet<Guid> _marcadas = [];
+    private readonly List<CategoriaGestao> _catalogo = [];
     private Guid? _editandoProduto;
-    private Guid? _editandoCategoria;
     private int _consulta;
+    private int _imagens;
 
     public ProdutosViewModel(ApiGestao api, SessaoAtual sessao, INavigationService navigation)
     {
@@ -57,18 +89,17 @@ public partial class ProdutosViewModel : ObservableObject
         _sessao = sessao;
         _navigation = navigation;
         Grade = new GradeConsulta(ConsultarProdutosAsync);
-        GradeCategorias = new GradeConsulta(ConsultarCategoriasAsync);
+        TipoEan = TiposEan[0];
         LimparProduto();
-        LimparCategoria();
     }
 
     public GradeConsulta Grade { get; }
 
-    public GradeConsulta GradeCategorias { get; }
-
     public ObservableCollection<ProdutoLinha> Produtos { get; } = [];
 
     public ObservableCollection<CategoriaMarcavel> Categorias { get; } = [];
+
+    public ObservableCollection<FotoProdutoGestao> Fotos { get; } = [];
 
     public ObservableCollection<SituacaoOpcao> OpcoesCsosn { get; } = [];
 
@@ -78,17 +109,17 @@ public partial class ProdutosViewModel : ObservableObject
 
     public ObservableCollection<SituacaoOpcao> OpcoesCofins { get; } = [];
 
+    public ObservableCollection<TipoEanOpcao> TiposEan { get; } = new()
+    {
+        new TipoEanOpcao { Tipo = 13, Rotulo = "EAN-13" },
+        new TipoEanOpcao { Tipo = 8, Rotulo = "EAN-8" }
+    };
+
     [ObservableProperty]
     private string _termo = string.Empty;
 
     [ObservableProperty]
     private SearchField _campo = SearchField.Name;
-
-    [ObservableProperty]
-    private string _termoCategoria = string.Empty;
-
-    [ObservableProperty]
-    private SearchField _campoCategoria = SearchField.Name;
 
     [ObservableProperty]
     private string _nome = string.Empty;
@@ -98,6 +129,9 @@ public partial class ProdutosViewModel : ObservableObject
 
     [ObservableProperty]
     private string _codigoBarras = string.Empty;
+
+    [ObservableProperty]
+    private TipoEanOpcao? _tipoEan;
 
     [ObservableProperty]
     private string _unidade = "UN";
@@ -169,19 +203,7 @@ public partial class ProdutosViewModel : ObservableObject
     private string _cClassTrib = "000001";
 
     [ObservableProperty]
-    private string _nomeCategoria = string.Empty;
-
-    [ObservableProperty]
-    private string _descricaoCategoria = string.Empty;
-
-    [ObservableProperty]
-    private string _ordemCategoria = "0";
-
-    [ObservableProperty]
-    private bool _ativaCategoria = true;
-
-    [ObservableProperty]
-    private bool _padraoCategoria;
+    private ProdutoLinha? _linhaAtual;
 
     [ObservableProperty]
     private string? _mensagem;
@@ -191,7 +213,11 @@ public partial class ProdutosViewModel : ObservableObject
 
     public string TituloEditor => _editandoProduto is null ? "Novo produto" : "Editar produto";
 
-    public string TituloCategoria => _editandoCategoria is null ? "Nova categoria" : "Editar categoria";
+    public bool PodeIncluirImagem => _editandoProduto is not null && Fotos.Count < ProductImage.Maximo;
+
+    public string? AvisoImagens => _editandoProduto is null ? "Salve o produto antes de incluir imagens." : null;
+
+    private bool PodeSalvarImagens() => _editandoProduto is not null && !Ocupado;
 
     [RelayCommand]
     private Task Pesquisar() => Iniciar(Grade, Termo, Campo, ConsultarProdutosAsync);
@@ -204,28 +230,54 @@ public partial class ProdutosViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task PesquisarCategorias() => Iniciar(GradeCategorias, TermoCategoria, CampoCategoria, ConsultarCategoriasAsync);
-
-    [RelayCommand]
-    private Task ListarCategorias()
-    {
-        GradeCategorias.Iniciar(null, null);
-        return ConsultarCategoriasAsync();
-    }
-
-    [RelayCommand]
     private void Voltar() => _navigation.ShowMain();
 
     [RelayCommand]
     private void Novo() => LimparProduto();
 
+    public void MoverLinha(int passo)
+    {
+        if (Produtos.Count == 0 || passo == 0)
+            return;
+
+        var indice = LinhaAtual is null ? -1 : Produtos.IndexOf(LinhaAtual);
+        if (indice < 0)
+            indice = passo > 0 ? -1 : 0;
+
+        MarcarLinha(Produtos[Math.Clamp(indice + passo, 0, Produtos.Count - 1)]);
+    }
+
     [RelayCommand]
-    private void Editar(ProdutoLinha? linha)
+    private void SelecionarLinha(ProdutoLinha? linha)
+    {
+        if (linha is null || !Produtos.Contains(linha))
+            return;
+
+        MarcarLinha(linha);
+    }
+
+    private void MarcarLinha(ProdutoLinha linha)
+    {
+        foreach (var item in Produtos)
+            item.Selecionada = ReferenceEquals(item, linha);
+
+        LinhaAtual = linha;
+    }
+
+    [RelayCommand]
+    private async Task Editar(ProdutoLinha? linha)
     {
         if (linha is null)
             return;
 
-        var produto = linha.Produto;
+        MarcarLinha(linha);
+        AplicarProduto(linha.Produto);
+        Mensagem = null;
+        await CarregarImagensAsync(linha.Produto.Id);
+    }
+
+    private void AplicarProduto(ProdutoGestao produto)
+    {
         _editandoProduto = produto.Id;
         Nome = produto.Name;
         Sku = produto.Sku;
@@ -250,11 +302,124 @@ public partial class ProdutosViewModel : ObservableObject
         _marcadas.Clear();
         foreach (var id in produto.CategoryIds)
             _marcadas.Add(id);
-        foreach (var categoria in Categorias)
-            categoria.Marcada = _marcadas.Contains(categoria.Id);
+        MontarOpcoes();
         OnPropertyChanged(nameof(TituloEditor));
-        Mensagem = null;
+        NotificarImagens();
     }
+
+    public async Task IncluirArquivosAsync(IReadOnlyList<Stream> arquivos)
+    {
+        if (_editandoProduto is null)
+        {
+            Mensagem = AvisoImagens;
+            return;
+        }
+
+        var incluidas = 0;
+        foreach (var arquivo in arquivos)
+        {
+            if (Fotos.Count >= ProductImage.Maximo)
+                break;
+
+            try
+            {
+                var conteudo = await RedutorDeImagem.ParaJpegAsync(arquivo);
+                Fotos.Add(new FotoProdutoGestao(Guid.Empty, conteudo, false) { Dono = this });
+                incluidas++;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Mensagem = ex.Message;
+                break;
+            }
+        }
+
+        NotificarImagens();
+        if (incluidas > 0)
+            Mensagem = incluidas == 1 ? "Imagem incluída. Salve as imagens." : incluidas + " imagens incluídas. Salve as imagens.";
+    }
+
+    [RelayCommand]
+    private void RemoverImagem(FotoProdutoGestao? foto)
+    {
+        if (foto is null)
+            return;
+
+        Fotos.Remove(foto);
+        NotificarImagens();
+    }
+
+    [RelayCommand(CanExecute = nameof(PodeSalvarImagens))]
+    private async Task SalvarImagens()
+    {
+        if (Ocupado || _editandoProduto is not Guid produtoId)
+            return;
+
+        var consulta = ++_consulta;
+        Ocupado = true;
+        Mensagem = null;
+        try
+        {
+            var gravadas = await _api.SalvarImagensAsync(_sessao, produtoId, new ImagensProdutoGestao
+            {
+                Imagens = Fotos.Select(item => new ImagemProdutoGestao
+                {
+                    Id = item.Id,
+                    Conteudo = item.Conteudo,
+                    EhVitrine = item.EhVitrine
+                }).ToList()
+            });
+            if (consulta != _consulta || _editandoProduto != produtoId)
+                return;
+
+            AplicarImagens(gravadas);
+            Mensagem = "Imagens salvas.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            Mensagem = Falha(ex);
+        }
+        finally
+        {
+            if (consulta == _consulta)
+                Ocupado = false;
+        }
+    }
+
+    private async Task CarregarImagensAsync(Guid produtoId)
+    {
+        var consulta = ++_imagens;
+        try
+        {
+            var lidas = await _api.ObterImagensAsync(_sessao, produtoId);
+            if (consulta != _imagens || _editandoProduto != produtoId)
+                return;
+
+            AplicarImagens(lidas);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            if (consulta == _imagens)
+                Mensagem = Falha(ex);
+        }
+    }
+
+    private void AplicarImagens(ImagensProdutoGestao conjunto)
+    {
+        Fotos.Clear();
+        foreach (var imagem in conjunto.Imagens.OrderBy(item => item.Ordem))
+            Fotos.Add(new FotoProdutoGestao(imagem.Id, imagem.Conteudo, imagem.EhVitrine) { Dono = this });
+        NotificarImagens();
+    }
+
+    private void NotificarImagens()
+    {
+        OnPropertyChanged(nameof(PodeIncluirImagem));
+        OnPropertyChanged(nameof(AvisoImagens));
+        SalvarImagensCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnOcupadoChanged(bool value) => SalvarImagensCommand.NotifyCanExecuteChanged();
 
     [RelayCommand]
     private async Task SalvarAsync()
@@ -288,7 +453,14 @@ public partial class ProdutosViewModel : ObservableObject
         Mensagem = null;
         try
         {
-            await _api.SalvarProdutoAsync(_sessao, _editandoProduto, new ProdutoGestao
+            if (_editandoProduto is null && string.IsNullOrWhiteSpace(CodigoBarras))
+            {
+                var gerado = await _api.ReservarEanAsync(_sessao, null);
+                CodigoBarras = gerado.Codigo;
+                TipoEan = TiposEan.FirstOrDefault(item => item.Tipo == gerado.Tipo) ?? TipoEan;
+            }
+
+            var salvo = await _api.SalvarProdutoAsync(_sessao, _editandoProduto, new ProdutoGestao
             {
                 Name = Nome,
                 Sku = Sku,
@@ -310,9 +482,9 @@ public partial class ProdutosViewModel : ObservableObject
                 IcmsCst = IcmsSelecionado?.Codigo ?? IcmsCst,
                 AliquotaIcms = ExigeAliquotaIcms && TentarAliquota(AliquotaIcms, out var aliquota) ? aliquota : 0
             });
-            LimparProduto();
+            AplicarProduto(salvo);
             if (Grade.Ativa)
-                await PreencherProdutosAsync();
+                await PreencherProdutosAsync(salvo.Id);
             Mensagem = "Produto salvo.";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
@@ -327,50 +499,24 @@ public partial class ProdutosViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void NovaCategoria() => LimparCategoria();
-
-    [RelayCommand]
-    private void EditarCategoria(CategoriaMarcavel? categoria)
-    {
-        if (categoria is null)
-            return;
-
-        _editandoCategoria = categoria.Id;
-        NomeCategoria = categoria.Nome;
-        DescricaoCategoria = categoria.Descricao ?? string.Empty;
-        OrdemCategoria = categoria.Ordem.ToString(PtBr);
-        AtivaCategoria = categoria.Ativa;
-        PadraoCategoria = categoria.Padrao;
-        OnPropertyChanged(nameof(TituloCategoria));
-        Mensagem = null;
-    }
-
-    [RelayCommand]
-    private async Task SalvarCategoriaAsync()
+    private async Task GerarEanAsync()
     {
         if (Ocupado)
             return;
-
-        if (!int.TryParse(OrdemCategoria, NumberStyles.Integer, PtBr, out var ordem))
-            ordem = 0;
+        if (TipoEan is null)
+        {
+            Mensagem = "Escolha o tipo de EAN.";
+            return;
+        }
 
         var consulta = ++_consulta;
         Ocupado = true;
         Mensagem = null;
         try
         {
-            await _api.SalvarCategoriaAsync(_sessao, _editandoCategoria, new CategoriaGestao
-            {
-                Name = NomeCategoria,
-                Description = DescricaoCategoria,
-                SortOrder = ordem,
-                IsActive = AtivaCategoria,
-                IsDefault = PadraoCategoria
-            });
-            LimparCategoria();
-            if (GradeCategorias.Ativa)
-                await PreencherCategoriasAsync();
-            Mensagem = "Categoria salva.";
+            var gerado = await _api.ReservarEanAsync(_sessao, TipoEan.Tipo);
+            CodigoBarras = gerado.Codigo;
+            Mensagem = "Código gerado. Salve o produto para gravar.";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
         {
@@ -412,6 +558,7 @@ public partial class ProdutosViewModel : ObservableObject
             if (consulta == _consulta)
             {
                 Produtos.Clear();
+                LinhaAtual = null;
                 Mensagem = Falha(ex);
             }
         }
@@ -422,68 +569,65 @@ public partial class ProdutosViewModel : ObservableObject
         }
     }
 
-    private async Task ConsultarCategoriasAsync()
-    {
-        if (!GradeCategorias.Ativa)
-            return;
-
-        var consulta = ++_consulta;
-        Ocupado = true;
-        Mensagem = null;
-        try
-        {
-            await PreencherCategoriasAsync();
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
-        {
-            if (consulta == _consulta)
-            {
-                Categorias.Clear();
-                Mensagem = Falha(ex);
-            }
-        }
-        finally
-        {
-            if (consulta == _consulta)
-                Ocupado = false;
-        }
-    }
-
-    private async Task PreencherProdutosAsync()
+    private async Task PreencherProdutosAsync(Guid? manter = null)
     {
         var pagina = await _api.ListarProdutosAsync(_sessao, Grade.Pagina, GradeConsulta.Tamanho, Grade.Termo, Grade.Campo);
         Produtos.Clear();
         foreach (var produto in pagina.Itens)
             Produtos.Add(new ProdutoLinha { Produto = produto });
         Grade.Aplicar(pagina.Total, pagina.Pagina);
+        var linha = manter is Guid id ? Produtos.FirstOrDefault(item => item.Produto.Id == id) : null;
+        if (linha is not null)
+            MarcarLinha(linha);
+        else if (manter is null && Produtos.Count > 0)
+            MarcarLinha(Produtos[0]);
+        else
+            LinhaAtual = null;
     }
 
-    private async Task PreencherCategoriasAsync()
+    public async Task CarregarCategoriasAsync()
     {
-        var pagina = await _api.ListarCategoriasAsync(
-            _sessao,
-            GradeCategorias.Pagina,
-            GradeConsulta.Tamanho,
-            GradeCategorias.Termo,
-            GradeCategorias.Campo);
+        try
+        {
+            var todas = new List<CategoriaGestao>();
+            var numero = 1;
+            while (numero <= 50)
+            {
+                var pagina = await _api.ListarCategoriasAsync(_sessao, numero, 100, null, null);
+                todas.AddRange(pagina.Itens);
+                if (todas.Count >= pagina.Total || pagina.Itens.Count == 0)
+                    break;
+
+                numero++;
+            }
+
+            _catalogo.Clear();
+            _catalogo.AddRange(todas);
+            MontarOpcoes();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            Mensagem = Falha(ex);
+        }
+    }
+
+    private void MontarOpcoes()
+    {
+        foreach (var categoria in Categorias)
+            categoria.PropertyChanged -= OnCategoriaMarcada;
+
         Categorias.Clear();
-        foreach (var categoria in pagina.Itens)
+        foreach (var categoria in _catalogo.Where(item => item.IsActive || _marcadas.Contains(item.Id)))
         {
             var item = new CategoriaMarcavel
             {
                 Id = categoria.Id,
                 Nome = categoria.Name,
-                Descricao = categoria.Description,
-                Ordem = categoria.SortOrder,
-                Ativa = categoria.IsActive,
-                Padrao = categoria.IsDefault,
                 Marcada = _marcadas.Contains(categoria.Id)
             };
             item.PropertyChanged += OnCategoriaMarcada;
             Categorias.Add(item);
         }
-
-        GradeCategorias.Aplicar(pagina.Total, pagina.Pagina);
     }
 
     private void OnCategoriaMarcada(object? sender, PropertyChangedEventArgs args)
@@ -502,6 +646,7 @@ public partial class ProdutosViewModel : ObservableObject
         try
         {
             var fiscal = await _api.ObterFiscalAsync(_sessao);
+            TipoEan = TiposEan.FirstOrDefault(item => item.Tipo == fiscal.EanPadrao) ?? TiposEan[0];
             RegimeNormal = fiscal.Crt is 2 or 3;
             Simples = !RegimeNormal;
             Preencher(OpcoesCsosn, fiscal, "Csosn");
@@ -571,8 +716,6 @@ public partial class ProdutosViewModel : ObservableObject
     private void LimparProduto()
     {
         _marcadas.Clear();
-        foreach (var categoria in Categorias)
-            categoria.Marcada = false;
         _editandoProduto = null;
         Nome = string.Empty;
         Sku = string.Empty;
@@ -594,20 +737,11 @@ public partial class ProdutosViewModel : ObservableObject
         IbsCbsCst = "000";
         CClassTrib = "000001";
         SelecionarSituacoes();
-        foreach (var categoria in Categorias)
-            categoria.Marcada = false;
+        MontarOpcoes();
+        Fotos.Clear();
+        _imagens++;
         OnPropertyChanged(nameof(TituloEditor));
-    }
-
-    private void LimparCategoria()
-    {
-        _editandoCategoria = null;
-        NomeCategoria = string.Empty;
-        DescricaoCategoria = string.Empty;
-        OrdemCategoria = "0";
-        AtivaCategoria = true;
-        PadraoCategoria = false;
-        OnPropertyChanged(nameof(TituloCategoria));
+        NotificarImagens();
     }
 
     private static bool TentarMoeda(string? texto, bool obrigatorio, out decimal? valor, out string? erro)

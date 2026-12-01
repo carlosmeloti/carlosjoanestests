@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:AcaiPos.Management.ViewModels"
+             xmlns:controls="clr-namespace:AcaiPos.Management.Controls"
+             x:Class="AcaiPos.Management.Views.CategoriasPage"
+             x:Name="Pagina"
+             x:DataType="vm:CategoriasViewModel"
+             BackgroundColor="{StaticResource BgDeep}"
+             Title="Categorias">
+
+    <Grid Padding="24" RowDefinitions="*,Auto" RowSpacing="16">
+        <Border BackgroundColor="{StaticResource BgPanel}"
+                Stroke="{StaticResource Stroke}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 8"
+                Padding="16">
+            <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="Categorias"
+                           FontSize="22"
+                           FontAttributes="Bold"
+                           TextColor="{StaticResource Accent}"
+                           VerticalOptions="Center" />
+                    <Button Grid.Column="1"
+                            Text="Voltar"
+                            Command="{Binding VoltarCommand}" />
+                </Grid>
+                <controls:BarraPesquisa Grid.Row="1"
+                                        Margin="0,12,0,0"
+                                        Termo="{Binding Termo}"
+                                        Campo="{Binding Campo}"
+                                        DocumentoHabilitado="False"
+                                        PesquisarCommand="{Binding PesquisarCommand}"
+                                        ListarTodosCommand="{Binding ListarTodosCommand}" />
+                <Grid Grid.Row="2" Margin="0,12,0,0" ColumnDefinitions="2*,2*,80,*" ColumnSpacing="8">
+                    <Label Text="Nome" TextColor="{StaticResource TextMuted}" />
+                    <Label Grid.Column="1" Text="Descrição" TextColor="{StaticResource TextMuted}" />
+                    <Label Grid.Column="2" Text="Ordem" TextColor="{StaticResource TextMuted}" />
+                    <Label Grid.Column="3" Text="Situação" TextColor="{StaticResource TextMuted}" />
+                </Grid>
+                <CollectionView Grid.Row="3" ItemsSource="{Binding Categorias}" Margin="0,4,0,0">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CategoriaLinha">
+                            <Border Padding="0,8" BackgroundColor="Transparent" StrokeThickness="0">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding BindingContext.SelecionarCommand, Source={x:Reference Pagina}}"
+                                                          CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding Selecionada}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource BgElevated}" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Grid ColumnDefinitions="2*,2*,80,*" ColumnSpacing="8">
+                                    <Label Text="{Binding Nome}" VerticalOptions="Center" />
+                                    <Label Grid.Column="1" Text="{Binding Descricao}" VerticalOptions="Center" />
+                                    <Label Grid.Column="2" Text="{Binding Ordem}" VerticalOptions="Center" />
+                                    <Label Grid.Column="3" Text="{Binding Situacao}" VerticalOptions="Center" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                    <CollectionView.EmptyView>
+                        <Label Text="{Binding BindingContext.Grade.Vazio, Source={x:Reference Pagina}}"
+                               TextColor="{StaticResource TextMuted}"
+                               Margin="0,12" />
+                    </CollectionView.EmptyView>
+                </CollectionView>
+                <controls:Paginador Grid.Row="4"
+                                    Margin="0,12,0,0"
+                                    BindingContext="{Binding Grade}" />
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="1"
+                BackgroundColor="{StaticResource BgPanel}"
+                Stroke="{StaticResource Stroke}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 8"
+                Padding="16">
+            <VerticalStackLayout Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="{Binding TituloEditor}" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" />
+                    <Button Grid.Column="1"
+                            Text="Nova categoria"
+                            Command="{Binding NovoCommand}" />
+                </Grid>
+                <Grid ColumnDefinitions="2*,2*,120" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Nome" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding Nome}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                        <Label Text="Descrição" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding Descricao}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="2" Spacing="6">
+                        <Label Text="Ordem" Style="{StaticResource MutedLabel}" />
+                        <Entry Text="{Binding Ordem}" Keyboard="Numeric" />
+                    </VerticalStackLayout>
+                </Grid>
+                <HorizontalStackLayout Spacing="16">
+                    <HorizontalStackLayout Spacing="8">
+                        <CheckBox IsChecked="{Binding Ativa}" />
+                        <Label Text="Ativa" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="8">
+                        <CheckBox IsChecked="{Binding Padrao}" />
+                        <Label Text="Padrão" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </HorizontalStackLayout>
+                <Label Text="{Binding Mensagem}" TextColor="{StaticResource Warning}" />
+                <Button Text="Salvar"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding SalvarCommand}"
+                        HorizontalOptions="Start" />
+            </VerticalStackLayout>
+        </Border>
+        <controls:ConsultaEmAndamento Grid.RowSpan="2" />
+    </Grid>
+
+</ContentPage>

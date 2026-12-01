@@ -41,6 +41,14 @@ public partial class BarraPesquisa : ContentView
         typeof(ICommand),
         typeof(BarraPesquisa));
 
+    public static readonly BindableProperty LarguraTermoProperty = BindableProperty.Create(
+        nameof(LarguraTermo),
+        typeof(double),
+        typeof(BarraPesquisa),
+        -1d);
+
+    public Entry TermoEntrada => TermoBusca;
+
     public BarraPesquisa()
     {
         InitializeComponent();
@@ -81,5 +89,11 @@ public partial class BarraPesquisa : ContentView
     {
         get => (ICommand?)GetValue(ListarTodosCommandProperty);
         set => SetValue(ListarTodosCommandProperty, value);
+    }
+
+    public double LarguraTermo
+    {
+        get => (double)GetValue(LarguraTermoProperty);
+        set => SetValue(LarguraTermoProperty, value);
     }
 }

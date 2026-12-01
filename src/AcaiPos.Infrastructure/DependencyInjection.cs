@@ -55,6 +55,7 @@ public static class DependencyInjection
         await MigrateComissaoAsync(db);
         await MigrateCashbackAsync(db);
         await MigrateLogoLojaAsync(db);
+        await MigrateEanLojaAsync(db);
         await SeedAsync(db, hasher);
     }
 
@@ -323,6 +324,19 @@ public static class DependencyInjection
             await AddColumnIfMissingAsync(connection, "Products", "AliquotaIcms", "NUMERIC NOT NULL DEFAULT 0");
             await AddColumnIfMissingAsync(connection, "ConfiguracoesFiscais", "AliquotaPis", "NUMERIC NOT NULL DEFAULT 0");
             await AddColumnIfMissingAsync(connection, "ConfiguracoesFiscais", "AliquotaCofins", "NUMERIC NOT NULL DEFAULT 0");
+            if (await HasTableAsync(connection, "ConfiguracoesFiscais")
+                && !await HasColumnAsync(connection, "ConfiguracoesFiscais", "ProximoNumeroHomologacao"))
+            {
+                await AddColumnIfMissingAsync(connection, "ConfiguracoesFiscais", "ProximoNumeroHomologacao", "INTEGER NOT NULL DEFAULT 1");
+                await ExecuteNonQueryAsync(
+                    connection,
+                    """
+                    UPDATE "ConfiguracoesFiscais"
+                    SET "ProximoNumeroHomologacao" = "ProximoNumero",
+                        "ProximoNumero" = 1
+                    WHERE "Homologacao" = 1 AND "ProximoNumero" > 1;
+                    """);
+            }
             await SemearTabelaFiscalAsync(connection);
             await AddColumnIfMissingAsync(connection, "Sales", "CpfConsumidor", "TEXT NULL");
             await AddColumnIfMissingAsync(connection, "FormasPagamento", "CodigoTpag", "TEXT NOT NULL DEFAULT '99'");
@@ -364,6 +378,7 @@ public static class DependencyInjection
                         "Homologacao" INTEGER NOT NULL,
                         "Serie" INTEGER NOT NULL,
                         "ProximoNumero" INTEGER NOT NULL,
+                        "ProximoNumeroHomologacao" INTEGER NOT NULL DEFAULT 1,
                         "CertificadoArquivo" TEXT NULL,
                         "CertificadoSenhaProtegida" TEXT NULL,
                         "JustificativaContingencia" TEXT NOT NULL,
@@ -1150,6 +1165,24 @@ public static class DependencyInjection
         try
         {
             await AddColumnIfMissingAsync(connection, "Stores", "Logo", "TEXT NULL");
+        }
+        finally
+        {
+            if (shouldClose)
+                await connection.CloseAsync();
+        }
+    }
+
+    private static async Task MigrateEanLojaAsync(PosDbContext db)
+    {
+        var connection = db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+            await connection.OpenAsync();
+
+        try
+        {
+            await AddColumnIfMissingAsync(connection, "Stores", "EanPadrao", "INTEGER NOT NULL DEFAULT 13");
         }
         finally
         {

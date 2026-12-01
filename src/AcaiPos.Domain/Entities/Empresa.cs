@@ -1,4 +1,5 @@
 using AcaiPos.Domain.Common;
+using AcaiPos.Domain.Fiscal;
 
 namespace AcaiPos.Domain.Entities;
 
@@ -21,6 +22,10 @@ public sealed class Empresa : Entity
     public int Crt { get; private set; } = 1;
     public decimal AliquotaPis { get; private set; }
     public decimal AliquotaCofins { get; private set; }
+    public bool MarkupAtivo { get; private set; }
+    public decimal? Markup { get; private set; }
+    public long ProximoEan13 { get; private set; }
+    public int ProximoEan8 { get; private set; }
 
     private Empresa()
     {
@@ -44,5 +49,36 @@ public sealed class Empresa : Entity
         Crt = crt;
         AliquotaPis = decimal.Round(aliquotaPis, 4);
         AliquotaCofins = decimal.Round(aliquotaCofins, 4);
+    }
+
+    public void DefinirMarkup(bool ativo, decimal? markup)
+    {
+        if (markup is < 0)
+            throw new DomainException("O markup não pode ser negativo.");
+        if (ativo && markup is not > 0)
+            throw new DomainException("Informe o markup para ativá-lo.");
+
+        if (markup is decimal informado)
+            Markup = decimal.Round(informado, 2, MidpointRounding.AwayFromZero);
+        MarkupAtivo = ativo;
+    }
+
+    public string ReservarEan(int tipo)
+    {
+        if (tipo == GeradorEan.Ean13)
+        {
+            var codigo = GeradorEan.Montar(tipo, ProximoEan13);
+            ProximoEan13++;
+            return codigo;
+        }
+
+        if (tipo == GeradorEan.Ean8)
+        {
+            var codigo = GeradorEan.Montar(tipo, ProximoEan8);
+            ProximoEan8++;
+            return codigo;
+        }
+
+        throw new DomainException("O tipo de EAN deve ser 8 ou 13.");
     }
 }

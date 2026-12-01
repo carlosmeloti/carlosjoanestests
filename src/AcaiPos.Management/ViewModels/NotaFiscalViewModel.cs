@@ -43,12 +43,16 @@ public partial class NotaFiscalViewModel : ObservableObject
     [ObservableProperty] private bool _podeConfirmar;
     [ObservableProperty] private bool _podeCancelar;
     [ObservableProperty] private bool _temNota;
+    [ObservableProperty] private EmitentePreviaNota? _emitenteAtual;
+    [ObservableProperty] private bool _fornecedorCadastrado;
     [ObservableProperty] private Guid? _entradaId;
     [ObservableProperty] private ItemNotaLinha? _itemSelecionado;
     [ObservableProperty] private string _textoPagina = "Nenhum item";
     [ObservableProperty] private bool _podeAnterior;
     [ObservableProperty] private bool _podeProxima;
     [ObservableProperty] private bool _ocupado;
+    [ObservableProperty] private bool _gerarEanSemGtin;
+    [ObservableProperty] private string _textoEanPadrao = "O padrão desta loja é EAN-13.";
 
     public string PerguntaRecebimento => $"Confirmar o recebimento da nota {Numero}?";
     public string PerguntaCancelamento => $"Cancelar o recebimento da nota {Numero}?";
@@ -99,6 +103,7 @@ public partial class NotaFiscalViewModel : ObservableObject
             var corpo = new
             {
                 xml = _xml,
+                gerarEanSemGtin = GerarEanSemGtin,
                 itens = Itens.Select(item => item.ParaConfirmacao()).ToList()
             };
             var resposta = await _api.ConfirmarNotaAsync(_sessao, corpo);
@@ -112,6 +117,21 @@ public partial class NotaFiscalViewModel : ObservableObject
         finally
         {
             Ocupado = false;
+        }
+    }
+
+    public async Task CarregarEanPadraoAsync()
+    {
+        try
+        {
+            var fiscal = await _api.ObterFiscalAsync(_sessao);
+            TextoEanPadrao = fiscal.EanPadrao == 8
+                ? "O padrão desta loja é EAN-8."
+                : "O padrão desta loja é EAN-13.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            TextoEanPadrao = "O padrão desta loja é EAN-13.";
         }
     }
 
@@ -190,6 +210,14 @@ public partial class NotaFiscalViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void VerEmitente()
+    {
+        if (!TemNota || EmitenteAtual is null)
+            return;
+        _navegacao.ShowEmitente(this);
+    }
+
+    [RelayCommand]
     private void Voltar() => _navegacao.ShowMain();
 
     public void Reexibir() => _navegacao.ShowNotas(this);
@@ -207,6 +235,8 @@ public partial class NotaFiscalViewModel : ObservableObject
         Total = previa.Total.ToString("C", Cultura);
         Emitente = string.IsNullOrWhiteSpace(previa.EmitenteNome) ? "—" : previa.EmitenteNome;
         EmitenteCnpj = FormatarDocumento(previa.EmitenteCnpj);
+        EmitenteAtual = previa.Emitente;
+        FornecedorCadastrado = previa.FornecedorCadastrado;
         Destinatario = string.IsNullOrWhiteSpace(previa.DestinatarioNome) ? "—" : previa.DestinatarioNome;
         DestinatarioDocumento = FormatarDocumento(previa.DestinatarioDocumento);
         PodeConfirmar = previa.PodeConfirmar;
@@ -226,9 +256,14 @@ public partial class NotaFiscalViewModel : ObservableObject
         };
         if (!string.IsNullOrWhiteSpace(previa.Mensagem))
             Mensagem = previa.Mensagem;
+        var markup = await LerMarkupAsync();
         Itens.Clear();
         foreach (var item in previa.Itens)
-            Itens.Add(ItemNotaLinha.DaPrevia(item, previa.EmitenteCnpj));
+        {
+            var linha = ItemNotaLinha.DaPrevia(item, previa.EmitenteCnpj);
+            linha.AplicarMarkup(markup, item.CustoUnitario);
+            Itens.Add(linha);
+        }
         ItemSelecionado = null;
         _pagina = 0;
         if (Itens.Count > 0)
@@ -237,6 +272,21 @@ public partial class NotaFiscalViewModel : ObservableObject
             MontarPagina();
         OnPropertyChanged(nameof(PerguntaRecebimento));
         OnPropertyChanged(nameof(PerguntaCancelamento));
+    }
+
+    private async Task<decimal?> LerMarkupAsync()
+    {
+        try
+        {
+            var fiscal = await _api.ObterFiscalAsync(_sessao);
+            if (!fiscal.MarkupAtivo || fiscal.Markup is not decimal valor || valor <= 0)
+                return null;
+            return decimal.Round(valor, 2, MidpointRounding.AwayFromZero);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private void IrParaPagina(int pagina)
@@ -336,6 +386,7 @@ public partial class ItemNotaLinha : ObservableObject
     [ObservableProperty] private string _situacao = "Sem cadastro";
     [ObservableProperty] private string _precoAtual = "Sem preço nesta loja";
     [ObservableProperty] private bool _selecionado;
+    [ObservableProperty] private string _avisoMarkup = string.Empty;
 
     private string _referenciaXml = string.Empty;
     private bool _fracionadoXml;
@@ -411,6 +462,20 @@ public partial class ItemNotaLinha : ObservableObject
         }
         linha.GuardarOrigem();
         return linha;
+    }
+
+    public void AplicarMarkup(decimal? markup, decimal custoUnitario)
+    {
+        if (markup is not decimal fator || fator <= 0 || custoUnitario <= 0)
+            return;
+
+        var venda = decimal.Round(custoUnitario * fator, 2, MidpointRounding.AwayFromZero);
+        if (venda <= 0)
+            return;
+        PrecoVenda = venda.ToString("N2", Cultura);
+        AtualizarPreco = true;
+        AvisoMarkup = "Calculado por vUnCom × markup. O valor pode ser alterado.";
+        GuardarOrigem();
     }
 
     public void RestaurarXml()

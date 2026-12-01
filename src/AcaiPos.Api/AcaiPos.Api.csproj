@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AcaiPos.Domain\AcaiPos.Domain.csproj" />
     <ProjectReference Include="..\AcaiPos.Application\AcaiPos.Application.csproj" />
+    <ProjectReference Include="..\AcaiPos.NFe55\AcaiPos.NFe55.csproj" />
   </ItemGroup>
 
   <ItemGroup>

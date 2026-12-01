@@ -25,6 +25,14 @@ public static class LojaSchema
                 await ExecutarAsync(connection, logo, cancellationToken);
             }
 
+            if (!await TemColunaAsync(connection, sqlite, "Stores", "EanPadrao", cancellationToken))
+            {
+                var ean = sqlite
+                    ? """ALTER TABLE "Stores" ADD COLUMN "EanPadrao" INTEGER NOT NULL DEFAULT 13;"""
+                    : "ALTER TABLE Stores ADD COLUMN EanPadrao int NOT NULL DEFAULT 13;";
+                await ExecutarAsync(connection, ean, cancellationToken);
+            }
+
             if (await TemColunaAsync(connection, sqlite, "Stores", "Cnpj", cancellationToken))
                 return;
 

@@ -30,6 +30,7 @@ public sealed class FiscalConfigViewModel : ObservableObject
     private bool _homologacao = true;
     private int _serie = 1;
     private int _proximoNumero = 1;
+    private int _proximoNumeroHomologacao = 1;
     private string _certificadoArquivo = string.Empty;
     private string _senhaCertificado = string.Empty;
     private bool _temSenhaSalva;
@@ -93,6 +94,7 @@ public sealed class FiscalConfigViewModel : ObservableObject
     public bool Homologacao { get => _homologacao; set => SetProperty(ref _homologacao, value); }
     public int Serie { get => _serie; set => SetProperty(ref _serie, value); }
     public int ProximoNumero { get => _proximoNumero; set => SetProperty(ref _proximoNumero, value); }
+    public int ProximoNumeroHomologacao { get => _proximoNumeroHomologacao; set => SetProperty(ref _proximoNumeroHomologacao, value); }
     public string CertificadoArquivo { get => _certificadoArquivo; set => SetProperty(ref _certificadoArquivo, value); }
     public string SenhaCertificado { get => _senhaCertificado; set => SetProperty(ref _senhaCertificado, value); }
     public bool TemSenhaSalva { get => _temSenhaSalva; set => SetProperty(ref _temSenhaSalva, value); }
@@ -166,6 +168,7 @@ public sealed class FiscalConfigViewModel : ObservableObject
                 Homologacao,
                 Serie,
                 ProximoNumero,
+                ProximoNumeroHomologacao,
                 string.IsNullOrWhiteSpace(CertificadoArquivo) ? null : CertificadoArquivo,
                 string.IsNullOrWhiteSpace(SenhaCertificado) ? null : SenhaCertificado,
                 JustificativaContingencia,
@@ -268,6 +271,7 @@ public sealed class FiscalConfigViewModel : ObservableObject
         Homologacao = config.Homologacao;
         Serie = config.Serie;
         ProximoNumero = config.ProximoNumero;
+        ProximoNumeroHomologacao = config.ProximoNumeroHomologacao;
         CertificadoArquivo = config.CertificadoArquivo ?? string.Empty;
         TemSenhaSalva = config.TemSenhaCertificado;
         JustificativaContingencia = config.JustificativaContingencia;

@@ -163,6 +163,7 @@ using (var scope = app.Services.CreateScope())
     EntradaNFeSchema.GarantirAsync(db).GetAwaiter().GetResult();
     CashbackSchema.GarantirAsync(db).GetAwaiter().GetResult();
     FiscalSchema.GarantirAsync(db).GetAwaiter().GetResult();
+    NFe55Schema.GarantirAsync(db).GetAwaiter().GetResult();
 }
 
 app.MapGet("/", () => Results.Redirect("/swagger"));

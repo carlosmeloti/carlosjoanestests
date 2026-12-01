@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AcaiPos.Api.Dtos;
 using AcaiPos.Api.Persistence;
+using AcaiPos.Domain.Fiscal;
 using AcaiPos.Api.Seguranca;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -126,6 +127,60 @@ public class GestaoCadastroTests
             Assert.Equal(3m, (await db.SaldosLoja.SingleAsync(item => item.ProductId == produto.Id && item.LojaId == lojaA.LojaId)).Quantity);
             Assert.Equal(7m, (await db.SaldosLoja.SingleAsync(item => item.ProductId == produto.Id && item.LojaId == lojaB.LojaId)).Quantity);
         }
+    }
+
+    [Fact]
+    public async Task Imagens_Substituem_O_Conjunto_E_Encerram_A_Que_Saiu()
+    {
+        using var factory = new ApiFactory();
+        var ambiente = await PrepararAsync(factory, "gimg");
+        ambiente.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ambiente.TokenPessoa);
+        var criado = await ambiente.Client.PostAsJsonAsync("/api/gestao/produtos", new ProdutoGestao
+        {
+            Name = "Açaí com foto",
+            Sku = "ACAI-FOTO",
+            SalePrice = 10m,
+            UnitOfMeasure = "UN",
+            IsActive = true,
+            Ncm = "20079990"
+        });
+        Assert.Equal(HttpStatusCode.OK, criado.StatusCode);
+        var produto = (await criado.Content.ReadFromJsonAsync<ProdutoGestao>())!;
+        var primeira = Convert.ToBase64String(new byte[] { 1, 2, 3 });
+        var segunda = Convert.ToBase64String(new byte[] { 4, 5, 6 });
+
+        var gravadas = await ambiente.Client.PutAsJsonAsync("/api/gestao/produtos/" + produto.Id + "/imagens", new ImagensProdutoGestao
+        {
+            Imagens =
+            [
+                new ImagemProdutoGestao { Conteudo = primeira },
+                new ImagemProdutoGestao { Conteudo = segunda, EhVitrine = true }
+            ]
+        });
+        Assert.Equal(HttpStatusCode.OK, gravadas.StatusCode);
+        var conjunto = (await gravadas.Content.ReadFromJsonAsync<ImagensProdutoGestao>())!;
+        Assert.Equal(2, conjunto.Imagens.Count);
+        Assert.Equal(1, conjunto.Imagens[0].Ordem);
+        Assert.Equal(2, conjunto.Imagens[1].Ordem);
+        Assert.False(conjunto.Imagens[0].EhVitrine);
+        Assert.True(conjunto.Imagens[1].EhVitrine);
+        var vitrine = conjunto.Imagens[1].Id;
+
+        var reduzido = await ambiente.Client.PutAsJsonAsync("/api/gestao/produtos/" + produto.Id + "/imagens", new ImagensProdutoGestao
+        {
+            Imagens = [new ImagemProdutoGestao { Id = vitrine, Conteudo = segunda, EhVitrine = true }]
+        });
+        Assert.Equal(HttpStatusCode.OK, reduzido.StatusCode);
+        var restante = Assert.Single((await reduzido.Content.ReadFromJsonAsync<ImagensProdutoGestao>())!.Imagens);
+        Assert.Equal(vitrine, restante.Id);
+        Assert.True(restante.EhVitrine);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
+        var linhas = await db.ProductImages.Where(item => item.ProductId == produto.Id).ToListAsync();
+        Assert.Equal(2, linhas.Count);
+        Assert.NotNull(Assert.Single(linhas, item => item.Id != vitrine).DeletedAt);
+        Assert.Null(linhas.Single(item => item.Id == vitrine).DeletedAt);
     }
 
     [Fact]
@@ -253,6 +308,72 @@ public class GestaoCadastroTests
         Assert.Equal(produto.Id, Assert.Single(porSku!.Itens).Id);
         var soNome = await ambiente.Client.GetFromJsonAsync<PaginaGestao<ProdutoGestao>>("/api/gestao/produtos?campo=produto&termo=ACAI-500");
         Assert.Empty(soNome!.Itens);
+    }
+
+    [Fact]
+    public async Task Reserva_De_Ean_Segue_A_Faixa_E_Pula_Codigo_Ocupado()
+    {
+        using var factory = new ApiFactory();
+        var ambiente = await PrepararAsync(factory, "ean");
+        ambiente.Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ambiente.TokenPessoa);
+
+        var fiscal = await ambiente.Client.GetFromJsonAsync<FiscalGestao>("/api/gestao/fiscal");
+        Assert.NotNull(fiscal);
+        Assert.Equal(13, fiscal.EanPadrao);
+
+        var categoria = await ambiente.Client.PostAsJsonAsync("/api/gestao/categorias", new CategoriaGestao
+        {
+            Name = "Barras",
+            IsActive = true
+        });
+        Assert.Equal(HttpStatusCode.OK, categoria.StatusCode);
+        var categoriaId = (await categoria.Content.ReadFromJsonAsync<CategoriaGestao>())!.Id;
+        var ocupado = GeradorEan.Montar(GeradorEan.Ean13, 0);
+
+        Assert.Equal(HttpStatusCode.OK, (await ambiente.Client.PostAsJsonAsync("/api/gestao/produtos", new ProdutoGestao
+        {
+            Name = "Granola",
+            Sku = "GRA",
+            Barcode = ocupado,
+            CategoryIds = [categoriaId],
+            SalePrice = 10m,
+            UnitOfMeasure = "UN",
+            IsActive = true,
+            Ncm = "20079990"
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ambiente.Client.PostAsJsonAsync("/api/gestao/produtos", new ProdutoGestao
+        {
+            Name = "Outra granola",
+            Sku = "GRA-2",
+            Barcode = ocupado,
+            CategoryIds = [categoriaId],
+            SalePrice = 11m,
+            UnitOfMeasure = "UN",
+            IsActive = true,
+            Ncm = "20079990"
+        })).StatusCode);
+
+        var primeira = await ambiente.Client.PostAsync("/api/gestao/ean?tipo=13", null);
+        Assert.Equal(HttpStatusCode.OK, primeira.StatusCode);
+        var codigo1 = (await primeira.Content.ReadFromJsonAsync<EanGestao>())!;
+        Assert.Equal(GeradorEan.Montar(GeradorEan.Ean13, 1), codigo1.Codigo);
+
+        var segunda = await ambiente.Client.PostAsync("/api/gestao/ean?tipo=13", null);
+        var codigo2 = (await segunda.Content.ReadFromJsonAsync<EanGestao>())!;
+        Assert.Equal(GeradorEan.Montar(GeradorEan.Ean13, 2), codigo2.Codigo);
+        Assert.NotEqual(codigo1.Codigo, codigo2.Codigo);
+
+        fiscal.EanPadrao = 8;
+        var salvo = await ambiente.Client.PutAsJsonAsync("/api/gestao/fiscal", fiscal);
+        Assert.Equal(HttpStatusCode.OK, salvo.StatusCode);
+        Assert.Equal(8, (await salvo.Content.ReadFromJsonAsync<FiscalGestao>())!.EanPadrao);
+
+        var oitavo = await ambiente.Client.PostAsync("/api/gestao/ean", null);
+        var codigo8 = (await oitavo.Content.ReadFromJsonAsync<EanGestao>())!;
+        Assert.Equal(GeradorEan.Ean8, codigo8.Tipo);
+        Assert.Equal(GeradorEan.Montar(GeradorEan.Ean8, 0), codigo8.Codigo);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await ambiente.Client.PostAsync("/api/gestao/ean?tipo=12", null)).StatusCode);
     }
 
     private static async Task<Ambiente> PrepararAsync(ApiFactory factory, string sufixo)

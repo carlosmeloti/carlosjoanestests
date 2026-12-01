@@ -1,0 +1,5 @@
+{"sessionId":"d8035e","hypothesisId":"H2","location":"DescidaNuvem.cs:CicloAsync","message":"token ok","data":{"lojaId":"6c35f24c-f076-405f-bd09-eadec3fb4002","terminalId":"f88fd869-faeb-4a8b-ab07-d6218a12a96b"},"timestamp":1795787294137}
+{"sessionId":"d8035e","hypothesisId":"H4","location":"DescidaNuvem.cs:DescerCatalogoAsync","message":"resposta catalogo","data":{"status":200},"timestamp":1795787298956}
+{"sessionId":"d8035e","hypothesisId":"H5","location":"DescidaNuvem.cs:DescerCatalogoAsync","message":"catalogo lido","data":{"categorias":0,"produtos":2,"formas":1,"skusNulos":2},"timestamp":1795787299024}
+{"sessionId":"d8035e","hypothesisId":"H3","location":"DescidaNuvem.cs:CicloAsync","message":"antes de gravar","data":{"produtos":2,"skusNulos":0},"timestamp":1795787302591}
+{"sessionId":"d8035e","hypothesisId":"H3","location":"DescidaNuvem.cs:CicloAsync","message":"gravou","data":{"catalogoLidoEm":"2026-11-27T13:48:19.2305092Z"},"timestamp":1795787302723}

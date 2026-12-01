@@ -17,6 +17,13 @@ public partial class NotaFiscalPage : ContentPage
         ListaHost.SizeChanged += (_, _) => AjustarPagina();
     }
 
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        if (BindingContext is NotaFiscalViewModel nota)
+            _ = nota.CarregarEanPadraoAsync();
+    }
+
     protected override void OnHandlerChanged()
     {
         base.OnHandlerChanged();

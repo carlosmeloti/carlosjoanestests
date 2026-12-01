@@ -14,9 +14,34 @@ public sealed class PreviaNota
     public decimal Total { get; set; }
     public string EmitenteNome { get; set; } = string.Empty;
     public string EmitenteCnpj { get; set; } = string.Empty;
+    public bool FornecedorCadastrado { get; set; }
+    public EmitentePreviaNota Emitente { get; set; } = new();
     public string DestinatarioNome { get; set; } = string.Empty;
     public string DestinatarioDocumento { get; set; } = string.Empty;
     public List<ItemPreviaNota> Itens { get; set; } = [];
+}
+
+public sealed class EmitentePreviaNota
+{
+    public string Documento { get; set; } = string.Empty;
+    public string Nome { get; set; } = string.Empty;
+    public string? Fantasia { get; set; }
+    public string? InscricaoEstadual { get; set; }
+    public string? InscricaoEstadualSt { get; set; }
+    public string? InscricaoMunicipal { get; set; }
+    public string? Cnae { get; set; }
+    public string? Crt { get; set; }
+    public string? Logradouro { get; set; }
+    public string? Numero { get; set; }
+    public string? Complemento { get; set; }
+    public string? Bairro { get; set; }
+    public string? CodigoMunicipio { get; set; }
+    public string? Municipio { get; set; }
+    public string? Uf { get; set; }
+    public string? Cep { get; set; }
+    public string? CodigoPais { get; set; }
+    public string? Pais { get; set; }
+    public string? Telefone { get; set; }
 }
 
 public sealed class ItemPreviaNota

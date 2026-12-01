@@ -17,7 +17,7 @@ PDV offline-first. A venda nasce e conclui no SQLite do caixa. A rede só desce 
 - `AcaiPos.Management` — MAUI de retaguarda. Login por senha, não pelo PIN do caixa.
 - `AcaiPos.Contador` — MAUI Windows do contador. O A1 é o acesso. Não usa o login do Management.
 - `Softaway.Api` — API da software house. Neste corte só o diretório de assinaturas: o CNPJ devolve o endereço da API do cliente. Não é a API da loja.
-- `NfeCliente` — NFC-e no terminal. O emissor não entra no lote. O XML do documento sobe na fila de saída, fora do corpo da venda.
+- `NfeCliente` — NFC-e no terminal. O emissor não entra no lote. O XML do documento sobe na fila de saída, fora do corpo da venda. A NF-e 55 não usa esse projeto: nasce na API central, conforme `docs/ext/NFe/ARQUITETURA_NFE55.md`.
 
 ## Invariantes
 
@@ -28,11 +28,12 @@ PDV offline-first. A venda nasce e conclui no SQLite do caixa. A rede só desce 
 - A API central guarda o pedido de WhatsApp e a cobrança PIX para o hub distribuir. O quadro e a venda continuam na loja. PDV e pré-venda não falam com o WhatsApp. O fluxo está em `docs/integracoes/whatsapp.md`.
 - Schema local: `EnsureCreated` e um método `Migrate*` novo em `Infrastructure/DependencyInjection.cs`. Não há pasta `Migrations` do EF no caixa.
 - Delivery (iFood e outros) ainda não tem adaptador. A visão em `docs/integracoes/delivery-visao-geral.md` não autoriza adaptador, webhook nem de-para de cardápio. Status e pagamento seguem `docs/fluxos/03-pedidos.md`.
-- O CNPJ da loja não mora em `Store` do caixa e não sobe no sincronismo. Na central é coluna sombra, gravada por `PUT /api/contador/lojas/{id}/cnpj`. O Contador resolve o endereço na `Softaway.Api` e lê vendas e XML na API do cliente. O PFX não sai da máquina.
-- Uma instalação da `AcaiPos.Api` é uma empresa. Categoria, produto, forma de pagamento, cliente e vendedor são da empresa. Preço e saldo são da loja, em `PrecosLoja` e `SaldosLoja`. O SQLite do caixa não tem tabela de empresa: `Product.SalePrice` e `Product.StockQuantity` são a vista daquela loja. O token do terminal traz `empresa_id`, lido da loja no servidor. A sessão do Management entra na loja mais antiga quando a pessoa tem vínculo em várias.
+- O CNPJ da loja não mora em `Store` do caixa e não sobe no sincronismo. Na central é coluna sombra, gravada por `PUT /api/contador/lojas/{id}/cnpj`. O Contador resolve o endereço na `Softaway.Api` e lê vendas e XML na API do cliente. O PFX da NFC-e e o A1 do Contador não saem da máquina. O A1 da NF-e 55 tem custódia própria na API central, descrita em `docs/ext/NFe/ARQUITETURA_NFE55.md`.
+- Uma instalação da `AcaiPos.Api` opera hoje com uma empresa, criada ou reutilizada na primeira linha de `Empresas`. Categoria, produto, forma de pagamento, cliente e vendedor são da empresa. Preço e saldo são da loja, em `PrecosLoja` e `SaldosLoja`. O SQLite do caixa não tem tabela de empresa: `Product.SalePrice` e `Product.StockQuantity` são a vista daquela loja. O token do terminal traz `empresa_id`, lido da loja no servidor. A sessão do Management entra na loja mais antiga quando a pessoa tem vínculo em várias. A NF-e 55 grava e filtra `EmpresaId`, CNPJ emitente e ambiente mesmo nessa implantação.
 - O CRT da empresa escolhe o grupo do item da NFC-e. CRT 1 e 4 usam CSOSN. CRT 2 e 3 usam CST de ICMS no produto. As alíquotas de PIS e COFINS vêm da configuração fiscal e descem no catálogo para o SQLite do caixa.
 - A carteira de cashback existe só na central, por cliente e empresa. Resgate sem reserva confirmada não entra na venda. O programa define se o resgate compõe o total (`tPag` 19) ou abate o total como desconto. O fluxo está em `docs/fluxos/04-cashback.md`.
 - A entrada de compra da NFe modelo 55 nasce na central, pela sessão do Management. O caixa não grava essa nota. O saldo da loja desce no catálogo. O fluxo está em `docs/fluxos/05-entrada-nfe.md`.
+- Código interno de barras (EAN-13 com prefixo 20, EAN-8 com prefixo 2) fica no cadastro e no caixa. A NFC-e e a NF-e 55 emitem `SEM GTIN` em `cEAN` e `cEANTrib` para essa faixa e quando o código está ausente.
 - O modelo de etiqueta é da loja na central. A face guarda o retângulo de cada campo. A mídia repete essa face. A impressão fica na retaguarda e nada disso desce para o PDV. O fluxo está em `docs/fluxos/06-etiquetas.md`.
 
 ## O que ler

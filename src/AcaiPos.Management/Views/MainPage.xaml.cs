@@ -20,6 +20,7 @@ public partial class MainPage : ContentPage
 	private double _lastWidth;
 	private double _lastHeight;
 	private bool _teclasTermo;
+	private bool _teclasPagina;
 
 	public MainPage(MainViewModel viewModel)
 	{
@@ -37,6 +38,52 @@ public partial class MainPage : ContentPage
 		LigarClique(MenuDismiss, HideMenu);
 		TermoBusca.HandlerChanged += (_, _) => LigarTeclasTermo();
 		LigarTeclasTermo();
+	}
+
+	protected override void OnHandlerChanged()
+	{
+		base.OnHandlerChanged();
+#if WINDOWS
+		if (_teclasPagina || Handler?.PlatformView is not Microsoft.UI.Xaml.UIElement pagina)
+			return;
+
+		_teclasPagina = true;
+		pagina.PreviewKeyDown += (_, args) =>
+		{
+			if (BindingContext is not MainViewModel viewModel || SubmenuPanel.IsVisible)
+				return;
+			if (args.OriginalSource is Microsoft.UI.Xaml.Controls.TextBox
+				or Microsoft.UI.Xaml.Controls.ComboBox
+				or Microsoft.UI.Xaml.Controls.RadioButton)
+				return;
+
+			var passo = args.Key switch
+			{
+				Windows.System.VirtualKey.Down => 1,
+				Windows.System.VirtualKey.Up => -1,
+				_ => 0
+			};
+			if (passo == 0)
+				return;
+
+			args.Handled = true;
+			viewModel.MoverLinha(passo);
+		};
+#endif
+	}
+
+	private void OnLinhaTocada(object? sender, TappedEventArgs e)
+	{
+#if WINDOWS
+		Dispatcher.Dispatch(() =>
+		{
+			if (ListaResultado.Handler?.PlatformView is not Microsoft.UI.Xaml.Controls.Control lista)
+				return;
+
+			lista.IsTabStop = true;
+			lista.Focus(Microsoft.UI.Xaml.FocusState.Programmatic);
+		});
+#endif
 	}
 
 	protected override void OnAppearing()
@@ -440,6 +487,9 @@ public partial class MainPage : ContentPage
 				break;
 			case "produtos":
 				navegacao.ShowProdutos();
+				break;
+			case "categorias":
+				navegacao.ShowCategorias();
 				break;
 			case "etiquetas":
 				navegacao.ShowEtiquetas();

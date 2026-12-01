@@ -63,6 +63,16 @@ public sealed class GestaoController : ControllerBase
     public Task<IActionResult> AtualizarProduto(Guid id, ProdutoGestao pedido, CancellationToken cancellationToken)
         => Executar(async () => Ok(await _servico.AtualizarProdutoAsync(Loja(), id, pedido, cancellationToken)));
 
+    [HttpGet("produtos/{id:guid}/imagens")]
+    [EndpointSummary("Lista as imagens vivas do produto da empresa da loja do token.")]
+    public Task<IActionResult> ListarImagens(Guid id, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await _servico.ListarImagensAsync(Loja(), id, cancellationToken)));
+
+    [HttpPut("produtos/{id:guid}/imagens")]
+    [EndpointSummary("Substitui as imagens do produto. A lista enviada é o conjunto completo.")]
+    public Task<IActionResult> SalvarImagens(Guid id, ImagensProdutoGestao pedido, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await _servico.SalvarImagensAsync(Loja(), id, pedido, cancellationToken)));
+
     [HttpGet("clientes")]
     [EndpointSummary("Lista uma página dos clientes da empresa da loja do token.")]
     public Task<IActionResult> ListarClientes(
@@ -148,14 +158,19 @@ public sealed class GestaoController : ControllerBase
         });
 
     [HttpGet("fiscal")]
-    [EndpointSummary("Lê o CRT e as alíquotas de PIS e COFINS da empresa, com as situações do CRT.")]
+    [EndpointSummary("Lê o CRT, as alíquotas da empresa e o EAN padrão da loja.")]
     public Task<IActionResult> ObterFiscal(CancellationToken cancellationToken)
         => Executar(async () => Ok(await _servico.ObterFiscalAsync(Loja(), cancellationToken)));
 
     [HttpPut("fiscal")]
-    [EndpointSummary("Grava o CRT e as alíquotas de PIS e COFINS da empresa.")]
+    [EndpointSummary("Grava o CRT e as alíquotas da empresa. Com EAN 8 ou 13, grava o padrão da loja.")]
     public Task<IActionResult> SalvarFiscal(FiscalGestao pedido, CancellationToken cancellationToken)
         => Executar(async () => Ok(await _servico.SalvarFiscalAsync(Loja(), pedido, cancellationToken)));
+
+    [HttpPost("ean")]
+    [EndpointSummary("Reserva o próximo EAN interno da empresa. Sem tipo, usa o padrão da loja.")]
+    public Task<IActionResult> ReservarEan([FromQuery] int? tipo, CancellationToken cancellationToken)
+        => Executar(async () => Ok(await _servico.ReservarEanAsync(Loja(), tipo, cancellationToken)));
 
     private IActionResult? Exigir()
         => User.HasClaim("permissao", Permissao.CatalogoGerir)

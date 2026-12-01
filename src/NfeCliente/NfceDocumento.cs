@@ -203,7 +203,7 @@ public static class NfceDocumento
             var descricao = i == 0 && pedido.Credenciais.Homologacao
                 ? TextoHomologacao
                 : LimparTexto(item.Descricao, 120);
-            var ean = string.IsNullOrWhiteSpace(item.CodigoBarras) ? "SEM GTIN" : item.CodigoBarras.Trim();
+            var ean = CodigoParaNota(item.CodigoBarras);
             var cest = SomenteDigitos(item.Cest);
 
             var prod = new Prod
@@ -739,6 +739,46 @@ public static class NfceDocumento
         }
 
         return MeioPagamento.Outros;
+    }
+
+    private static string CodigoParaNota(string? codigo)
+    {
+        if (string.IsNullOrWhiteSpace(codigo))
+            return "SEM GTIN";
+
+        var limpo = codigo.Trim();
+        return CodigoInterno(limpo) ? "SEM GTIN" : limpo;
+    }
+
+    private static bool CodigoInterno(string codigo)
+    {
+        if (codigo.Length is not (8 or 13))
+            return false;
+
+        foreach (var digito in codigo)
+        {
+            if (digito is < '0' or > '9')
+                return false;
+        }
+
+        if (codigo[^1] != DigitoEan(codigo[..^1]))
+            return false;
+
+        return codigo.Length == 13
+            ? codigo.StartsWith("20", StringComparison.Ordinal)
+            : codigo.StartsWith('2');
+    }
+
+    private static char DigitoEan(string corpo)
+    {
+        var soma = 0;
+        for (var i = 0; i < corpo.Length; i++)
+        {
+            var peso = (corpo.Length - i) % 2 == 0 ? 1 : 3;
+            soma += (corpo[i] - '0') * peso;
+        }
+
+        return (char)('0' + (10 - soma % 10) % 10);
     }
 
     private static string NormalizarCst(string? cst)

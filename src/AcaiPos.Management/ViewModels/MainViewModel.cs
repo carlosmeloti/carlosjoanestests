@@ -396,6 +396,7 @@ public partial class MainViewModel : ObservableObject
         {
             new() { Title = "Clientes", Acao = catalogo ? "clientes" : null },
             new() { Title = "Produtos", Acao = catalogo ? "produtos" : null },
+            new() { Title = "Categorias", Acao = catalogo ? "categorias" : null },
             new()
             {
                 Title = "Etiquetas",
@@ -470,6 +471,7 @@ public partial class MainViewModel : ObservableObject
             },
             new ShortcutItem { Title = "Clientes", Acao = catalogo ? "clientes" : null },
             new ShortcutItem { Title = "Produtos", Acao = catalogo ? "produtos" : null },
+            new ShortcutItem { Title = "Categorias", Acao = catalogo ? "categorias" : null },
             new ShortcutItem
             {
                 Title = "Etiquetas",

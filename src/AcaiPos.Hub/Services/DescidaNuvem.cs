@@ -43,6 +43,9 @@ public sealed class DescidaNuvem : BackgroundService
             }
             catch (Exception ex)
             {
+                // #region agent log
+                Depurar("H3", "DescidaNuvem.cs:ExecuteAsync", "ciclo falhou", new { tipo = ex.GetType().FullName, ex.Message, inner = ex.InnerException?.Message });
+                // #endregion
                 _logger.LogWarning(ex, "Descida do hub não concluiu o ciclo.");
             }
 
@@ -60,20 +63,45 @@ public sealed class DescidaNuvem : BackgroundService
     private async Task CicloAsync(CancellationToken cancellationToken)
     {
         var endereco = _configuration["Hub:EnderecoApi"]?.Trim().TrimEnd('/');
-        if (!Guid.TryParse(_configuration["Hub:TerminalId"], out var terminalId) || terminalId == Guid.Empty)
+        var terminalTexto = _configuration["Hub:TerminalId"];
+        if (!Guid.TryParse(terminalTexto, out var terminalId) || terminalId == Guid.Empty)
+        {
+            // #region agent log
+            Depurar("H1", "DescidaNuvem.cs:CicloAsync", "ciclo abortou sem terminal", new { terminalTexto });
+            // #endregion
             return;
+        }
         var segredo = _configuration["Hub:Segredo"];
         if (string.IsNullOrWhiteSpace(endereco) || string.IsNullOrWhiteSpace(segredo))
+        {
+            // #region agent log
+            Depurar("H1", "DescidaNuvem.cs:CicloAsync", "ciclo abortou sem endereco ou segredo", new { temEndereco = !string.IsNullOrWhiteSpace(endereco), temSegredo = !string.IsNullOrWhiteSpace(segredo) });
+            // #endregion
             return;
+        }
 
         var http = _http.CreateClient(nameof(DescidaNuvem));
         var token = await TokenAsync(http, endereco, terminalId, segredo, cancellationToken);
         if (token is null)
+        {
+            // #region agent log
+            Depurar("H2", "DescidaNuvem.cs:CicloAsync", "token nulo", new { endereco, terminalId });
+            // #endregion
             return;
+        }
 
         var lojaId = LojaDoToken(token);
         if (lojaId == Guid.Empty)
+        {
+            // #region agent log
+            Depurar("H2", "DescidaNuvem.cs:CicloAsync", "loja vazia no token", new { partes = token.Split('.').Length });
+            // #endregion
             return;
+        }
+
+        // #region agent log
+        Depurar("H2", "DescidaNuvem.cs:CicloAsync", "token ok", new { lojaId, terminalId });
+        // #endregion
 
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<HubDbContext>();
@@ -96,7 +124,17 @@ public sealed class DescidaNuvem : BackgroundService
             cursor.UsuariosLidoEm = DateTime.UtcNow;
             cursor.UsuariosPapelLido = true;
         }
+        // #region agent log
+        Depurar("H3", "DescidaNuvem.cs:CicloAsync", "antes de gravar", new
+        {
+            produtos = db.ChangeTracker.Entries<EspelhoProduto>().Count(),
+            skusNulos = db.ChangeTracker.Entries<EspelhoProduto>().Count(item => item.Entity.Sku is null)
+        });
+        // #endregion
         await db.SaveChangesAsync(cancellationToken);
+        // #region agent log
+        Depurar("H3", "DescidaNuvem.cs:CicloAsync", "gravou", new { catalogoLidoEm = cursor.CatalogoLidoEm });
+        // #endregion
         var orcamentos = scope.ServiceProvider.GetRequiredService<OrcamentoService>();
         await orcamentos.EnviarClientesPendentesAsync(cancellationToken);
         var pedidos = scope.ServiceProvider.GetRequiredService<PedidoService>();
@@ -192,12 +230,42 @@ public sealed class DescidaNuvem : BackgroundService
         using var request = new HttpRequestMessage(HttpMethod.Get, caminho);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var resposta = await http.SendAsync(request, cancellationToken);
+        // #region agent log
+        Depurar("H4", "DescidaNuvem.cs:DescerCatalogoAsync", "resposta catalogo", new { status = (int)resposta.StatusCode });
+        // #endregion
         if (!resposta.IsSuccessStatusCode)
             return false;
 
-        var catalogo = await resposta.Content.ReadFromJsonAsync<CatalogoRecebido>(JsonLote.Opcoes, cancellationToken);
+        CatalogoRecebido? catalogo;
+        try
+        {
+            catalogo = await resposta.Content.ReadFromJsonAsync<CatalogoRecebido>(JsonLote.Opcoes, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // #region agent log
+            Depurar("H5", "DescidaNuvem.cs:DescerCatalogoAsync", "json catalogo falhou", new { tipo = ex.GetType().Name, ex.Message });
+            // #endregion
+            throw;
+        }
+
         if (catalogo is null)
+        {
+            // #region agent log
+            Depurar("H5", "DescidaNuvem.cs:DescerCatalogoAsync", "catalogo nulo", new { });
+            // #endregion
             return false;
+        }
+
+        // #region agent log
+        Depurar("H5", "DescidaNuvem.cs:DescerCatalogoAsync", "catalogo lido", new
+        {
+            categorias = catalogo.Categorias?.Count,
+            produtos = catalogo.Produtos?.Count,
+            formas = catalogo.FormasPagamento?.Count,
+            skusNulos = catalogo.Produtos?.Count(item => string.IsNullOrWhiteSpace(item.Sku))
+        });
+        // #endregion
 
         foreach (var recebida in catalogo.Categorias)
         {
@@ -228,7 +296,7 @@ public sealed class DescidaNuvem : BackgroundService
 
             atual.LojaId = cursor.LojaId;
             atual.Name = recebido.Name;
-            atual.Sku = recebido.Sku;
+            atual.Sku = string.IsNullOrWhiteSpace(recebido.Sku) ? string.Empty : recebido.Sku.Trim();
             atual.Barcode = recebido.Barcode;
             atual.CategoryIdsJson = JsonSerializer.Serialize(recebido.CategoryIds, JsonLote.Opcoes);
             atual.SalePrice = recebido.SalePrice;
@@ -397,4 +465,26 @@ public sealed class DescidaNuvem : BackgroundService
     }
 
     private sealed record TokenHub(string? AccessToken);
+
+    // #region agent log
+    private static void Depurar(string hypothesisId, string location, string message, object data)
+    {
+        try
+        {
+            var linha = JsonSerializer.Serialize(new
+            {
+                sessionId = "d8035e",
+                hypothesisId,
+                location,
+                message,
+                data,
+                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            });
+            File.AppendAllText(@"c:\Users\Softaway\source\repos\carlosjoanestests\.cursor\debug-d8035e.log", linha + "\n");
+        }
+        catch
+        {
+        }
+    }
+    // #endregion
 }

@@ -5,6 +5,7 @@ using AcaiPos.Api.Dtos;
 using AcaiPos.Api.Persistence;
 using AcaiPos.Domain.Entities;
 using AcaiPos.Domain.Enums;
+using AcaiPos.Domain.Fiscal;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,6 +37,8 @@ public class EntradaNFeTests : IDisposable
         var item = Assert.Single(corpo.Itens);
         Assert.Equal("Encontrado", item.Situacao);
         Assert.Equal(ambiente.ProdutoId, item.ProductId);
+        Assert.False(corpo.FornecedorCadastrado);
+        Assert.Equal("Fornecedor de Açaí", corpo.Emitente.Nome);
 
         var confirmacao = await ambiente.Client.PostAsJsonAsync("/api/entradas-nfe", Confirmacao(Xml(Ean), item.ProductId, receber: true, preco: null, atualizarPreco: false));
         Assert.Equal(HttpStatusCode.OK, confirmacao.StatusCode);
@@ -53,6 +56,12 @@ public class EntradaNFeTests : IDisposable
 
         var repetida = await ambiente.Client.PostAsJsonAsync("/api/entradas-nfe", Confirmacao(Xml(Ean), item.ProductId, true, null, false));
         Assert.Equal(HttpStatusCode.Conflict, repetida.StatusCode);
+
+        var deNovo = await ambiente.Client.PostAsJsonAsync("/api/entradas-nfe/previa", new { xml = Xml(Ean) });
+        var depois = await deNovo.Content.ReadFromJsonAsync<PreviaEntradaResposta>();
+        Assert.Equal(HttpStatusCode.OK, deNovo.StatusCode);
+        Assert.NotNull(depois);
+        Assert.True(depois.FornecedorCadastrado);
     }
 
     [Fact]
@@ -70,6 +79,8 @@ public class EntradaNFeTests : IDisposable
         {
             var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
             var produto = await db.Products.SingleAsync(candidato => candidato.Name == "Granola crocante");
+            Assert.Null(produto.Barcode);
+            Assert.Equal(0, (await db.Empresas.SingleAsync()).ProximoEan13);
             Assert.Equal("5102", produto.Cfop);
             Assert.Equal("102", produto.Csosn);
             Assert.Equal("20079990", produto.Ncm);
@@ -94,6 +105,71 @@ public class EntradaNFeTests : IDisposable
 
         var deNovo = await ambiente.Client.PostAsJsonAsync("/api/entradas-nfe", Confirmacao(xml, null, true, 15m, true, "Granola crocante", "NOVO-1"));
         Assert.Equal(HttpStatusCode.OK, deNovo.StatusCode);
+    }
+
+    [Fact]
+    public async Task Confirmacao_Sem_Gtin_Grava_O_Ean_Padrao_Da_Loja()
+    {
+        var ambiente = await PrepararAsync(comProduto: false);
+        var fiscal = await ambiente.Client.GetFromJsonAsync<FiscalGestao>("/api/gestao/fiscal");
+        Assert.NotNull(fiscal);
+        Assert.Equal(13, fiscal.EanPadrao);
+        fiscal.EanPadrao = 8;
+        Assert.Equal(HttpStatusCode.OK, (await ambiente.Client.PutAsJsonAsync("/api/gestao/fiscal", fiscal)).StatusCode);
+
+        var xml = Xml("SEM GTIN", codigo: "NOVO-EAN", descricao: "Barra de cereal");
+        var confirmacao = await ambiente.Client.PostAsJsonAsync(
+            "/api/entradas-nfe",
+            Confirmacao(xml, null, true, 15m, true, "Barra de cereal", "NOVO-EAN", gerarEan: true));
+        Assert.Equal(HttpStatusCode.OK, confirmacao.StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
+        var produto = await db.Products.SingleAsync(candidato => candidato.Name == "Barra de cereal");
+        Assert.True(GeradorEan.EhInterno(produto.Barcode));
+        Assert.Equal(8, produto.Barcode!.Length);
+        Assert.Equal(1, (await db.Empresas.SingleAsync()).ProximoEan8);
+    }
+
+    [Fact]
+    public async Task Confirmacao_De_Produto_Vinculado_Nao_Gera_Ean()
+    {
+        var ambiente = await PrepararAsync();
+        var confirmacao = await ambiente.Client.PostAsJsonAsync(
+            "/api/entradas-nfe",
+            Confirmacao(Xml("SEM GTIN"), ambiente.ProdutoId, true, null, false, gerarEan: true));
+        Assert.Equal(HttpStatusCode.OK, confirmacao.StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
+        var produto = await db.Products.SingleAsync(candidato => candidato.Id == ambiente.ProdutoId);
+        Assert.Equal(Ean, produto.Barcode);
+        Assert.Equal(0, (await db.Empresas.SingleAsync()).ProximoEan13);
+    }
+
+    [Fact]
+    public async Task Confirmacao_Preserva_Gtin_Do_Xml_E_Codigo_Digitado()
+    {
+        var ambiente = await PrepararAsync(comProduto: false);
+        var comGtin = Xml(Ean, codigo: "NOVO-GTIN", descricao: "Tigela pronta", nota: 124);
+        var criada = await ambiente.Client.PostAsJsonAsync(
+            "/api/entradas-nfe",
+            Confirmacao(comGtin, null, true, 15m, true, "Tigela pronta", "NOVO-GTIN", gerarEan: true));
+        Assert.Equal(HttpStatusCode.OK, criada.StatusCode);
+
+        var digitado = Xml("SEM GTIN", codigo: "NOVO-DIG", descricao: "Granola manual", nota: 125);
+        var manual = await ambiente.Client.PostAsJsonAsync(
+            "/api/entradas-nfe",
+            Confirmacao(digitado, null, true, 9m, true, "Granola manual", "NOVO-DIG", gerarEan: true, codigoBarras: "4006381333931"));
+        Assert.Equal(HttpStatusCode.OK, manual.StatusCode);
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CentralDbContext>();
+        var preservado = await db.Products.SingleAsync(candidato => candidato.Name == "Tigela pronta");
+        var informado = await db.Products.SingleAsync(candidato => candidato.Name == "Granola manual");
+        Assert.Equal(Ean, preservado.Barcode);
+        Assert.Equal("4006381333931", informado.Barcode);
+        Assert.Equal(0, (await db.Empresas.SingleAsync()).ProximoEan13);
     }
 
     [Fact]
@@ -261,10 +337,13 @@ public class EntradaNFeTests : IDisposable
         decimal? preco,
         bool atualizarPreco,
         string? nome = null,
-        string? referencia = null)
+        string? referencia = null,
+        bool gerarEan = false,
+        string? codigoBarras = null)
         => new
         {
             xml,
+            gerarEanSemGtin = gerarEan,
             itens = new[]
             {
                 new
@@ -279,7 +358,7 @@ public class EntradaNFeTests : IDisposable
                     productId = produtoId,
                     nome,
                     unidade = "UN",
-                    codigoBarras = (string?)null,
+                    codigoBarras,
                     ncm = "20079990",
                     cest = "1700100",
                     origem = 0,
@@ -288,15 +367,15 @@ public class EntradaNFeTests : IDisposable
             }
         };
 
-    private static string Xml(string ean, string codigo = "FORN-1", string descricao = "Açaí na tigela", string? destinatario = null)
+    private static string Xml(string ean, string codigo = "FORN-1", string descricao = "Açaí na tigela", string? destinatario = null, int nota = 123)
         => $"""
             <nfeProc>
               <NFe>
-                <infNFe Id="NFe35260612345678000195550010000001231234567890">
+                <infNFe Id="NFe3526061234567800019555001000000{nota:000}1234567890">
                   <ide>
                     <mod>55</mod>
                     <serie>1</serie>
-                    <nNF>123</nNF>
+                    <nNF>{nota}</nNF>
                     <cNF>99999999</cNF>
                     <dhEmi>2026-06-15T10:30:00-03:00</dhEmi>
                   </ide>

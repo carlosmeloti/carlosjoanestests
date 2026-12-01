@@ -69,7 +69,15 @@ public static class LeitorNFe
             endereco is null ? null : Opcional(endereco, "xMun"),
             endereco is null ? null : Opcional(endereco, "UF"),
             endereco is null ? null : Opcional(endereco, "CEP"),
-            endereco is null ? null : Opcional(endereco, "fone"));
+            endereco is null ? null : Opcional(endereco, "fone"),
+            endereco is null ? null : Opcional(endereco, "xCpl"),
+            endereco is null ? null : Opcional(endereco, "cMun"),
+            endereco is null ? null : Opcional(endereco, "cPais"),
+            endereco is null ? null : Opcional(endereco, "xPais"),
+            Opcional(bloco, "IEST"),
+            Opcional(bloco, "IM"),
+            Opcional(bloco, "CNAE"),
+            Opcional(bloco, "CRT"));
     }
 
     private static ItemNotaFiscal Item(XElement det)

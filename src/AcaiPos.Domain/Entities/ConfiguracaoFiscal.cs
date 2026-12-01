@@ -25,6 +25,7 @@ public class ConfiguracaoFiscal : AuditableEntity
     public bool Homologacao { get; private set; } = true;
     public int Serie { get; private set; } = 1;
     public int ProximoNumero { get; private set; } = 1;
+    public int ProximoNumeroHomologacao { get; private set; } = 1;
     public string? CertificadoArquivo { get; private set; }
     public string? CertificadoSenhaProtegida { get; private set; }
     public string JustificativaContingencia { get; private set; } = "SEFAZ indisponivel no momento da venda. Emissao em contingencia offline.";
@@ -61,6 +62,7 @@ public class ConfiguracaoFiscal : AuditableEntity
         bool homologacao,
         int serie,
         int proximoNumero,
+        int proximoNumeroHomologacao,
         string? certificadoArquivo,
         string justificativaContingencia,
         bool emitirPorPadrao,
@@ -75,6 +77,8 @@ public class ConfiguracaoFiscal : AuditableEntity
             throw new DomainException("Série da NFC-e deve ser maior que zero.");
         if (proximoNumero <= 0)
             throw new DomainException("Próximo número da NFC-e deve ser maior que zero.");
+        if (proximoNumeroHomologacao <= 0)
+            throw new DomainException("Próximo número de homologação deve ser maior que zero.");
         if (idTokenCsc < 0)
             throw new DomainException("Id do CSC não pode ser negativo.");
         if (aliquotaPis < 0 || aliquotaCofins < 0)
@@ -104,6 +108,7 @@ public class ConfiguracaoFiscal : AuditableEntity
         Homologacao = homologacao;
         Serie = serie;
         ProximoNumero = proximoNumero;
+        ProximoNumeroHomologacao = proximoNumeroHomologacao;
         CertificadoArquivo = string.IsNullOrWhiteSpace(certificadoArquivo) ? null : certificadoArquivo.Trim();
         JustificativaContingencia = string.IsNullOrWhiteSpace(justificativaContingencia)
             ? "SEFAZ indisponivel no momento da venda. Emissao em contingencia offline."
@@ -131,13 +136,22 @@ public class ConfiguracaoFiscal : AuditableEntity
         MarkUpdated();
     }
 
+    public int NumeroAtual()
+        => Normalizar(Homologacao ? ProximoNumeroHomologacao : ProximoNumero);
+
     public int ReservarNumero()
     {
-        var numero = ProximoNumero <= 0 ? 1 : ProximoNumero;
-        ProximoNumero = numero + 1;
+        var numero = NumeroAtual();
+        if (Homologacao)
+            ProximoNumeroHomologacao = numero + 1;
+        else
+            ProximoNumero = numero + 1;
         MarkUpdated();
         return numero;
     }
+
+    private static int Normalizar(int numero)
+        => numero <= 0 ? 1 : numero;
 
     public void ValidarParaEmissao()
     {

@@ -106,6 +106,7 @@ public sealed class NfceService
             request.Homologacao,
             request.Serie,
             request.ProximoNumero,
+            request.ProximoNumeroHomologacao,
             request.CertificadoArquivo,
             request.JustificativaContingencia,
             request.EmitirPorPadrao,
@@ -474,8 +475,7 @@ public sealed class NfceService
         progresso?.Report("Consultando a disponibilidade da SEFAZ");
         var status = await _emissor.ConsultarStatusAsync(credenciais, cancellationToken);
 
-        var numero = config.ReservarNumero();
-        await _db.SaveChangesAsync(cancellationToken);
+        var numero = config.NumeroAtual();
 
         var pedido = MontarPedido(sale, config, credenciais, numero, cpf);
         var semServico = status.SemComunicacao || !status.ServicoOperando;
@@ -518,6 +518,7 @@ public sealed class NfceService
         progresso?.Report(emitidaEmContingencia
             ? "Gravando a venda emitida em contingência"
             : "Gravando a venda e a NFC-e autorizada");
+        config.ReservarNumero();
         var documento = DocumentoFiscal.Criar(
             config.Serie,
             numero,
@@ -906,6 +907,7 @@ public sealed class NfceService
         config.Homologacao,
         config.Serie,
         config.ProximoNumero,
+        config.ProximoNumeroHomologacao,
         config.CertificadoArquivo,
         !string.IsNullOrWhiteSpace(config.CertificadoSenhaProtegida),
         config.JustificativaContingencia,

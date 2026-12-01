@@ -79,7 +79,11 @@ public static class EmpresaSchema
                   "Ibge" TEXT NULL,
                   "Crt" INTEGER NOT NULL DEFAULT 1,
                   "AliquotaPis" NUMERIC NOT NULL DEFAULT 0,
-                  "AliquotaCofins" NUMERIC NOT NULL DEFAULT 0
+                  "AliquotaCofins" NUMERIC NOT NULL DEFAULT 0,
+                  "ProximoEan13" INTEGER NOT NULL DEFAULT 0,
+                  "ProximoEan8" INTEGER NOT NULL DEFAULT 0,
+                  "MarkupAtivo" INTEGER NOT NULL DEFAULT 0,
+                  "Markup" NUMERIC NULL
               );
               """
             : """
@@ -102,6 +106,10 @@ public static class EmpresaSchema
                   Crt int NOT NULL DEFAULT 1,
                   AliquotaPis decimal(8,4) NOT NULL DEFAULT 0,
                   AliquotaCofins decimal(8,4) NOT NULL DEFAULT 0,
+                  ProximoEan13 bigint NOT NULL DEFAULT 0,
+                  ProximoEan8 int NOT NULL DEFAULT 0,
+                  MarkupAtivo tinyint(1) NOT NULL DEFAULT 0,
+                  Markup decimal(18,2) NULL,
                   PRIMARY KEY (Id)
               );
               """;
@@ -130,7 +138,11 @@ public static class EmpresaSchema
             ("Ibge", "TEXT NULL", "varchar(7) NULL"),
             ("Crt", "INTEGER NOT NULL DEFAULT 1", "int NOT NULL DEFAULT 1"),
             ("AliquotaPis", "NUMERIC NOT NULL DEFAULT 0", "decimal(8,4) NOT NULL DEFAULT 0"),
-            ("AliquotaCofins", "NUMERIC NOT NULL DEFAULT 0", "decimal(8,4) NOT NULL DEFAULT 0")
+            ("AliquotaCofins", "NUMERIC NOT NULL DEFAULT 0", "decimal(8,4) NOT NULL DEFAULT 0"),
+            ("ProximoEan13", "INTEGER NOT NULL DEFAULT 0", "bigint NOT NULL DEFAULT 0"),
+            ("ProximoEan8", "INTEGER NOT NULL DEFAULT 0", "int NOT NULL DEFAULT 0"),
+            ("MarkupAtivo", "INTEGER NOT NULL DEFAULT 0", "tinyint(1) NOT NULL DEFAULT 0"),
+            ("Markup", "NUMERIC NULL", "decimal(18,2) NULL")
         };
         foreach (var coluna in colunas)
         {
@@ -161,10 +173,10 @@ public static class EmpresaSchema
         var nome = await EscalarAsync(connection, "SELECT Name FROM Stores ORDER BY CreatedAt LIMIT 1;", cancellationToken);
         if (string.IsNullOrWhiteSpace(nome))
             nome = "Empresa";
-        var id = Guid.NewGuid().ToString();
+        var id = Guid.NewGuid().ToString().ToUpperInvariant();
         await ExecutarAsync(
             connection,
-            "INSERT INTO Empresas (Id, Nome, Crt, AliquotaPis, AliquotaCofins) VALUES (" + Aspas(id) + ", " + Aspas(nome) + ", 1, 0, 0);",
+            "INSERT INTO Empresas (Id, Nome, Crt, AliquotaPis, AliquotaCofins, MarkupAtivo, ProximoEan13, ProximoEan8) VALUES (" + Aspas(id) + ", " + Aspas(nome) + ", 1, 0, 0, 0, 0, 0);",
             cancellationToken);
         return id;
     }

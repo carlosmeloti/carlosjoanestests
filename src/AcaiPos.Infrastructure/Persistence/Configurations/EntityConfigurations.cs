@@ -43,6 +43,7 @@ internal sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.Property(x => x.Code).HasMaxLength(40).IsRequired();
         builder.Property(x => x.Name).HasMaxLength(120).IsRequired();
         builder.Property(x => x.Logo);
+        builder.Property(x => x.EanPadrao).HasDefaultValue(13);
         builder.HasIndex(x => x.Code).IsUnique();
     }
 }

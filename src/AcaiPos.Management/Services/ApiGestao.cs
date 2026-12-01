@@ -165,6 +165,12 @@ public sealed class ApiGestao
     public Task<ProdutoGestao> SalvarProdutoAsync(SessaoAtual sessao, Guid? id, ProdutoGestao corpo, CancellationToken cancellationToken = default)
         => SalvarAsync<ProdutoGestao>(sessao, "/api/gestao/produtos", id, corpo, cancellationToken, "Não foi possível gravar o produto.");
 
+    public Task<ImagensProdutoGestao> ObterImagensAsync(SessaoAtual sessao, Guid produtoId, CancellationToken cancellationToken = default)
+        => LerAsync<ImagensProdutoGestao>(sessao, HttpMethod.Get, "/api/gestao/produtos/" + produtoId + "/imagens", null, cancellationToken, "Não foi possível ler as imagens do produto.");
+
+    public Task<ImagensProdutoGestao> SalvarImagensAsync(SessaoAtual sessao, Guid produtoId, ImagensProdutoGestao corpo, CancellationToken cancellationToken = default)
+        => LerAsync<ImagensProdutoGestao>(sessao, HttpMethod.Put, "/api/gestao/produtos/" + produtoId + "/imagens", corpo, cancellationToken, "Não foi possível gravar as imagens do produto.");
+
     public Task<ListaEtiquetasGestao> ListarEtiquetasAsync(SessaoAtual sessao, CancellationToken cancellationToken = default)
         => LerAsync<ListaEtiquetasGestao>(sessao, HttpMethod.Get, "/api/gestao/etiquetas", null, cancellationToken, "Não foi possível listar as etiquetas.");
 
@@ -191,6 +197,12 @@ public sealed class ApiGestao
 
     public Task<FiscalGestao> SalvarFiscalAsync(SessaoAtual sessao, FiscalGestao corpo, CancellationToken cancellationToken = default)
         => LerAsync<FiscalGestao>(sessao, HttpMethod.Put, "/api/gestao/fiscal", corpo, cancellationToken, "Não foi possível gravar a área fiscal.");
+
+    public Task<EanGestao> ReservarEanAsync(SessaoAtual sessao, int? tipo, CancellationToken cancellationToken = default)
+    {
+        var caminho = tipo is int valor ? "/api/gestao/ean?tipo=" + valor : "/api/gestao/ean";
+        return LerAsync<EanGestao>(sessao, HttpMethod.Post, caminho, null, cancellationToken, "Não foi possível gerar o código de barras.");
+    }
 
     public Task<PaginaConsulta<ClienteGestao>> ListarClientesAsync(
         SessaoAtual sessao,

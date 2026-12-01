@@ -11,8 +11,13 @@ namespace AcaiPos.Api.Services;
 public sealed class EntradaNFeService
 {
     private readonly CentralDbContext _db;
+    private readonly GestaoCadastroService _cadastro;
 
-    public EntradaNFeService(CentralDbContext db) => _db = db;
+    public EntradaNFeService(CentralDbContext db, GestaoCadastroService cadastro)
+    {
+        _db = db;
+        _cadastro = cadastro;
+    }
 
     public async Task<PreviaEntradaResposta> PreviaAsync(Guid lojaId, string xml, CancellationToken cancellationToken)
     {
@@ -116,6 +121,8 @@ public sealed class EntradaNFeService
             Total = nota.Total,
             EmitenteNome = nota.Emitente.Nome,
             EmitenteCnpj = nota.Emitente.Documento,
+            FornecedorCadastrado = fornecedor is not null,
+            Emitente = MapearEmitente(nota.Emitente),
             DestinatarioNome = nota.Destinatario.Nome,
             DestinatarioDocumento = nota.Destinatario.Documento,
             Itens = itens
@@ -216,6 +223,15 @@ public sealed class EntradaNFeService
                 else if (receber)
                 {
                     categoriaPadrao ??= await CategoriaPadraoAsync(empresaId, cancellationToken);
+                    if (pedido.GerarEanSemGtin
+                        && decisao is not null
+                        && string.IsNullOrWhiteSpace(decisao.CodigoBarras)
+                        && string.IsNullOrWhiteSpace(item.CodigoBarras))
+                    {
+                        var gerado = await _cadastro.ReservarEanAsync(lojaId, null, cancellationToken);
+                        decisao.CodigoBarras = gerado.Codigo;
+                    }
+
                     produto = await CriarProdutoAsync(empresaId, lojaId, item, decisao, categoriaPadrao, agora, cancellationToken);
                     criado = true;
                 }
@@ -512,6 +528,30 @@ public sealed class EntradaNFeService
             throw new RecusaApiException(ex.Message);
         }
     }
+
+    private static EmitentePreviaEntrada MapearEmitente(ParticipanteNota emitente)
+        => new()
+        {
+            Documento = emitente.Documento,
+            Nome = emitente.Nome,
+            Fantasia = emitente.Fantasia,
+            InscricaoEstadual = emitente.InscricaoEstadual,
+            InscricaoEstadualSt = emitente.InscricaoEstadualSt,
+            InscricaoMunicipal = emitente.InscricaoMunicipal,
+            Cnae = emitente.Cnae,
+            Crt = emitente.Crt,
+            Logradouro = emitente.Logradouro,
+            Numero = emitente.Numero,
+            Complemento = emitente.Complemento,
+            Bairro = emitente.Bairro,
+            CodigoMunicipio = emitente.CodigoMunicipio,
+            Municipio = emitente.Municipio,
+            Uf = emitente.Uf,
+            Cep = emitente.Cep,
+            CodigoPais = emitente.CodigoPais,
+            Pais = emitente.Pais,
+            Telefone = emitente.Telefone
+        };
 
     private static ImpostoPreviaEntrada Mapear(ImpostoNota imposto)
         => new() { Cst = imposto.Cst, Base = imposto.Base, Aliquota = imposto.Aliquota, Valor = imposto.Valor };

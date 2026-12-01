@@ -26,6 +26,7 @@ public static class MauiProgram
 		builder.Services.AddTransient<UsuariosViewModel>();
 		builder.Services.AddTransient<ClientesViewModel>();
 		builder.Services.AddTransient<ProdutosViewModel>();
+		builder.Services.AddTransient<CategoriasViewModel>();
 		builder.Services.AddTransient<FornecedoresViewModel>();
 		builder.Services.AddTransient<FidelidadeViewModel>();
 		builder.Services.AddTransient<FiscalViewModel>();

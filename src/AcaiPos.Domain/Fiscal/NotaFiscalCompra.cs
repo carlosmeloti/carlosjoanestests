@@ -21,7 +21,15 @@ public sealed record ParticipanteNota(
     string? Municipio,
     string? Uf,
     string? Cep,
-    string? Telefone);
+    string? Telefone,
+    string? Complemento = null,
+    string? CodigoMunicipio = null,
+    string? CodigoPais = null,
+    string? Pais = null,
+    string? InscricaoEstadualSt = null,
+    string? InscricaoMunicipal = null,
+    string? Cnae = null,
+    string? Crt = null);
 
 public sealed record ItemNotaFiscal(
     int Numero,
